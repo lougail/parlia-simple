@@ -25,6 +25,12 @@ def hacher(mot_de_passe: str) -> str:
     return bcrypt.hashpw(mot_de_passe.encode(), bcrypt.gensalt()).decode()
 
 
+# Une empreinte pour rien : quand l'email est inconnu, on vérifie quand même le
+# mot de passe contre elle. La réponse prend alors le même temps, et ne révèle
+# pas si le compte existe.
+EMPREINTE_FACTICE = hacher("mot-de-passe-factice-jamais-utilise")
+
+
 def mot_de_passe_correct(mot_de_passe: str, empreinte: str) -> bool:
     """Vérifie un mot de passe tapé contre l'empreinte enregistrée."""
     if len(mot_de_passe.encode()) > LONGUEUR_MAXIMUM:

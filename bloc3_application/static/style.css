@@ -19,7 +19,8 @@ header {
   color: #ffffff;
 }
 
-header a { color: #ffffff; margin-left: 1rem; }
+header nav { display: flex; align-items: center; gap: 1rem; }
+.deconnexion button { margin: 0; background: #ffffff; color: #be185d; }
 .marque { margin: 0; font-weight: bold; font-size: 1.3rem; }
 
 main {

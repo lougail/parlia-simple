@@ -18,7 +18,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from prometheus_fastapi_instrumentator import Instrumentator
 
-from bloc3_application.comptes import mot_de_passe_correct, trouver_un_compte
+from bloc3_application.comptes import EMPREINTE_FACTICE, mot_de_passe_correct, trouver_un_compte
 from commun.base_de_donnees import connexion
 from commun.client_api_modele import proposer_des_ministeres
 from commun.securite import creer_jeton, lire_jeton
@@ -35,7 +35,7 @@ Instrumentator().instrument(app).expose(app)  # ajoute la route /metrics
 def utilisateur_connecte(request: Request) -> str | None:
     """Rend l'email de la personne connectée, ou None si elle ne l'est pas."""
     jeton = request.cookies.get(NOM_DU_COOKIE)
-    return lire_jeton(jeton) if jeton else None
+    return lire_jeton(jeton, audience="application") if jeton else None
 
 
 def enregistrer_la_prediction(email: str, titre: str, proposition: dict) -> None:
@@ -82,7 +82,9 @@ def page_de_connexion(request: Request):
 def se_connecter(request: Request, email: str = Form(...), mot_de_passe: str = Form(...)):
     """Vérifie l'email et le mot de passe, puis pose le cookie de session."""
     compte = trouver_un_compte(email)
-    if compte is None or not mot_de_passe_correct(mot_de_passe, compte[1]):
+    empreinte = compte[1] if compte else EMPREINTE_FACTICE
+    # bcrypt tourne dans les deux cas : le temps de réponse ne dit pas si l'email existe.
+    if not mot_de_passe_correct(mot_de_passe, empreinte) or compte is None:
         # Le même message dans les deux cas : on ne dit pas si l'email existe.
         erreur = "Email ou mot de passe incorrect."
         return pages.TemplateResponse(
@@ -91,7 +93,7 @@ def se_connecter(request: Request, email: str = Form(...), mot_de_passe: str = F
     reponse = RedirectResponse("/", status_code=303)
     reponse.set_cookie(
         NOM_DU_COOKIE,
-        creer_jeton(email.lower()),
+        creer_jeton(email.lower(), audience="application"),
         httponly=True,  # le JavaScript de la page ne peut pas lire le cookie
         samesite="lax",  # un autre site ne peut pas envoyer de formulaire avec ce cookie
         secure=os.environ.get("COOKIE_SECURISE", "0") == "1",  # « 1 » en HTTPS
@@ -100,7 +102,7 @@ def se_connecter(request: Request, email: str = Form(...), mot_de_passe: str = F
     return reponse
 
 
-@app.get("/deconnexion")
+@app.post("/deconnexion")
 def se_deconnecter():
     """Efface le cookie de session."""
     reponse = RedirectResponse("/connexion", status_code=303)
@@ -140,7 +142,7 @@ def poser_une_question(request: Request, titre: str = Form(...)):
             propositions = proposer_des_ministeres(titre)
             enregistrer_la_prediction(email, titre, propositions[0])
         except requests.RequestException:
-            erreur = "Le service de proposition ne répond pas. Réessayez dans un instant."
+            erreur = "Le service de proposition est indisponible. Réessayez dans un instant."
 
     contexte = {
         "email": email,

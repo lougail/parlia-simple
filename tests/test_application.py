@@ -31,7 +31,7 @@ def base_simulee(monkeypatch):
 
 
 def connecter():
-    client.cookies.set("session", creer_jeton("louis@exemple.fr"))
+    client.cookies.set("session", creer_jeton("louis@exemple.fr", audience="application"))
 
 
 def test_hacher_puis_verifier():
@@ -111,7 +111,7 @@ def test_poser_une_question_quand_l_api_ne_repond_pas(base_simulee, monkeypatch)
     connecter()
     reponse = client.post("/", data={"titre": "Fermeture de la gare"})
     assert reponse.status_code == 200
-    assert "ne répond pas" in reponse.text
+    assert "indisponible" in reponse.text
 
 
 def test_poser_une_question_sans_connexion():
@@ -121,6 +121,29 @@ def test_poser_une_question_sans_connexion():
 
 
 def test_deconnexion_efface_le_cookie():
-    reponse = client.get("/deconnexion", follow_redirects=False)
+    reponse = client.post("/deconnexion", follow_redirects=False)
     assert reponse.status_code == 303
     assert 'session=""' in reponse.headers["set-cookie"]
+
+
+def test_un_jeton_des_api_ne_sert_pas_de_cookie():
+    client.cookies.set("session", creer_jeton("louis@exemple.fr", audience="api"))
+    assert client.get("/", follow_redirects=False).status_code == 303
+
+
+def test_un_cookie_abime_renvoie_vers_la_connexion():
+    client.cookies.set("session", "pas-un-jeton")
+    assert client.get("/", follow_redirects=False).status_code == 303
+
+
+def test_quand_l_api_du_modele_repond_503(base_simulee, monkeypatch):
+    def indisponible(titre):
+        raise requests.HTTPError("503 Service Unavailable")
+
+    monkeypatch.setattr(application, "proposer_des_ministeres", indisponible)
+    connecter()
+    assert "indisponible" in client.post("/", data={"titre": "Fermeture de la gare"}).text
+
+
+def test_la_deconnexion_ne_se_fait_pas_par_un_simple_lien():
+    assert client.get("/deconnexion").status_code == 405

@@ -13,7 +13,9 @@
     {% if email %}
     <nav aria-label="Compte">
       <span>{{ email }}</span>
-      <a href="/deconnexion">Se déconnecter</a>
+      <form method="post" action="/deconnexion" class="deconnexion">
+        <button type="submit">Se déconnecter</button>
+      </form>
     </nav>
     {% endif %}
   </header>
