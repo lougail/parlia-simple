@@ -1,0 +1,152 @@
+"""Bloc 3 — L'application web : se connecter, poser une question, voir trois ministères.
+
+Lancement :  uv run --env-file .env uvicorn bloc3_application.app:app --port 8002
+Puis ouvrir http://localhost:8002
+
+Les pages HTML sont dans templates/, le style dans static/style.css.
+Après la connexion, le navigateur garde un jeton JWT dans un cookie « session ».
+L'application ne contient pas le modèle : elle appelle l'API du modèle (bloc 2).
+"""
+
+import os
+from pathlib import Path
+
+import requests
+from fastapi import FastAPI, Form, Request
+from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.staticfiles import StaticFiles
+from fastapi.templating import Jinja2Templates
+from prometheus_fastapi_instrumentator import Instrumentator
+
+from bloc3_application.comptes import mot_de_passe_correct, trouver_un_compte
+from commun.base_de_donnees import connexion
+from commun.client_api_modele import proposer_des_ministeres
+from commun.securite import creer_jeton, lire_jeton
+
+DOSSIER = Path(__file__).parent
+NOM_DU_COOKIE = "session"
+
+app = FastAPI(title="ParlIA · application")
+app.mount("/static", StaticFiles(directory=DOSSIER / "static"), name="static")
+pages = Jinja2Templates(directory=DOSSIER / "templates")
+Instrumentator().instrument(app).expose(app)  # ajoute la route /metrics
+
+
+def utilisateur_connecte(request: Request) -> str | None:
+    """Rend l'email de la personne connectée, ou None si elle ne l'est pas."""
+    jeton = request.cookies.get(NOM_DU_COOKIE)
+    return lire_jeton(jeton) if jeton else None
+
+
+def enregistrer_la_prediction(email: str, titre: str, proposition: dict) -> None:
+    """Garde la première proposition dans l'historique de la personne."""
+    with connexion() as conn:
+        conn.execute(
+            """
+            INSERT INTO prediction (utilisateur_id, titre, perimetre_propose, score)
+            SELECT id, %s, %s, %s FROM utilisateur WHERE email = %s
+            """,
+            (titre, proposition["perimetre"], proposition["score"], email),
+        )
+
+
+def lire_l_historique(email: str) -> list[tuple]:
+    """Les dix dernières questions posées par la personne."""
+    with connexion() as conn:
+        return conn.execute(
+            """
+            SELECT p.titre, p.perimetre_propose, p.score, p.cree_le
+            FROM prediction AS p
+            JOIN utilisateur AS u ON u.id = p.utilisateur_id
+            WHERE u.email = %s
+            ORDER BY p.cree_le DESC
+            LIMIT 10
+            """,
+            (email,),
+        ).fetchall()
+
+
+@app.get("/sante")
+def sante() -> dict:
+    """Répond « ok » si l'application tourne."""
+    return {"statut": "ok"}
+
+
+@app.get("/connexion", response_class=HTMLResponse)
+def page_de_connexion(request: Request):
+    """Affiche le formulaire de connexion."""
+    return pages.TemplateResponse(request, "connexion.html", {"erreur": None})
+
+
+@app.post("/connexion")
+def se_connecter(request: Request, email: str = Form(...), mot_de_passe: str = Form(...)):
+    """Vérifie l'email et le mot de passe, puis pose le cookie de session."""
+    compte = trouver_un_compte(email)
+    if compte is None or not mot_de_passe_correct(mot_de_passe, compte[1]):
+        # Le même message dans les deux cas : on ne dit pas si l'email existe.
+        erreur = "Email ou mot de passe incorrect."
+        return pages.TemplateResponse(
+            request, "connexion.html", {"erreur": erreur}, status_code=401
+        )
+    reponse = RedirectResponse("/", status_code=303)
+    reponse.set_cookie(
+        NOM_DU_COOKIE,
+        creer_jeton(email.lower()),
+        httponly=True,  # le JavaScript de la page ne peut pas lire le cookie
+        samesite="lax",  # un autre site ne peut pas envoyer de formulaire avec ce cookie
+        secure=os.environ.get("COOKIE_SECURISE", "0") == "1",  # « 1 » en HTTPS
+        max_age=30 * 60,  # 30 minutes, comme le jeton
+    )
+    return reponse
+
+
+@app.get("/deconnexion")
+def se_deconnecter():
+    """Efface le cookie de session."""
+    reponse = RedirectResponse("/connexion", status_code=303)
+    reponse.delete_cookie(NOM_DU_COOKIE)
+    return reponse
+
+
+@app.get("/", response_class=HTMLResponse)
+def accueil(request: Request):
+    """La page principale : le formulaire et l'historique."""
+    email = utilisateur_connecte(request)
+    if email is None:
+        return RedirectResponse("/connexion", status_code=303)
+    contexte = {
+        "email": email,
+        "propositions": None,
+        "titre": "",
+        "erreur": None,
+        "historique": lire_l_historique(email),
+    }
+    return pages.TemplateResponse(request, "accueil.html", contexte)
+
+
+@app.post("/", response_class=HTMLResponse)
+def poser_une_question(request: Request, titre: str = Form(...)):
+    """Envoie le titre à l'API du modèle, puis affiche les trois ministères proposés."""
+    email = utilisateur_connecte(request)
+    if email is None:
+        return RedirectResponse("/connexion", status_code=303)
+
+    titre = titre.strip()
+    propositions, erreur = None, None
+    if not 5 <= len(titre) <= 500:
+        erreur = "Le titre doit faire entre 5 et 500 caractères."
+    else:
+        try:
+            propositions = proposer_des_ministeres(titre)
+            enregistrer_la_prediction(email, titre, propositions[0])
+        except requests.RequestException:
+            erreur = "Le service de proposition ne répond pas. Réessayez dans un instant."
+
+    contexte = {
+        "email": email,
+        "propositions": propositions,
+        "titre": titre,
+        "erreur": erreur,
+        "historique": lire_l_historique(email),
+    }
+    return pages.TemplateResponse(request, "accueil.html", contexte)

@@ -1,0 +1,34 @@
+# Bloc 3 — Les alertes : Prometheus vérifie ces règles toutes les 15 secondes.
+# Une alerte passe à « firing » quand sa condition reste vraie pendant la durée « for ».
+
+groups:
+  - name: parlia
+    rules:
+      # Un service ne répond plus à Prometheus.
+      - alert: ServiceArrete
+        expr: up == 0
+        for: 1m
+        labels:
+          gravite: critique
+        annotations:
+          resume: "Le service {{ $labels.job }} ne répond plus depuis 1 minute."
+
+      # Des erreurs 5xx : le code a planté sur une requête.
+      - alert: ErreursServeur
+        expr: sum by (job) (rate(http_requests_total{status="5xx"}[5m])) > 0
+        for: 2m
+        labels:
+          gravite: haute
+        annotations:
+          resume: "{{ $labels.job }} renvoie des erreurs 5xx."
+
+      # Le modèle hésite : son score moyen baisse. C'est le signe qu'on lui
+      # envoie des questions qu'il connaît mal, par exemple après un remaniement.
+      - alert: ConfianceDuModeleBasse
+        expr: >
+          rate(parlia_confiance_sum[1h]) / rate(parlia_confiance_count[1h]) < 0.35
+        for: 10m
+        labels:
+          gravite: moyenne
+        annotations:
+          resume: "Le score moyen du modèle est sous 0,35 depuis 10 minutes."

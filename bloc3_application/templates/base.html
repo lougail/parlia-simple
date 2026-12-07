@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block titre %}ParlIA{% endblock %} · ParlIA</title>
+  <link rel="stylesheet" href="{{ url_for('static', path='style.css') }}">
+</head>
+<body>
+  <a class="lien-evitement" href="#contenu">Aller au contenu</a>
+  <header>
+    <p class="marque">ParlIA</p>
+    {% if email %}
+    <nav aria-label="Compte">
+      <span>{{ email }}</span>
+      <a href="/deconnexion">Se déconnecter</a>
+    </nav>
+    {% endif %}
+  </header>
+  <main id="contenu">
+    {% block contenu %}{% endblock %}
+  </main>
+</body>
+</html>

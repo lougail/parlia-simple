@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block titre %}Proposer un ministère{% endblock %}
+{% block contenu %}
+<h1>À quel ministère adresser la question ?</h1>
+
+<form method="post" action="/">
+  <label for="titre">Titre de la question écrite</label>
+  <textarea id="titre" name="titre" rows="3" minlength="5" maxlength="500" required
+            aria-describedby="aide-titre">{{ titre }}</textarea>
+  <p id="aide-titre" class="aide">Entre 5 et 500 caractères.</p>
+  <button type="submit">Proposer trois ministères</button>
+</form>
+
+{% if erreur %}<p class="erreur" role="alert">{{ erreur }}</p>{% endif %}
+
+{% if propositions %}
+<section aria-labelledby="titre-propositions">
+  <h2 id="titre-propositions">Les trois ministères proposés</h2>
+  <ol class="propositions">
+    {% for p in propositions %}
+    <li>
+      <span class="perimetre">{{ p.perimetre }}</span>
+      <span class="score">{{ (p.score * 100) | round | int }} %</span>
+    </li>
+    {% endfor %}
+  </ol>
+  <p class="aide">Le modèle propose, vous décidez.</p>
+</section>
+{% endif %}
+
+<section aria-labelledby="titre-historique">
+  <h2 id="titre-historique">Mes dernières questions</h2>
+  {% if historique %}
+  <table>
+    <thead>
+      <tr><th scope="col">Titre</th><th scope="col">Premier ministère proposé</th><th scope="col">Score</th></tr>
+    </thead>
+    <tbody>
+      {% for titre_passe, perimetre, score, date in historique %}
+      <tr><td>{{ titre_passe }}</td><td>{{ perimetre }}</td><td>{{ (score * 100) | round | int }} %</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p>Aucune question pour l'instant.</p>
+  {% endif %}
+</section>
+{% endblock %}

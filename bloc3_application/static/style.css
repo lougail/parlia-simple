@@ -1,0 +1,80 @@
+/* Le style de l'application : simple, lisible, accessible.
+   Les couleurs gardent un contraste d'au moins 4,5 pour 1 avec le fond (RGAA). */
+
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-size: 1.05rem;
+  line-height: 1.5;
+  color: #1f2937;
+  background: #f6f7f9;
+}
+
+header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.8rem 1.5rem;
+  background: #be185d;
+  color: #ffffff;
+}
+
+header a { color: #ffffff; margin-left: 1rem; }
+.marque { margin: 0; font-weight: bold; font-size: 1.3rem; }
+
+main {
+  max-width: 46rem;
+  margin: 2rem auto;
+  padding: 0 1.5rem;
+}
+
+label { display: block; font-weight: bold; margin-top: 1rem; }
+
+input, textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0.6rem;
+  font: inherit;
+  border: 1px solid #6b7280;
+  border-radius: 6px;
+}
+
+button {
+  margin-top: 1rem;
+  padding: 0.6rem 1.2rem;
+  font: inherit;
+  font-weight: bold;
+  color: #ffffff;
+  background: #be185d;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+/* Le contour visible quand on navigue au clavier. */
+a:focus-visible, input:focus-visible, textarea:focus-visible, button:focus-visible {
+  outline: 3px solid #1d4ed8;
+  outline-offset: 2px;
+}
+
+.aide { color: #4b5563; font-size: 0.95rem; margin: 0.3rem 0 0; }
+.erreur { color: #991b1b; background: #fee2e2; padding: 0.6rem; border-radius: 6px; }
+
+.propositions li {
+  display: flex;
+  justify-content: space-between;
+  padding: 0.6rem 0.8rem;
+  margin-bottom: 0.4rem;
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-radius: 6px;
+}
+
+.perimetre { font-weight: bold; }
+
+table { width: 100%; border-collapse: collapse; background: #ffffff; }
+th, td { text-align: left; padding: 0.5rem; border-bottom: 1px solid #e5e7eb; }
+
+/* Le lien « Aller au contenu » n'apparaît qu'au clavier. */
+.lien-evitement { position: absolute; left: -999px; }
+.lien-evitement:focus { left: 1rem; top: 1rem; background: #ffffff; color: #1f2937; padding: 0.5rem; }
