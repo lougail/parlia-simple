@@ -53,3 +53,24 @@ def test_token_avec_un_mauvais_mot_de_passe():
 
 def test_token_sans_formulaire():
     assert client.post("/token").status_code == 422
+
+
+def test_le_cookie_de_l_application_ne_sert_pas_pour_les_api():
+    jeton_application = creer_jeton("louis@exemple.fr", audience="application")
+    reponse = client.get("/questions", headers={"Authorization": f"Bearer {jeton_application}"})
+    assert reponse.status_code == 401
+
+
+def test_un_jeton_sans_date_d_expiration_est_refuse():
+    sans_exp = jwt.encode(
+        {"sub": "louis", "aud": "api"}, "secret-de-test-assez-long-pour-hs256-0123456789"
+    )
+    assert lire_jeton(sans_exp) is None
+
+
+def test_un_jeton_sans_utilisateur_est_refuse():
+    sans_sub = jwt.encode(
+        {"aud": "api", "exp": datetime.now(UTC) + timedelta(minutes=5)},
+        "secret-de-test-assez-long-pour-hs256-0123456789",
+    )
+    assert lire_jeton(sans_sub) is None

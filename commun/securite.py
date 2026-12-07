@@ -10,6 +10,10 @@ Le parcours d'un client, en quatre temps :
 Sans jeton valable, l'API répond 401. Le secret qui signe les jetons est lu
 dans la variable JWT_SECRET : celui qui ne le connaît pas ne peut pas
 fabriquer un faux jeton.
+
+Chaque jeton dit aussi à qui il est destiné (« aud », l'audience) : « api »
+pour les API, « application » pour le cookie de l'application web. Un cookie
+copié depuis le navigateur ne peut donc pas servir à appeler les API.
 """
 
 import os
@@ -30,22 +34,30 @@ schema_oauth2 = OAuth2PasswordBearer(tokenUrl="token")
 router = APIRouter(tags=["sécurité"])
 
 
-def creer_jeton(utilisateur: str) -> str:
+def creer_jeton(utilisateur: str, audience: str = "api") -> str:
     """Fabrique un jeton signé, au nom de l'utilisateur, valable 30 minutes."""
     contenu = {
         "sub": utilisateur,  # « sub » veut dire « subject » : à qui appartient le jeton
+        "aud": audience,  # à qui il est destiné : « api » ou « application »
         "exp": datetime.now(UTC) + DUREE_DU_JETON,  # la date d'expiration
     }
     return jwt.encode(contenu, os.environ["JWT_SECRET"], algorithm=ALGORITHME)
 
 
-def lire_jeton(jeton: str) -> str | None:
+def lire_jeton(jeton: str, audience: str = "api") -> str | None:
     """Rend le nom de l'utilisateur si le jeton est valable, sinon None.
 
-    Un jeton est refusé s'il est expiré, abîmé, ou signé avec un autre secret.
+    Un jeton est refusé s'il est expiré, abîmé, signé avec un autre secret,
+    destiné à une autre audience, ou s'il lui manque « sub » ou « exp ».
     """
     try:
-        contenu = jwt.decode(jeton, os.environ["JWT_SECRET"], algorithms=[ALGORITHME])
+        contenu = jwt.decode(
+            jeton,
+            os.environ["JWT_SECRET"],
+            algorithms=[ALGORITHME],
+            audience=audience,
+            options={"require": ["sub", "exp"]},
+        )
     except jwt.InvalidTokenError:
         return None
     return contenu["sub"]
