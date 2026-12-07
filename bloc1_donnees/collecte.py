@@ -1,0 +1,141 @@
+"""Bloc 1 — La collecte : du site du Sénat jusqu'à la base PostgreSQL.
+
+Lancement :  uv run --env-file .env python -m bloc1_donnees.collecte
+
+Quatre étapes, dans l'ordre :
+1. demander à l'API de data.gouv.fr l'adresse du fichier des questions ;
+2. télécharger ce fichier CSV sur le site du Sénat ;
+3. le nettoyer avec pandas ;
+4. ranger les questions dans PostgreSQL.
+
+Deux sources de nature différente : une API REST (data.gouv.fr) et un
+fichier de données (le CSV du Sénat). Le script peut se relancer sans
+risque : une question déjà en base est mise à jour, jamais copiée deux fois.
+"""
+
+import io
+import logging
+import sys
+from pathlib import Path
+
+import pandas as pd
+import requests
+
+from commun.base_de_donnees import connexion
+
+log = logging.getLogger("collecte")
+
+URL_API_DATAGOUV = "https://www.data.gouv.fr/api/1/datasets/questions-du-senat/"
+NOM_DU_FICHIER = "questions-depuis-un-an.csv"
+FICHIER_PERIMETRES = Path(__file__).parent / "perimetres.csv"
+
+# Les colonnes gardées, et leur nouveau nom. Le nom et le prénom du sénateur
+# ne sont pas gardés : le projet n'en a pas besoin (RGPD, minimisation).
+COLONNES = {
+    "Référence": "reference",
+    "Titre": "titre",
+    "Nature": "nature",
+    "Date de publication JO": "date_publication",
+    "Ministère de dépôt": "ministere_depot",
+    "Ministère de réponse": "ministere_reponse",
+    "URL Question": "url",
+}
+
+
+def trouver_url_du_fichier() -> str:
+    """Étape 1 : l'API de data.gouv.fr donne la liste des fichiers du jeu de données."""
+    reponse = requests.get(URL_API_DATAGOUV, timeout=30)
+    reponse.raise_for_status()
+    for ressource in reponse.json()["resources"]:
+        if ressource["url"].endswith(NOM_DU_FICHIER):
+            return ressource["url"]
+    raise ValueError(f"Le fichier {NOM_DU_FICHIER} n'est plus dans le jeu de données")
+
+
+def telecharger(url: str) -> pd.DataFrame:
+    """Étape 2 : télécharger le CSV et le lire dans un tableau pandas.
+
+    Deux pièges : le Sénat écrit ses fichiers en Windows-1252 (pas en UTF-8),
+    et sépare les colonnes par des points-virgules.
+    """
+    reponse = requests.get(url, timeout=60)
+    reponse.raise_for_status()
+    texte = reponse.content.decode("cp1252")
+    return pd.read_csv(io.StringIO(texte), sep=";", dtype=str)
+
+
+def nettoyer(tableau: pd.DataFrame) -> pd.DataFrame:
+    """Étape 3 : garder les colonnes utiles et enlever les lignes inutilisables."""
+    tableau = tableau[list(COLONNES)].rename(columns=COLONNES)
+    tableau = tableau.dropna(subset=["reference", "titre"])  # sans titre, rien à apprendre
+    for colonne in ["titre", "ministere_depot", "ministere_reponse"]:
+        tableau[colonne] = tableau[colonne].str.strip()  # enlève les espaces en trop
+    tableau = tableau.drop_duplicates(subset="reference")
+    # Les cases vides de pandas (NaN) deviennent None, que PostgreSQL range en NULL.
+    return tableau.astype(object).where(tableau.notna(), None)
+
+
+def lire_les_perimetres() -> dict[str, str]:
+    """Lit perimetres.csv : chaque nom de ministère et son portefeuille stable.
+
+    Les noms changent à chaque gouvernement (« Ville et Logement » devient
+    « Logement »). Le portefeuille, lui, reste le même : c'est ce que le
+    modèle apprendra à proposer.
+    """
+    table = pd.read_csv(FICHIER_PERIMETRES, sep=";")
+    return dict(zip(table["ministere"], table["perimetre"]))
+
+
+def id_du_ministere(conn, nom: str | None, perimetres: dict[str, str]) -> int | None:
+    """Rend l'identifiant du ministère, et l'ajoute à la table s'il est nouveau."""
+    if nom is None:
+        return None
+    conn.execute(
+        "INSERT INTO ministere (nom, perimetre) VALUES (%s, %s) ON CONFLICT (nom) DO NOTHING",
+        (nom, perimetres.get(nom)),
+    )
+    return conn.execute("SELECT id FROM ministere WHERE nom = %s", (nom,)).fetchone()[0]
+
+
+def charger(tableau: pd.DataFrame) -> int:
+    """Étape 4 : ranger chaque question dans la base. Rend le nombre de questions."""
+    perimetres = lire_les_perimetres()
+    with connexion() as conn:
+        for ligne in tableau.to_dict("records"):
+            conn.execute(
+                """
+                INSERT INTO question (reference, titre, nature, date_publication,
+                                      ministere_depot_id, ministere_reponse_id, url)
+                VALUES (%s, %s, %s, %s, %s, %s, %s)
+                ON CONFLICT (reference) DO UPDATE
+                SET ministere_reponse_id = EXCLUDED.ministere_reponse_id
+                """,
+                (
+                    ligne["reference"],
+                    ligne["titre"],
+                    ligne["nature"],
+                    ligne["date_publication"],
+                    id_du_ministere(conn, ligne["ministere_depot"], perimetres),
+                    id_du_ministere(conn, ligne["ministere_reponse"], perimetres),
+                    ligne["url"],
+                ),
+            )
+    return len(tableau)
+
+
+def main() -> None:
+    """Lance les quatre étapes, et écrit un journal de ce qui s'est passé."""
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    try:
+        url = trouver_url_du_fichier()
+        log.info("Fichier trouvé par l'API data.gouv.fr : %s", url)
+        tableau = nettoyer(telecharger(url))
+        log.info("%s questions après nettoyage", len(tableau))
+        log.info("%s questions rangées dans la base", charger(tableau))
+    except requests.RequestException as erreur:
+        log.error("Le réseau ne répond pas : %s", erreur)
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()

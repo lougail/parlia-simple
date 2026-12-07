@@ -1,0 +1,27 @@
+-- Bloc 1 — Le modèle physique des données : deux tables.
+--
+-- Le modèle conceptuel (Merise), en une phrase : une QUESTION est déposée
+-- auprès d'un MINISTERE, et reçoit sa réponse d'un MINISTERE, parfois un autre.
+-- Les deux liens deviennent deux clés étrangères dans la table question.
+--
+-- PostgreSQL joue ce fichier tout seul au premier démarrage du conteneur
+-- (dossier /docker-entrypoint-initdb.d, voir docker-compose.yml).
+
+CREATE TABLE IF NOT EXISTS ministere (
+    id        SERIAL PRIMARY KEY,
+    nom       TEXT NOT NULL UNIQUE,  -- le nom publié par le Sénat, jamais modifié
+    perimetre TEXT                   -- le portefeuille stable, par exemple « Intérieur »
+);
+
+CREATE TABLE IF NOT EXISTS question (
+    reference            TEXT PRIMARY KEY,  -- l'identifiant du Sénat, par exemple SEQ251106538
+    titre                TEXT NOT NULL,
+    nature               TEXT,              -- QE : écrite, QOSD : orale, QG : au Gouvernement
+    date_publication     DATE,
+    ministere_depot_id   INTEGER REFERENCES ministere (id),
+    ministere_reponse_id INTEGER REFERENCES ministere (id),
+    url                  TEXT
+);
+
+-- Accélère les recherches par date, la plus fréquente dans l'API.
+CREATE INDEX IF NOT EXISTS question_date_idx ON question (date_publication);
