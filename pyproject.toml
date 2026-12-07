@@ -1,0 +1,51 @@
+[project]
+name = "parlia-simple"
+version = "1.0.0"
+description = "Proposer le ministère compétent pour une question écrite du Sénat, en trois blocs."
+requires-python = ">=3.13"
+dependencies = [
+    # Bloc 1 : télécharger les fichiers, les nettoyer, les ranger dans PostgreSQL
+    "requests>=2.32",
+    "pandas>=2.3",
+    "psycopg[binary]>=3.2",
+    # Les trois API et l'application web
+    "fastapi>=0.115",
+    "uvicorn>=0.34",
+    "jinja2>=3.1",            # les pages HTML de l'application
+    "python-multipart>=0.0.20",  # lire les formulaires (connexion, question)
+    # La sécurité : jetons JWT et mots de passe hachés
+    "pyjwt>=2.10",
+    "bcrypt>=4.3",
+    # Bloc 2 : le modèle et son prototype
+    "scikit-learn>=1.7",
+    "joblib>=1.5",
+    "streamlit>=1.45",
+    # Bloc 3 : les mesures que lit Prometheus
+    "prometheus-client>=0.22",
+    "prometheus-fastapi-instrumentator>=7.1",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.4",
+    "pytest-cov>=6.2",
+    "httpx>=0.28",   # le client de test de FastAPI en a besoin
+    "ruff>=0.12",
+    "bandit>=1.8",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]  # les tests trouvent commun/ et les trois blocs
+markers = ["integration: test qui a besoin d'une vraie base PostgreSQL"]
+
+[tool.coverage.run]
+source = ["commun", "bloc1_donnees", "bloc2_modele", "bloc3_application"]
+omit = ["bloc2_modele/prototype_streamlit.py"]
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint.flake8-bugbear]
+# FastAPI s'écrit avec Depends(), Query() et Form() en valeur par défaut : c'est voulu.
+extend-immutable-calls = ["fastapi.Depends", "fastapi.Query", "fastapi.Form"]

@@ -1,0 +1,13 @@
+# Les secrets
+.env
+
+# Le modèle entraîné : il se refabrique avec bloc2_modele/entrainer.py
+modele/*
+!modele/.gitkeep
+
+# Python
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.coverage
