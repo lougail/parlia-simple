@@ -33,7 +33,7 @@ def test_entrainer_et_evaluer_rend_des_scores_entre_0_et_1(petits_exemples):
     _, scores = entrainer.entrainer_et_evaluer(petits_exemples)
     assert scores["perimetres"] == 3
     assert scores["exemples_appris"] + scores["exemples_test"] == len(petits_exemples)
-    for nom in ["exactitude", "exactitude_top_3", "f1_macro"]:
+    for nom in ["exactitude", "exactitude_top_3", "f1_macro", "confiance_moyenne"]:
         assert 0 <= scores[nom] <= 1
     assert scores["exactitude_top_3"] == 1.0  # trois périmètres : le bon est toujours dans le top 3
 
@@ -77,3 +77,17 @@ def test_predire_compte_dans_metrics(petit_modele):
 
 def test_sante_dit_si_le_modele_est_charge(petit_modele):
     assert client.get("/sante").json() == {"statut": "ok", "modele_charge": True}
+
+
+def test_predire_un_titre_trop_long_renvoie_422(petit_modele):
+    reponse = client.post("/predire", json={"titre": "x" * 501}, headers=entete())
+    assert reponse.status_code == 422
+
+
+def test_entrainer_sur_une_base_vide_s_arrete_avec_un_message(monkeypatch):
+    monkeypatch.setattr(
+        entrainer, "lire_les_exemples", lambda: pd.DataFrame(columns=["titre", "perimetre"])
+    )
+    with pytest.raises(SystemExit) as sortie:
+        entrainer.main()
+    assert "collecte" in str(sortie.value.code)

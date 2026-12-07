@@ -12,6 +12,7 @@ Le modèle tient en deux pièces, mises bout à bout dans un Pipeline :
 
 import json
 import logging
+import sys
 from pathlib import Path
 
 import joblib
@@ -91,6 +92,9 @@ def entrainer_et_evaluer(exemples: pd.DataFrame) -> tuple[Pipeline, dict]:
         ),
         # La moyenne des F1 de chaque périmètre : un petit périmètre raté fait baisser ce score.
         "f1_macro": round(f1_score(perimetres_test, predictions, average="macro"), 3),
+        # Le score moyen du premier ministère proposé : il sert de repère à l'alerte
+        # « confiance basse » de Prometheus (monitoring/alertes.yml).
+        "confiance_moyenne": round(float(probabilites.max(axis=1).mean()), 3),
     }
     return modele, scores
 
@@ -99,6 +103,8 @@ def main() -> None:
     """Lit les exemples, entraîne, mesure, puis enregistre le modèle et ses scores."""
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     exemples = garder_les_perimetres_frequents(lire_les_exemples())
+    if exemples.empty:
+        sys.exit("Aucun exemple dans la base : lancez d'abord la collecte.")
     log.info("%s exemples, %s périmètres", len(exemples), exemples["perimetre"].nunique())
     modele, scores = entrainer_et_evaluer(exemples)
     DOSSIER_MODELE.mkdir(exist_ok=True)

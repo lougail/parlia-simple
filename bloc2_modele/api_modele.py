@@ -21,7 +21,9 @@ from commun.securite import router, verifier_jeton
 CHEMIN_MODELE = Path(os.environ.get("CHEMIN_MODELE", "modele/modele.joblib"))
 
 # Le modèle est chargé une fois, au démarrage. S'il n'existe pas encore, l'API
-# démarre quand même, et /predire répond 503 tant qu'il manque.
+# démarre quand même, et /predire répond 503. Après un nouvel entraînement, il
+# faut redémarrer l'API pour qu'elle lise le nouveau fichier :
+# docker compose restart api-modele
 # Sécurité : joblib.load peut exécuter du code caché dans le fichier. On ne
 # charge donc que le fichier écrit par notre propre script entrainer.py,
 # jamais un modèle téléchargé ou envoyé par quelqu'un d'autre.
