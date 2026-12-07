@@ -68,7 +68,10 @@ ont reçu une réponse, avec leur portefeuille. Le modèle tient en deux pièces
 2. **une régression logistique** donne une probabilité par portefeuille.
 
 Il apprend sur 80 % des exemples et se mesure sur les 20 % restants. Les scores
-sont écrits dans `modele/scores.json`.
+sont écrits dans `modele/scores.json`. Le 7 décembre 2026, sur 2 864 questions et
+24 portefeuilles : le bon ministère est proposé en premier 47 fois sur 100, et
+figure dans les trois propositions 65 fois sur 100 (F1 macro : 0,41). La sortie
+complète est dans `docs/executions/2026-12-07-essai-complet.md`.
 
 **L'API du modèle** (`api_modele.py`) : `POST /predire` reçoit un titre et rend
 trois ministères, avec un jeton.
@@ -81,7 +84,8 @@ sans écrire de HTML. Il appelle l'API du modèle.
 **L'application** (`app.py`) : on se connecte, on écrit un titre, on voit trois
 ministères et son historique. Les mots de passe sont hachés avec bcrypt
 (`comptes.py`). Après la connexion, le navigateur garde un jeton dans un cookie
-protégé (`HttpOnly`, `SameSite=Lax`).
+protégé (`HttpOnly`, `SameSite=Lax`). Ce jeton porte l'audience « application » :
+copié depuis le navigateur, il ne sert pas à appeler les API.
 
 **La surveillance** :
 
@@ -188,3 +192,5 @@ du code), puis construit l'image Docker (`.github/workflows/ci.yml`).
 - Le découpage 80/20 est tiré au hasard, pas dans le temps.
 - Les alertes s'affichent dans Prometheus et Grafana, sans envoi de message.
 - La connexion ne bloque pas un compte après plusieurs échecs.
+- Après un nouvel entraînement, l'API du modèle doit être redémarrée :
+  `docker compose restart api-modele`.
