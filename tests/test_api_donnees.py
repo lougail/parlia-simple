@@ -59,3 +59,7 @@ def test_metrics_pour_prometheus():
     reponse = client.get("/metrics")
     assert reponse.status_code == 200
     assert "http_requests_total" in reponse.text
+
+
+def test_une_question_sans_jeton_renvoie_401():
+    assert client.get("/questions/SEQ1").status_code == 401

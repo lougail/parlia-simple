@@ -23,5 +23,5 @@ CREATE TABLE IF NOT EXISTS question (
     url                  TEXT
 );
 
--- Accélère les recherches par date, la plus fréquente dans l'API.
-CREATE INDEX IF NOT EXISTS question_date_idx ON question (date_publication);
+-- Accélère la liste des questions les plus récentes, la recherche la plus fréquente de l'API.
+CREATE INDEX IF NOT EXISTS question_date_idx ON question (date_publication DESC NULLS LAST);

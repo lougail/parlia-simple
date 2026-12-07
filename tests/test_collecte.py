@@ -72,7 +72,7 @@ def test_nettoyer_garde_sept_colonnes_sans_le_nom_du_senateur():
     assert list(propre.columns) == list(collecte.COLONNES.values())  # « Nom » a disparu
     assert len(propre) == 1  # le doublon et la ligne sans titre sont partis
     assert propre.iloc[0]["titre"] == "Un titre"  # espaces enlevés
-    assert propre.iloc[0]["ministere_reponse"] is None  # NaN devenu None
+    assert pd.isna(propre.iloc[0]["ministere_reponse"])  # case vide
 
 
 def test_les_perimetres_regroupent_les_noms_de_ministeres():
@@ -93,3 +93,15 @@ def test_main_quand_le_reseau_tombe(monkeypatch):
     with pytest.raises(SystemExit) as sortie:
         collecte.main()
     assert sortie.value.code == 1
+
+
+def test_nettoyer_enleve_un_titre_fait_d_espaces():
+    brut = pd.DataFrame(
+        [["SEQ1", "   ", "QE", "2026-01-02", "Culture", "Culture", "http://s"]],
+        columns=list(collecte.COLONNES),
+    )
+    assert collecte.nettoyer(brut).empty
+
+
+def test_nettoyer_un_fichier_vide():
+    assert collecte.nettoyer(pd.DataFrame(columns=list(collecte.COLONNES))).empty

@@ -19,6 +19,7 @@ import sys
 from pathlib import Path
 
 import pandas as pd
+import psycopg
 import requests
 
 from commun.base_de_donnees import connexion
@@ -67,12 +68,11 @@ def telecharger(url: str) -> pd.DataFrame:
 def nettoyer(tableau: pd.DataFrame) -> pd.DataFrame:
     """Étape 3 : garder les colonnes utiles et enlever les lignes inutilisables."""
     tableau = tableau[list(COLONNES)].rename(columns=COLONNES)
-    tableau = tableau.dropna(subset=["reference", "titre"])  # sans titre, rien à apprendre
     for colonne in ["titre", "ministere_depot", "ministere_reponse"]:
         tableau[colonne] = tableau[colonne].str.strip()  # enlève les espaces en trop
-    tableau = tableau.drop_duplicates(subset="reference")
-    # Les cases vides de pandas (NaN) deviennent None, que PostgreSQL range en NULL.
-    return tableau.astype(object).where(tableau.notna(), None)
+    tableau = tableau.replace({"": None})  # un titre fait seulement d'espaces devient vide
+    tableau = tableau.dropna(subset=["reference", "titre"])  # sans titre, rien à apprendre
+    return tableau.drop_duplicates(subset="reference")
 
 
 def lire_les_perimetres() -> dict[str, str]:
@@ -86,21 +86,33 @@ def lire_les_perimetres() -> dict[str, str]:
     return dict(zip(table["ministere"], table["perimetre"]))
 
 
-def id_du_ministere(conn, nom: str | None, perimetres: dict[str, str]) -> int | None:
-    """Rend l'identifiant du ministère, et l'ajoute à la table s'il est nouveau."""
+def id_du_ministere(
+    conn: psycopg.Connection, nom: str | None, perimetres: dict[str, str]
+) -> int | None:
+    """Ajoute le ministère s'il est nouveau, met à jour son périmètre, et rend son identifiant.
+
+    La mise à jour sert après un remaniement : on ajoute le nouveau nom dans
+    perimetres.csv, on relance la collecte, et le périmètre se remplit.
+    """
     if nom is None:
         return None
-    conn.execute(
-        "INSERT INTO ministere (nom, perimetre) VALUES (%s, %s) ON CONFLICT (nom) DO NOTHING",
+    ligne = conn.execute(
+        """
+        INSERT INTO ministere (nom, perimetre) VALUES (%s, %s)
+        ON CONFLICT (nom) DO UPDATE SET perimetre = EXCLUDED.perimetre
+        RETURNING id
+        """,
         (nom, perimetres.get(nom)),
-    )
-    return conn.execute("SELECT id FROM ministere WHERE nom = %s", (nom,)).fetchone()[0]
+    ).fetchone()
+    return ligne[0]
 
 
 def charger(tableau: pd.DataFrame) -> int:
     """Étape 4 : ranger chaque question dans la base. Rend le nombre de questions."""
     perimetres = lire_les_perimetres()
     with connexion() as conn:
+        # pandas marque une case vide par NaN ; PostgreSQL attend None, qu'il range en NULL.
+        tableau = tableau.astype(object).where(tableau.notna(), None)
         for ligne in tableau.to_dict("records"):
             conn.execute(
                 """

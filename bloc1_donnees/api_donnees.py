@@ -55,7 +55,7 @@ def lire_une_question(reference: str) -> dict | None:
 
 @app.get("/sante")
 def sante() -> dict:
-    """Répond « ok » si l'API tourne. Sans jeton : Docker s'en sert pour la surveiller."""
+    """Répond « ok » si l'API tourne. Sans jeton, pour vérifier vite qu'elle tourne."""
     return {"statut": "ok"}
 
 
