@@ -5,20 +5,8 @@
 # Les mots de passe et le secret des jetons sont lus dans le fichier .env
 # (la liste des variables est dans le README) : « ${NOM} » prend sa valeur.
 
-# Les réglages communs aux quatre services Python, recopiés par « <<: *python ».
-x-python: &python
-  build: .
-  environment:
-    # Dans le réseau Docker, la base s'appelle « db » et écoute sur 5432.
-    DATABASE_URL: postgresql://parlia:${POSTGRES_PASSWORD}@db:5432/parlia
-    URL_API_MODELE: http://api-modele:8001
-    JWT_SECRET: ${JWT_SECRET}
-    API_UTILISATEUR: ${API_UTILISATEUR}
-    API_MOT_DE_PASSE: ${API_MOT_DE_PASSE}
-    COOKIE_SECURISE: ${COOKIE_SECURISE:-0}
-  depends_on:
-    db:
-      condition: service_healthy
+# Chaque service ne reçoit que les secrets dont il a besoin (moindre privilège) :
+# seuls l'API de données et l'application ont l'adresse de la base.
 
 services:
   # Bloc 1 : la base de données
@@ -42,33 +30,64 @@ services:
 
   # Bloc 1 : l'API de données
   api-donnees:
-    <<: *python
+    build: .
     command: uvicorn bloc1_donnees.api_donnees:app --host 0.0.0.0 --port 8000
+    environment:
+      # Dans le réseau Docker, la base s'appelle « db » et écoute sur 5432.
+      DATABASE_URL: postgresql://parlia:${POSTGRES_PASSWORD}@db:5432/parlia
+      JWT_SECRET: ${JWT_SECRET}
+      API_UTILISATEUR: ${API_UTILISATEUR}
+      API_MOT_DE_PASSE: ${API_MOT_DE_PASSE}
     ports:
       - "127.0.0.1:8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
 
   # Bloc 2 : l'API du modèle. Le dossier modele/ est prêté en lecture seule.
   api-modele:
-    <<: *python
+    build: .
     command: uvicorn bloc2_modele.api_modele:app --host 0.0.0.0 --port 8001
+    environment:
+      JWT_SECRET: ${JWT_SECRET}
+      API_UTILISATEUR: ${API_UTILISATEUR}
+      API_MOT_DE_PASSE: ${API_MOT_DE_PASSE}
     volumes:
       - ./modele:/app/modele:ro
     ports:
       - "127.0.0.1:8001:8001"
 
-  # Bloc 2 : le prototype Streamlit
+  # Bloc 2 : le prototype Streamlit. Il appelle l'API du modèle.
   prototype:
-    <<: *python
+    build: .
     command: python -m streamlit run bloc2_modele/prototype_streamlit.py --server.address 0.0.0.0 --server.port 8501
+    environment:
+      URL_API_MODELE: http://api-modele:8001
+      API_UTILISATEUR: ${API_UTILISATEUR}
+      API_MOT_DE_PASSE: ${API_MOT_DE_PASSE}
     ports:
       - "127.0.0.1:8501:8501"
+    depends_on:
+      - api-modele
 
-  # Bloc 3 : l'application web
+  # Bloc 3 : l'application web. Elle lit les comptes dans la base et appelle l'API du modèle.
   application:
-    <<: *python
+    build: .
     command: uvicorn bloc3_application.app:app --host 0.0.0.0 --port 8002
+    environment:
+      DATABASE_URL: postgresql://parlia:${POSTGRES_PASSWORD}@db:5432/parlia
+      URL_API_MODELE: http://api-modele:8001
+      JWT_SECRET: ${JWT_SECRET}
+      API_UTILISATEUR: ${API_UTILISATEUR}
+      API_MOT_DE_PASSE: ${API_MOT_DE_PASSE}
+      COOKIE_SECURISE: ${COOKIE_SECURISE:-0}
     ports:
       - "127.0.0.1:8002:8002"
+    depends_on:
+      db:
+        condition: service_healthy
+      api-modele:
+        condition: service_started
 
   # Bloc 3 : Prometheus lit les mesures des trois services
   prometheus:
