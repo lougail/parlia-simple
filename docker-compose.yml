@@ -1,0 +1,97 @@
+# Les sept services de ParlIA, lancés en une commande :  docker compose up -d --build
+#
+# Chaque port est publié sur 127.0.0.1 seulement : les services ne répondent
+# qu'à cet ordinateur, jamais aux autres machines du réseau.
+# Les mots de passe et le secret des jetons sont lus dans le fichier .env
+# (la liste des variables est dans le README) : « ${NOM} » prend sa valeur.
+
+# Les réglages communs aux quatre services Python, recopiés par « <<: *python ».
+x-python: &python
+  build: .
+  environment:
+    # Dans le réseau Docker, la base s'appelle « db » et écoute sur 5432.
+    DATABASE_URL: postgresql://parlia:${POSTGRES_PASSWORD}@db:5432/parlia
+    URL_API_MODELE: http://api-modele:8001
+    JWT_SECRET: ${JWT_SECRET}
+    API_UTILISATEUR: ${API_UTILISATEUR}
+    API_MOT_DE_PASSE: ${API_MOT_DE_PASSE}
+    COOKIE_SECURISE: ${COOKIE_SECURISE:-0}
+  depends_on:
+    db:
+      condition: service_healthy
+
+services:
+  # Bloc 1 : la base de données
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_DB: parlia
+      POSTGRES_USER: parlia
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    ports:
+      - "127.0.0.1:5434:5432"
+    volumes:
+      - donnees_postgres:/var/lib/postgresql
+      # Joués dans l'ordre au premier démarrage : les tables du bloc 1, puis du bloc 3.
+      - ./bloc1_donnees/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - ./bloc3_application/schema_application.sql:/docker-entrypoint-initdb.d/02-application.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U parlia -d parlia"]
+      interval: 3s
+      retries: 20
+
+  # Bloc 1 : l'API de données
+  api-donnees:
+    <<: *python
+    command: uvicorn bloc1_donnees.api_donnees:app --host 0.0.0.0 --port 8000
+    ports:
+      - "127.0.0.1:8000:8000"
+
+  # Bloc 2 : l'API du modèle. Le dossier modele/ est prêté en lecture seule.
+  api-modele:
+    <<: *python
+    command: uvicorn bloc2_modele.api_modele:app --host 0.0.0.0 --port 8001
+    volumes:
+      - ./modele:/app/modele:ro
+    ports:
+      - "127.0.0.1:8001:8001"
+
+  # Bloc 2 : le prototype Streamlit
+  prototype:
+    <<: *python
+    command: python -m streamlit run bloc2_modele/prototype_streamlit.py --server.address 0.0.0.0 --server.port 8501
+    ports:
+      - "127.0.0.1:8501:8501"
+
+  # Bloc 3 : l'application web
+  application:
+    <<: *python
+    command: uvicorn bloc3_application.app:app --host 0.0.0.0 --port 8002
+    ports:
+      - "127.0.0.1:8002:8002"
+
+  # Bloc 3 : Prometheus lit les mesures des trois services
+  prometheus:
+    image: prom/prometheus:v3.16.0
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./monitoring/alertes.yml:/etc/prometheus/alertes.yml:ro
+    ports:
+      - "127.0.0.1:9090:9090"
+
+  # Bloc 3 : Grafana affiche le tableau de bord
+  grafana:
+    image: grafana/grafana:13.3.2
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_MOT_DE_PASSE}
+    volumes:
+      - ./monitoring/grafana/sources.yml:/etc/grafana/provisioning/datasources/sources.yml:ro
+      - ./monitoring/grafana/tableaux.yml:/etc/grafana/provisioning/dashboards/tableaux.yml:ro
+      - ./monitoring/grafana/parlia.json:/var/lib/grafana/tableaux/parlia.json:ro
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      - prometheus
+
+volumes:
+  donnees_postgres:
