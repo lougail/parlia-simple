@@ -182,7 +182,15 @@ def test_lire_les_mesures_du_controle_des_donnees(base_propre, fausse_base_du_se
     mesures = verifier_les_donnees.lire_les_mesures()
     assert mesures["exemples_par_perimetre"]["Transports"] >= 1  # SEQTEST3, question écrite
     assert mesures["titres_vides"] == 0
-    assert isinstance(mesures["ministeres_sans_perimetre"], list)
+    assert "Transports" not in mesures["ministeres_sans_perimetre"]  # rattaché par perimetres.csv
+    with connexion() as conn:
+        collecte.id_du_ministere(conn, "Ministère inventé pour le contrôle", {})
+    try:
+        mesures = verifier_les_donnees.lire_les_mesures()
+        assert "Ministère inventé pour le contrôle" in mesures["ministeres_sans_perimetre"]
+    finally:
+        with connexion() as conn:
+            conn.execute("DELETE FROM ministere WHERE nom = 'Ministère inventé pour le contrôle'")
 
 
 @pytest.fixture

@@ -24,7 +24,7 @@ from commun.base_de_donnees import connexion
 
 log = logging.getLogger("verifier_les_donnees")
 
-# Le fichier CSV d'un an donne environ 2 000 exemples (1 979 le 8 décembre 2026),
+# Le fichier CSV d'un an donne environ 2 000 exemples (1 983 le 8 décembre 2026),
 # la base complète du Sénat environ 36 000. Sous 1 000, la collecte a mal tourné.
 MINIMUM_EXEMPLES = 1000
 # Avec le fichier CSV d'un an, 22 portefeuilles sur 24 ont au moins
@@ -45,10 +45,16 @@ REQUETE_MINISTERES_SANS_PERIMETRE = "SELECT nom FROM ministere WHERE perimetre I
 
 
 def lire_les_mesures() -> dict:
-    """Lit dans la base ce qu'il faut pour les quatre contrôles."""
+    """Lit dans la base ce qu'il faut pour les quatre contrôles.
+
+    Rend un dictionnaire : le nombre d'exemples par portefeuille
+    (dict[str, int]), le nombre de titres vides (int), et les noms des
+    ministères sans portefeuille (list[str]).
+    """
     with connexion() as conn:
-        par_perimetre = dict(conn.execute(REQUETE_EXEMPLES_PAR_PERIMETRE).fetchall())
-        titres_vides = conn.execute(REQUETE_TITRES_VIDES).fetchone()[0]
+        lignes = conn.execute(REQUETE_EXEMPLES_PAR_PERIMETRE).fetchall()
+        par_perimetre: dict[str, int] = {perimetre: nombre for perimetre, nombre in lignes}
+        (titres_vides,) = conn.execute(REQUETE_TITRES_VIDES).fetchall()[0]
         sans_perimetre = [nom for (nom,) in conn.execute(REQUETE_MINISTERES_SANS_PERIMETRE)]
     return {
         "exemples_par_perimetre": par_perimetre,
@@ -85,10 +91,13 @@ def main() -> None:
     """Lance les contrôles, écrit le résultat dans le journal, et s'arrête en erreur si besoin."""
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     mesures = lire_les_mesures()
+    par_perimetre = mesures["exemples_par_perimetre"]
     log.info(
-        "%s exemples, %s portefeuilles",
-        sum(mesures["exemples_par_perimetre"].values()),
-        len(mesures["exemples_par_perimetre"]),
+        "%s exemples, %s portefeuilles, dont %s avec au moins %s exemples",
+        sum(par_perimetre.values()),
+        len(par_perimetre),
+        sum(nombre >= MINIMUM_PAR_PERIMETRE for nombre in par_perimetre.values()),
+        MINIMUM_PAR_PERIMETRE,
     )
     problemes = trouver_les_problemes(mesures)
     for probleme in problemes:
