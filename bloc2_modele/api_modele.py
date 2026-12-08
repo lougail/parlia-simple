@@ -1,4 +1,7 @@
-"""Bloc 2 — L'API du modèle : un titre de question en entrée, trois ministères en sortie.
+"""Bloc 2 — L'API du modèle : une question en entrée, trois ministères en sortie.
+
+La question, c'est son titre, et si on l'a, son texte. Le texte passe par la
+même préparation qu'à l'entraînement (preparer_texte.py).
 
 Lancement :  uv run --env-file .env uvicorn bloc2_modele.api_modele:app --port 8001
 Documentation interactive : http://localhost:8001/docs
@@ -16,6 +19,7 @@ from prometheus_client import Counter, Histogram
 from prometheus_fastapi_instrumentator import Instrumentator
 from pydantic import BaseModel, Field
 
+from bloc2_modele.preparer_texte import preparer
 from commun.securite import router, verifier_jeton
 
 CHEMIN_MODELE = Path(os.environ.get("CHEMIN_MODELE", "modele/modele.joblib"))
@@ -50,9 +54,14 @@ Instrumentator().instrument(app).expose(app)  # ajoute la route /metrics
 
 
 class Question(BaseModel):
-    """Ce que le client envoie. Pydantic refuse un titre trop court ou trop long (réponse 422)."""
+    """Ce que le client envoie. Pydantic refuse un titre ou un texte hors limites (réponse 422).
+
+    Le texte est facultatif : sans lui, le modèle lit le titre seul. 10 000
+    caractères suffisent : le plus long texte depuis 2017 en fait 5 356.
+    """
 
     titre: str = Field(min_length=5, max_length=500)
+    texte: str | None = Field(default=None, max_length=10_000)
 
 
 class Proposition(BaseModel):
@@ -76,11 +85,12 @@ def sante() -> dict:
 
 @app.post("/predire")
 def predire(question: Question, utilisateur: str = Depends(verifier_jeton)) -> Reponse:
-    """Rend les trois périmètres les plus probables pour ce titre."""
+    """Rend les trois périmètres les plus probables pour cette question."""
     if modele is None:
         raise HTTPException(status_code=503, detail="Le modèle n'est pas encore entraîné")
 
-    probabilites = modele.predict_proba([question.titre])[0]  # une probabilité par périmètre
+    document = preparer(question.titre, question.texte)
+    probabilites = modele.predict_proba([document])[0]  # une probabilité par périmètre
     trois_meilleurs = probabilites.argsort()[::-1][:3]  # les positions des trois plus grandes
     propositions = [
         Proposition(perimetre=modele.classes_[i], score=round(float(probabilites[i]), 3))

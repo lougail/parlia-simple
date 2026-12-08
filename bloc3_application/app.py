@@ -120,6 +120,7 @@ def accueil(request: Request):
         "email": email,
         "propositions": None,
         "titre": "",
+        "texte": "",
         "erreur": None,
         "historique": lire_l_historique(email),
     }
@@ -127,19 +128,26 @@ def accueil(request: Request):
 
 
 @app.post("/", response_class=HTMLResponse)
-def poser_une_question(request: Request, titre: str = Form(...)):
-    """Envoie le titre à l'API du modèle, puis affiche les trois ministères proposés."""
+def poser_une_question(request: Request, titre: str = Form(...), texte: str = Form("")):
+    """Envoie le titre, et le texte s'il y en a un, à l'API du modèle.
+
+    Puis affiche les trois ministères proposés. Seul le titre est gardé dans
+    l'historique : le texte ne sert qu'à la proposition.
+    """
     email = utilisateur_connecte(request)
     if email is None:
         return RedirectResponse("/connexion", status_code=303)
 
-    titre = titre.strip()
+    # Le navigateur envoie chaque retour à la ligne en deux caractères (\r\n) : on n'en garde qu'un.
+    titre, texte = titre.strip(), texte.replace("\r\n", "\n").strip()
     propositions, erreur = None, None
     if not 5 <= len(titre) <= 500:
         erreur = "Le titre doit faire entre 5 et 500 caractères."
+    elif len(texte) > 10_000:
+        erreur = "Le texte doit faire 10 000 caractères au plus."
     else:
         try:
-            propositions = proposer_des_ministeres(titre)
+            propositions = proposer_des_ministeres(titre, texte)
             enregistrer_la_prediction(email, titre, propositions[0])
         except requests.RequestException:
             erreur = "Le service de proposition est indisponible. Réessayez dans un instant."
@@ -148,6 +156,7 @@ def poser_une_question(request: Request, titre: str = Form(...)):
         "email": email,
         "propositions": propositions,
         "titre": titre,
+        "texte": texte,
         "erreur": erreur,
         "historique": lire_l_historique(email),
     }

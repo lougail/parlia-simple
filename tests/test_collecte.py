@@ -105,3 +105,12 @@ def test_nettoyer_enleve_un_titre_fait_d_espaces():
 
 def test_nettoyer_un_fichier_vide():
     assert collecte.nettoyer(pd.DataFrame(columns=list(collecte.COLONNES))).empty
+
+
+def test_nettoyer_les_lignes_d_un_texte_fait_d_espaces():
+    brut = pd.DataFrame(
+        [{"reference": "SEQ1", "titre": "Un titre", "texte": "   ", "ministere_depot": " Culture"}]
+    )
+    propre = collecte.nettoyer_les_lignes(brut)
+    assert propre.iloc[0]["texte"] is None  # un texte vide devient NULL en base
+    assert propre.iloc[0]["ministere_depot"] == "Culture"

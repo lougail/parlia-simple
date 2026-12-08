@@ -31,14 +31,15 @@ def demander_un_jeton() -> str:
     return reponse.json()["access_token"]
 
 
-def proposer_des_ministeres(titre: str) -> list[dict]:
-    """Rend les trois ministères proposés, par exemple :
-    [{"perimetre": "Intérieur", "score": 0.62}, ...]
+def proposer_des_ministeres(titre: str, texte: str | None = None) -> list[dict]:
+    """Rend les trois ministères proposés pour un titre, et le texte s'il y en a un.
+
+    Par exemple : [{"perimetre": "Intérieur", "score": 0.62}, ...]
     """
     jeton = demander_un_jeton()
     reponse = requests.post(
         f"{url_api()}/predire",
-        json={"titre": titre},
+        json={"titre": titre, "texte": texte or None},  # un texte vide part comme null
         headers={"Authorization": f"Bearer {jeton}"},
         timeout=DELAI_SECONDES,
     )

@@ -20,8 +20,13 @@ CREATE TABLE IF NOT EXISTS question (
     date_publication     DATE,
     ministere_depot_id   INTEGER REFERENCES ministere (id),
     ministere_reponse_id INTEGER REFERENCES ministere (id),
-    url                  TEXT
+    url                  TEXT,
+    texte                TEXT               -- le texte complet, venu de la base du Sénat ; vide sinon
 );
+
+-- Une base créée avant la troisième source n'a pas la colonne texte : on l'ajoute.
+-- « IF NOT EXISTS » permet de rejouer ce fichier sans erreur.
+ALTER TABLE question ADD COLUMN IF NOT EXISTS texte TEXT;
 
 -- Accélère la liste des questions les plus récentes, la recherche la plus fréquente de l'API.
 CREATE INDEX IF NOT EXISTS question_date_idx ON question (date_publication DESC NULLS LAST);

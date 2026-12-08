@@ -15,11 +15,19 @@ from commun.client_api_modele import proposer_des_ministeres
 
 st.set_page_config(page_title="ParlIA · prototype", page_icon="🏛️")
 st.title("ParlIA · prototype")
-st.write("Écrivez le titre d'une question écrite : le modèle propose trois ministères.")
+st.write(
+    "Écrivez le titre d'une question écrite, et son texte si vous l'avez : "
+    "le modèle propose trois ministères."
+)
 
 titre = st.text_area(
     "Titre de la question",
     placeholder="Exemple : Fermeture des bureaux de poste en zone rurale",
+)
+texte = st.text_area(
+    "Texte de la question (facultatif)",
+    max_chars=10_000,  # la limite de l'API du modèle
+    help="Avec le texte, le modèle se trompe moins souvent.",
 )
 
 if st.button("Proposer trois ministères"):
@@ -27,7 +35,7 @@ if st.button("Proposer trois ministères"):
         st.warning("Le titre doit faire au moins 5 caractères.")
     else:
         try:
-            propositions = proposer_des_ministeres(titre.strip())
+            propositions = proposer_des_ministeres(titre.strip(), texte.strip())
         except requests.RequestException:
             st.error("L'API du modèle ne répond pas. Est-elle lancée ?")
         else:

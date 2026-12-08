@@ -2,10 +2,10 @@
 
 Proposer le ministère compétent pour une question écrite du Sénat.
 
-Un collaborateur de sénateur écrit le titre d'une question. L'application propose
-les trois ministères les plus probables, avec un score. Il garde la décision.
-Les données sont publiques : les questions publiées par le Sénat depuis un an,
-sous Licence Ouverte.
+Un collaborateur de sénateur écrit le titre d'une question, et son texte s'il l'a.
+L'application propose les trois ministères les plus probables, avec un score.
+Il garde la décision. Les données sont publiques : les questions écrites publiées
+par le Sénat depuis 2017, sous Licence Ouverte.
 
 ![Architecture de ParlIA en trois blocs](docs/architecture.png)
 
@@ -13,25 +13,43 @@ sous Licence Ouverte.
 
 | Bloc | Dossier | Ce qu'il fait | Fichiers à lire |
 |---|---|---|---|
-| 1 · Les données | `bloc1_donnees/` | Collecte, base PostgreSQL, API de données | `collecte.py`, `schema.sql`, `api_donnees.py` |
-| 2 · Le modèle d'IA | `bloc2_modele/` | Entraînement, API du modèle, prototype Streamlit | `entrainer.py`, `api_modele.py`, `prototype_streamlit.py` |
+| 1 · Les données | `bloc1_donnees/` | Collecte des trois sources, base PostgreSQL, API de données | `collecte.py`, `collecte_base_senat.py`, `schema.sql`, `api_donnees.py` |
+| 2 · Le modèle d'IA | `bloc2_modele/` | Préparation du texte, entraînement, API du modèle, prototype Streamlit | `preparer_texte.py`, `entrainer.py`, `api_modele.py`, `prototype_streamlit.py` |
 | 3 · L'application | `bloc3_application/`, `monitoring/` | Application web, comptes, Prometheus, Grafana | `app.py`, `comptes.py`, `monitoring/alertes.yml` |
 | Partagé | `commun/` | La connexion à la base, la sécurité JWT, l'appel à l'API du modèle | `securite.py` |
 
 ## Bloc 1 · Les données
 
-**La collecte** (`collecte.py`) fait quatre étapes :
+**La collecte** réunit trois sources de nature différente :
+
+| Source | Nature | Ce qu'elle apporte | Script |
+|---|---|---|---|
+| data.gouv.fr | une API REST | l'adresse à jour du fichier du Sénat | `collecte.py` |
+| Le fichier CSV du Sénat | un fichier de données | les questions de l'année écoulée | `collecte.py` |
+| La base complète du Sénat | une base de données PostgreSQL | le texte de chaque question, et les années depuis 2017 | `collecte_base_senat.py` |
+
+`collecte.py` fait quatre étapes :
 
 1. elle demande à l'API de data.gouv.fr l'adresse du fichier des questions ;
 2. elle télécharge ce fichier CSV sur le site du Sénat ;
 3. elle le nettoie avec pandas : sept colonnes gardées, sans le nom du sénateur ;
 4. elle range chaque question dans PostgreSQL.
 
-Deux sources de nature différente : une API REST et un fichier de données.
 Le fichier est en Windows-1252, avec des points-virgules : c'est écrit dans le code.
 
+`collecte_base_senat.py` lit le dump publié par le Sénat, restauré dans une base
+à part (`senat_source`). Une requête SQL commentée (`requete_base_senat.sql`)
+choisit les questions écrites depuis 2017, sans l'auteur. Le script les lit par
+lots de 5 000, et les nettoie et les range avec les fonctions de `collecte.py` :
+une seule règle pour les deux sources. Une question présente dans les deux
+sources n'est rangée qu'une fois.
+
+Le détail : `docs/collecte-et-nettoyage.md` (les commandes, l'enchaînement, le
+nettoyage) et `docs/requetes-sql.md` (chaque requête et ses index).
+
 **La base** (`schema.sql`) a deux tables. Une question est déposée auprès d'un
-ministère, et reçoit sa réponse d'un ministère, parfois un autre.
+ministère, et reçoit sa réponse d'un ministère, parfois un autre. Le texte vient
+de la base du Sénat : il est vide pour les questions qui n'y sont pas encore.
 
 ```mermaid
 erDiagram
@@ -48,41 +66,56 @@ erDiagram
         date date_publication
         int ministere_depot_id FK
         int ministere_reponse_id FK
+        text texte
     }
 ```
 
 Les noms de ministères changent à chaque gouvernement. Le fichier
-`perimetres.csv` range les 58 noms connus dans 24 portefeuilles stables, par
-exemple « Intérieur (MD) » dans « Intérieur ». C'est ce portefeuille que le
-modèle apprend.
+`perimetres.csv` range les 195 noms connus depuis 2017 dans 24 portefeuilles
+stables, par exemple « Solidarités et santé » dans « Santé, familles et
+autonomie ». C'est ce portefeuille que le modèle apprend.
 
 **L'API de données** (`api_donnees.py`) sert les questions en JSON :
 `GET /questions` et `GET /questions/{reference}`, avec un jeton.
 
 ## Bloc 2 · Le modèle d'IA
 
-**L'entraînement** (`entrainer.py`) lit dans la base le titre des questions qui
-ont reçu une réponse, avec leur portefeuille. Le modèle tient en deux pièces :
+**L'entraînement** (`entrainer.py`) lit dans la base le titre et le texte des
+questions qui ont reçu une réponse, avec leur portefeuille.
 
-1. **TF-IDF** transforme le titre en nombres : chaque mot reçoit un poids ;
+Avant, `preparer_texte.py` retire la formule d'ouverture du texte (« M. X attire
+l'attention de M. le ministre de Y sur… ») : le modèle ne doit lire ni l'auteur,
+ni le ministre choisi au dépôt. La même fonction sert à la prédiction.
+
+Le modèle tient en deux pièces :
+
+1. **TF-IDF** transforme le titre et le texte en nombres : chaque mot reçoit un poids ;
 2. **une régression logistique** donne une probabilité par portefeuille.
 
 Il apprend sur 80 % des exemples et se mesure sur les 20 % restants. Les scores
-sont écrits dans `modele/scores.json`. Le 7 décembre 2026, sur 2 864 questions et
-24 portefeuilles : le bon ministère est proposé en premier 47 fois sur 100, et
-figure dans les trois propositions 65 fois sur 100 (F1 macro : 0,41). La sortie
-complète est dans `docs/executions/2026-12-07-essai-complet.md`.
+sont écrits dans `modele/scores.json`. Le 8 décembre 2026, sur 35 987 questions
+écrites depuis 2017 et 24 portefeuilles :
 
-**L'API du modèle** (`api_modele.py`) : `POST /predire` reçoit un titre et rend
-trois ministères, avec un jeton.
+| | Premier rang | Dans les trois propositions | F1 macro |
+|---|---:|---:|---:|
+| Titre et texte | 74 sur 100 | 94 sur 100 | 0,71 |
+| Le même modèle, avec le titre seul | 64 sur 100 | 86 sur 100 | — |
+| Avant (7 décembre) : titre seul, un an, 2 864 questions | 47 sur 100 | 65 sur 100 | 0,41 |
+
+Le gain vient d'abord du nombre d'exemples, puis du texte. Les sorties
+complètes et les commandes : `docs/executions/2026-12-08-base-senat-et-modele.md`.
+
+**L'API du modèle** (`api_modele.py`) : `POST /predire` reçoit un titre, et un
+texte facultatif, et rend trois ministères, avec un jeton.
 
 **Le prototype** (`prototype_streamlit.py`) : une page pour essayer le modèle,
 sans écrire de HTML. Il appelle l'API du modèle.
 
 ## Bloc 3 · L'application
 
-**L'application** (`app.py`) : on se connecte, on écrit un titre, on voit trois
-ministères et son historique. Les mots de passe sont hachés avec bcrypt
+**L'application** (`app.py`) : on se connecte, on écrit un titre (et le texte,
+si on l'a), on voit trois ministères et son historique. L'historique ne garde
+que le titre. Les mots de passe sont hachés avec bcrypt
 (`comptes.py`). Après la connexion, le navigateur garde un jeton dans un cookie
 protégé (`HttpOnly`, `SameSite=Lax`). Ce jeton porte l'audience « application » :
 copié depuis le navigateur, il ne sert pas à appeler les API.
@@ -111,11 +144,12 @@ Les ports ne sont ouverts qu'à cet ordinateur (`127.0.0.1`).
 
 ### 1. Créer le fichier `.env`
 
-À la racine du projet, avec ces huit lignes (changer chaque valeur) :
+À la racine du projet, avec ces neuf lignes (changer chaque valeur) :
 
 ```
 POSTGRES_PASSWORD=change-moi
 DATABASE_URL=postgresql://parlia:change-moi@localhost:5434/parlia
+SENAT_SOURCE_URL=postgresql://parlia:change-moi@localhost:5434/senat_source
 JWT_SECRET=une-longue-phrase-au-hasard-de-32-caracteres-au-moins
 API_UTILISATEUR=parlia
 API_MOT_DE_PASSE=change-moi-aussi
@@ -139,6 +173,35 @@ uv sync
 ```bash
 docker compose up -d db
 ```
+
+Une base créée avant la troisième source n'a pas la colonne `texte` : rejouer
+`schema.sql` l'ajoute, sans rien effacer. À faire avant les collectes.
+
+```bash
+docker compose exec -T db psql -U parlia -d parlia < bloc1_donnees/schema.sql
+```
+
+La troisième source, la base complète du Sénat. Une fois : télécharger
+`questions.zip` sur [data.senat.fr](https://data.senat.fr/la-base-questions/),
+le décompresser, puis le restaurer dans une base à part (le détail est dans
+`docs/collecte-et-nettoyage.md`).
+
+```bash
+docker compose exec -T db psql -U parlia -d parlia -c "CREATE ROLE opendata" -c "CREATE DATABASE senat_source"
+```
+
+```bash
+docker compose exec -T db psql -U parlia -d senat_source -q < questions.sql
+```
+
+Puis la collecte, qui range les questions écrites depuis 2017 avec leur texte :
+
+```bash
+uv run --env-file .env python -m bloc1_donnees.collecte_base_senat
+```
+
+Les deux autres sources, après, car le fichier est plus récent que le dump :
+l'API de data.gouv.fr, puis le fichier CSV.
 
 ```bash
 uv run --env-file .env python -m bloc1_donnees.collecte
@@ -188,7 +251,10 @@ du code), puis construit l'image Docker (`.github/workflows/ci.yml`).
 
 ## Les limites connues
 
-- Le modèle ne lit que le titre, sur un an de questions : environ 2 900 exemples.
+- La base complète du Sénat est publiée à part, et moins souvent que le fichier
+  CSV : les questions les plus récentes n'ont que leur titre.
+- La formule d'ouverture n'est pas reconnue dans 1,4 % des textes : ils restent
+  entiers.
 - Le découpage 80/20 est tiré au hasard, pas dans le temps.
 - Les alertes s'affichent dans Prometheus et Grafana, sans envoi de message.
 - La connexion ne bloque pas un compte après plusieurs échecs.

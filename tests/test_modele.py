@@ -17,7 +17,9 @@ def entete():
 @pytest.fixture
 def petit_modele(petits_exemples, monkeypatch):
     """Entraîne un modèle sur les exemples inventés, et le prête à l'API."""
-    modele = entrainer.creer_le_modele().fit(petits_exemples["titre"], petits_exemples["perimetre"])
+    modele = entrainer.creer_le_modele().fit(
+        petits_exemples["document"], petits_exemples["perimetre"]
+    )
     monkeypatch.setattr(api_modele, "modele", modele)
     return modele
 
@@ -68,6 +70,49 @@ def test_predire_rend_trois_propositions_triees(petit_modele):
     assert scores == sorted(scores, reverse=True)
 
 
+def test_predire_avec_le_texte(petit_modele):
+    question = {
+        "titre": "Une question sur un sujet",
+        "texte": "M. Jean Dupont attire l'attention de M. le ministre sur le musée et le patrimoine.",
+    }
+    reponse = client.post("/predire", json=question, headers=entete())
+    assert reponse.status_code == 200
+    assert reponse.json()["propositions"][0]["perimetre"] == "Culture"
+
+
+def test_predire_avec_un_texte_vide_ou_absent(petit_modele):
+    for texte in ["", None]:
+        question = {"titre": "fermeture de la ligne de train", "texte": texte}
+        reponse = client.post("/predire", json=question, headers=entete())
+        assert reponse.json()["propositions"][0]["perimetre"] == "Transports"
+
+
+def test_predire_un_texte_trop_long_renvoie_422(petit_modele):
+    question = {"titre": "Fermeture d'une gare", "texte": "x" * 10_001}
+    assert client.post("/predire", json=question, headers=entete()).status_code == 422
+
+
+def test_lire_les_exemples_prepare_le_titre_et_le_texte(monkeypatch):
+    class FausseConnexion:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *erreur):
+            return False
+
+        def execute(self, requete):
+            return self
+
+        def fetchall(self):
+            texte = "M. Jean Dupont attire l'attention de M. le ministre sur les trains."
+            return [("Gare fermée", texte, "Transports"), ("Police", None, "Intérieur")]
+
+    monkeypatch.setattr(entrainer, "connexion", FausseConnexion)
+    exemples = entrainer.lire_les_exemples()
+    assert list(exemples["document"]) == ["Gare fermée les trains.", "Police"]
+    assert list(exemples["perimetre"]) == ["Transports", "Intérieur"]
+
+
 def test_predire_compte_dans_metrics(petit_modele):
     client.post("/predire", json={"titre": "musée et patrimoine"}, headers=entete())
     texte = client.get("/metrics").text
@@ -86,7 +131,7 @@ def test_predire_un_titre_trop_long_renvoie_422(petit_modele):
 
 def test_entrainer_sur_une_base_vide_s_arrete_avec_un_message(monkeypatch):
     monkeypatch.setattr(
-        entrainer, "lire_les_exemples", lambda: pd.DataFrame(columns=["titre", "perimetre"])
+        entrainer, "lire_les_exemples", lambda: pd.DataFrame(columns=["document", "perimetre"])
     )
     with pytest.raises(SystemExit) as sortie:
         entrainer.main()

@@ -88,12 +88,47 @@ def test_poser_une_question(base_simulee, monkeypatch):
         {"perimetre": "Intérieur", "score": 0.2},
         {"perimetre": "Culture", "score": 0.1},
     ]
-    monkeypatch.setattr(application, "proposer_des_ministeres", lambda titre: propositions)
+    monkeypatch.setattr(application, "proposer_des_ministeres", lambda titre, texte: propositions)
     connecter()
     reponse = client.post("/", data={"titre": "Fermeture de la gare"})
     assert reponse.status_code == 200
     assert "Transports" in reponse.text and "70 %" in reponse.text
     assert base_simulee == [("louis@exemple.fr", "Fermeture de la gare", propositions[0])]
+
+
+def test_poser_une_question_avec_son_texte(base_simulee, monkeypatch):
+    recus = []
+
+    def fausse_api(titre, texte):
+        recus.append((titre, texte))
+        return [{"perimetre": "Transports", "score": 0.7}]
+
+    monkeypatch.setattr(application, "proposer_des_ministeres", fausse_api)
+    connecter()
+    client.post("/", data={"titre": "Fermeture de la gare", "texte": "  La gare ferme.  "})
+    assert recus == [("Fermeture de la gare", "La gare ferme.")]  # espaces enlevés
+    # Seul le titre va dans l'historique, jamais le texte.
+    proposition = {"perimetre": "Transports", "score": 0.7}
+    assert base_simulee == [("louis@exemple.fr", "Fermeture de la gare", proposition)]
+
+
+def test_un_retour_a_la_ligne_du_navigateur_compte_pour_un(base_simulee, monkeypatch):
+    recus = []
+    monkeypatch.setattr(
+        application,
+        "proposer_des_ministeres",
+        lambda titre, texte: recus.append(texte) or [{"perimetre": "Culture", "score": 0.5}],
+    )
+    connecter()
+    client.post("/", data={"titre": "Fermeture de la gare", "texte": "Ligne 1\r\nLigne 2"})
+    assert recus == ["Ligne 1\nLigne 2"]
+
+
+def test_poser_une_question_avec_un_texte_trop_long(base_simulee):
+    connecter()
+    reponse = client.post("/", data={"titre": "Fermeture de la gare", "texte": "x" * 10_001})
+    assert "10 000 caractères au plus" in reponse.text
+    assert base_simulee == []
 
 
 def test_poser_une_question_trop_courte(base_simulee):
@@ -104,7 +139,7 @@ def test_poser_une_question_trop_courte(base_simulee):
 
 
 def test_poser_une_question_quand_l_api_ne_repond_pas(base_simulee, monkeypatch):
-    def panne(titre):
+    def panne(titre, texte):
         raise requests.ConnectionError("API arrêtée")
 
     monkeypatch.setattr(application, "proposer_des_ministeres", panne)
@@ -137,7 +172,7 @@ def test_un_cookie_abime_renvoie_vers_la_connexion():
 
 
 def test_quand_l_api_du_modele_repond_503(base_simulee, monkeypatch):
-    def indisponible(titre):
+    def indisponible(titre, texte):
         raise requests.HTTPError("503 Service Unavailable")
 
     monkeypatch.setattr(application, "proposer_des_ministeres", indisponible)
