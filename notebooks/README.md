@@ -5,8 +5,8 @@ on peut les lire sur GitHub sans rien lancer.
 
 | Notebook | La question | Durée |
 |---|---|---|
-| `01-explorer-les-donnees.ipynb` | Sur quelles questions le modèle apprend-il ? Volumes par année et par nature, part des questions avec réponse, exemples par portefeuille, longueur des titres et des textes, valeurs vides, ministères non rattachés, questions transmises | quelques secondes |
-| `02-entrainer-et-comparer.ipynb` | Quel modèle choisir, et comment le mesurer ? Tirage au hasard contre douze derniers mois, référence naïve, trois algorithmes, titre seul contre titre et texte, année de départ, confusions, mots qui pèsent | environ sept minutes |
+| `01-explorer-les-donnees.ipynb` | Sur quelles questions le modèle apprend-il ? Les trois sources, volumes par année et par nature, part des questions avec réponse, exemples par portefeuille, longueur des titres et des textes, formule d'ouverture, valeurs vides, ministères non rattachés, questions transmises | quelques secondes |
+| `02-entrainer-et-comparer.ipynb` | Quel modèle choisir, et comment le mesurer ? Tirage au hasard contre douze derniers mois, référence naïve, marge d'erreur, trois algorithmes, équilibrage des classes, titre seul contre titre et texte, année de départ, confusions, mots qui pèsent | environ sept minutes |
 
 Avant chaque cellule de code, une cellule de texte dit ce qu'on cherche. Après
 chaque résultat, une autre dit ce qu'on voit et ce qu'on en conclut.
@@ -25,6 +25,8 @@ notebooks lisent deux variables du fichier `.env` :
 - `DATABASE_URL`, la base de ParlIA (les deux notebooks) ;
 - `SENAT_SOURCE_URL`, la base du Sénat (le notebook 02 seulement, pour les
   questions de 2012 à 2016).
+
+Les commandes se lancent depuis la racine du dépôt, là où se trouve `.env` :
 
 1. installer les outils des notebooks (le groupe `dev` de `pyproject.toml`) ;
 2. exécuter le notebook 01 de bout en bout, et garder ses sorties dans le fichier ;
