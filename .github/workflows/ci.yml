@@ -71,6 +71,11 @@ jobs:
     permissions:
       contents: read
       packages: write
+    # Deux fusions rapprochées : la seconde publication attend la fin de la
+    # première, pour que « latest » désigne bien le dernier commit.
+    concurrency:
+      group: publier
+      cancel-in-progress: false
     env:
       IMAGE: ghcr.io/lougail/parlia-simple
     steps:
