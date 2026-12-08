@@ -1,0 +1,52 @@
+# Intégration continue : à chaque pull request, et à chaque envoi sur main,
+# GitHub vérifie le code, lance les tests sur une vraie base, puis construit l'image.
+
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  verifier:
+    name: Style, sécurité et tests
+    runs-on: ubuntu-latest
+
+    # Une base PostgreSQL jetable, pour les tests marqués « integration ».
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_DB: parlia
+          POSTGRES_USER: parlia
+          POSTGRES_PASSWORD: parlia
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U parlia"
+          --health-interval 3s
+          --health-retries 20
+
+    env:
+      DATABASE_URL: postgresql://parlia:parlia@localhost:5432/parlia
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: Installer les dépendances, versions verrouillées
+        run: uv sync --frozen
+      - name: Style (ruff)
+        run: uv run ruff check . && uv run ruff format --check .
+      - name: Sécurité du code (bandit)
+        run: uv run bandit -q -r commun bloc1_donnees bloc2_modele bloc3_application
+      - name: Tests, avec 80 % de couverture au moins
+        run: uv run pytest --cov --cov-fail-under=80
+
+  image:
+    name: Construire l'image Docker
+    runs-on: ubuntu-latest
+    needs: verifier
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t parlia-simple .

@@ -1,0 +1,23 @@
+# Bloc 3 — Prometheus : toutes les 15 secondes, il lit la page /metrics de
+# chaque service et garde les valeurs dans le temps.
+# Interface : http://localhost:9090 (onglet « Alerts » pour les alertes).
+
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+rule_files:
+  - alertes.yml
+
+scrape_configs:
+  # Les noms viennent de docker-compose.yml : dans le réseau Docker,
+  # chaque service se trouve par son nom.
+  - job_name: api-donnees
+    static_configs:
+      - targets: ["api-donnees:8000"]
+  - job_name: api-modele
+    static_configs:
+      - targets: ["api-modele:8001"]
+  - job_name: application
+    static_configs:
+      - targets: ["application:8002"]

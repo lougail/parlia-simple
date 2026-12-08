@@ -1,0 +1,8 @@
+# Bloc 3 — Grafana : charge au démarrage les tableaux de bord du dossier /var/lib/grafana/tableaux.
+apiVersion: 1
+providers:
+  - name: parlia
+    folder: ParlIA
+    type: file
+    options:
+      path: /var/lib/grafana/tableaux

@@ -1,0 +1,65 @@
+"""Tests de l'API de données (bloc 1). La base est remplacée par de fausses fonctions."""
+
+from fastapi.testclient import TestClient
+
+from bloc1_donnees import api_donnees
+from commun.securite import creer_jeton
+
+client = TestClient(api_donnees.app)
+
+
+def entete():
+    return {"Authorization": f"Bearer {creer_jeton('testeur')}"}
+
+
+def test_sante_sans_jeton():
+    assert client.get("/sante").json() == {"statut": "ok"}
+
+
+def test_questions_sans_jeton_renvoie_401():
+    assert client.get("/questions").status_code == 401
+
+
+def test_questions_avec_un_faux_jeton_renvoie_401():
+    reponse = client.get("/questions", headers={"Authorization": "Bearer faux"})
+    assert reponse.status_code == 401
+
+
+def test_questions_avec_jeton(monkeypatch):
+    appels = []
+
+    def fausse_lecture(limite, perimetre):
+        appels.append((limite, perimetre))
+        return [{"reference": "SEQ1", "titre": "Un titre"}]
+
+    monkeypatch.setattr(api_donnees, "lire_questions", fausse_lecture)
+    reponse = client.get("/questions?limite=5&perimetre=Culture", headers=entete())
+    assert reponse.status_code == 200
+    assert reponse.json() == [{"reference": "SEQ1", "titre": "Un titre"}]
+    assert appels == [(5, "Culture")]
+
+
+def test_questions_limite_trop_grande_renvoie_422():
+    assert client.get("/questions?limite=1000", headers=entete()).status_code == 422
+
+
+def test_une_question_introuvable_renvoie_404(monkeypatch):
+    monkeypatch.setattr(api_donnees, "lire_une_question", lambda reference: None)
+    assert client.get("/questions/SEQ0", headers=entete()).status_code == 404
+
+
+def test_une_question_trouvee(monkeypatch):
+    monkeypatch.setattr(
+        api_donnees, "lire_une_question", lambda reference: {"reference": reference}
+    )
+    assert client.get("/questions/SEQ1", headers=entete()).json() == {"reference": "SEQ1"}
+
+
+def test_metrics_pour_prometheus():
+    reponse = client.get("/metrics")
+    assert reponse.status_code == 200
+    assert "http_requests_total" in reponse.text
+
+
+def test_une_question_sans_jeton_renvoie_401():
+    assert client.get("/questions/SEQ1").status_code == 401

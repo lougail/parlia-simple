@@ -1,0 +1,117 @@
+"""Bloc 2 — Entraîner le modèle qui propose un ministère à partir du titre d'une question.
+
+Lancement :  uv run --env-file .env python -m bloc2_modele.entrainer
+Résultat :   modele/modele.joblib (le modèle) et modele/scores.json (ses scores)
+
+Le modèle tient en deux pièces, mises bout à bout dans un Pipeline :
+1. TF-IDF transforme le titre en nombres : chaque mot reçoit un poids,
+   fort s'il est fréquent dans ce titre et rare dans les autres ;
+2. une régression logistique apprend, pour chaque périmètre, quels mots
+   le font monter ou descendre, et rend une probabilité par périmètre.
+"""
+
+import json
+import logging
+import sys
+from pathlib import Path
+
+import joblib
+import pandas as pd
+from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import accuracy_score, f1_score, top_k_accuracy_score
+from sklearn.model_selection import train_test_split
+from sklearn.pipeline import Pipeline
+
+from commun.base_de_donnees import connexion
+
+log = logging.getLogger("entrainer")
+
+DOSSIER_MODELE = Path("modele")
+MINIMUM_PAR_PERIMETRE = 10  # en dessous, trop peu d'exemples pour apprendre
+
+# Les exemples : le titre de chaque question, et le périmètre du ministère qui a répondu.
+REQUETE_EXEMPLES = """
+    SELECT q.titre, m.perimetre
+    FROM question AS q
+    JOIN ministere AS m ON m.id = q.ministere_reponse_id
+    WHERE m.perimetre IS NOT NULL
+"""
+
+
+def lire_les_exemples() -> pd.DataFrame:
+    """Lit les questions qui ont reçu une réponse, avec leur périmètre."""
+    with connexion() as conn:
+        lignes = conn.execute(REQUETE_EXEMPLES).fetchall()
+    return pd.DataFrame(lignes, columns=["titre", "perimetre"])
+
+
+def garder_les_perimetres_frequents(exemples: pd.DataFrame) -> pd.DataFrame:
+    """Enlève les périmètres qui ont moins de MINIMUM_PAR_PERIMETRE exemples."""
+    nombre_par_perimetre = exemples["perimetre"].value_counts()
+    assez = nombre_par_perimetre[nombre_par_perimetre >= MINIMUM_PAR_PERIMETRE].index
+    return exemples[exemples["perimetre"].isin(assez)]
+
+
+def creer_le_modele() -> Pipeline:
+    """Le modèle : TF-IDF, puis régression logistique."""
+    return Pipeline(
+        [
+            # ngram_range=(1, 2) : les mots seuls et les paires de mots (« eau potable »).
+            # min_df=2 : un mot vu une seule fois est ignoré.
+            ("tfidf", TfidfVectorizer(ngram_range=(1, 2), min_df=2)),
+            # class_weight="balanced" : un petit périmètre compte autant qu'un grand.
+            ("classifieur", LogisticRegression(max_iter=1000, class_weight="balanced")),
+        ]
+    )
+
+
+def entrainer_et_evaluer(exemples: pd.DataFrame) -> tuple[Pipeline, dict]:
+    """Apprend sur 80 % des exemples, puis mesure le modèle sur les 20 % restants."""
+    titres_appris, titres_test, perimetres_appris, perimetres_test = train_test_split(
+        exemples["titre"],
+        exemples["perimetre"],
+        test_size=0.2,
+        random_state=42,  # le même découpage à chaque lancement
+        stratify=exemples["perimetre"],  # chaque périmètre présent dans les deux parts
+    )
+    modele = creer_le_modele()
+    modele.fit(titres_appris, perimetres_appris)
+
+    predictions = modele.predict(titres_test)
+    probabilites = modele.predict_proba(titres_test)
+    scores = {
+        "exemples_appris": len(titres_appris),
+        "exemples_test": len(titres_test),
+        "perimetres": len(modele.classes_),
+        # La part des questions où le premier ministère proposé est le bon.
+        "exactitude": round(accuracy_score(perimetres_test, predictions), 3),
+        # La part où le bon ministère est dans les trois proposés : ce que voit l'utilisateur.
+        "exactitude_top_3": round(
+            top_k_accuracy_score(perimetres_test, probabilites, k=3, labels=modele.classes_), 3
+        ),
+        # La moyenne des F1 de chaque périmètre : un petit périmètre raté fait baisser ce score.
+        "f1_macro": round(f1_score(perimetres_test, predictions, average="macro"), 3),
+        # Le score moyen du premier ministère proposé : il sert de repère à l'alerte
+        # « confiance basse » de Prometheus (monitoring/alertes.yml).
+        "confiance_moyenne": round(float(probabilites.max(axis=1).mean()), 3),
+    }
+    return modele, scores
+
+
+def main() -> None:
+    """Lit les exemples, entraîne, mesure, puis enregistre le modèle et ses scores."""
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    exemples = garder_les_perimetres_frequents(lire_les_exemples())
+    if exemples.empty:
+        sys.exit("Aucun exemple dans la base : lancez d'abord la collecte.")
+    log.info("%s exemples, %s périmètres", len(exemples), exemples["perimetre"].nunique())
+    modele, scores = entrainer_et_evaluer(exemples)
+    DOSSIER_MODELE.mkdir(exist_ok=True)
+    joblib.dump(modele, DOSSIER_MODELE / "modele.joblib")
+    (DOSSIER_MODELE / "scores.json").write_text(json.dumps(scores, indent=2), encoding="utf-8")
+    log.info("Scores : %s", scores)
+
+
+if __name__ == "__main__":
+    main()
