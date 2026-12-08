@@ -36,7 +36,14 @@ def base_propre():
         conn.execute("DELETE FROM question WHERE reference = ANY(%s)", (list(REFERENCES),))
 
 
+def compter_les_questions() -> int:
+    """Le nombre de lignes de la table question."""
+    with connexion() as conn:
+        return conn.execute("SELECT count(*) FROM question").fetchone()[0]
+
+
 def test_charger_puis_relire(base_propre):
+    avant = compter_les_questions()
     tableau = pd.DataFrame(
         [
             {
@@ -60,7 +67,11 @@ def test_charger_puis_relire(base_propre):
         ]
     )
     assert collecte.charger(tableau) == 2
-    assert collecte.charger(tableau) == 2  # relancer ne copie rien deux fois
+    assert compter_les_questions() == avant + 2
+    # Relancer ne copie rien deux fois : charger() rend la taille du tableau,
+    # c'est donc la table qu'on compte.
+    assert collecte.charger(tableau) == 2
+    assert compter_les_questions() == avant + 2
 
     une = api_donnees.lire_une_question("SEQTEST2")
     assert une["ministere_depot"] == "Intérieur (MD)"
