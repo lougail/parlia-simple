@@ -30,6 +30,7 @@ import pandas as pd
 import psycopg
 
 from bloc1_donnees.collecte import charger, nettoyer_les_lignes
+from commun.journal import configurer_le_journal
 
 log = logging.getLogger("collecte_base_senat")
 
@@ -70,7 +71,7 @@ def collecter(url_source: str) -> int:
 
 def main() -> None:
     """Lance la collecte, et écrit un journal de ce qui s'est passé."""
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    configurer_le_journal()
     for variable in ["SENAT_SOURCE_URL", "DATABASE_URL"]:
         if not os.environ.get(variable):
             log.error("La variable %s manque : voir le README, « Créer le fichier .env »", variable)

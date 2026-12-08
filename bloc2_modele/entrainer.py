@@ -28,6 +28,7 @@ from sklearn.pipeline import Pipeline
 
 from bloc2_modele.preparer_texte import preparer
 from commun.base_de_donnees import connexion
+from commun.journal import configurer_le_journal
 
 log = logging.getLogger("entrainer")
 
@@ -109,7 +110,7 @@ def entrainer_et_evaluer(exemples: pd.DataFrame) -> tuple[Pipeline, dict]:
 
 def main() -> None:
     """Lit les exemples, entraîne, mesure, puis enregistre le modèle et ses scores."""
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    configurer_le_journal()
     exemples = garder_les_perimetres_frequents(lire_les_exemples())
     if exemples.empty:
         sys.exit("Aucun exemple dans la base : lancez d'abord la collecte.")

@@ -21,6 +21,7 @@ import sys
 
 from bloc2_modele.entrainer import MINIMUM_PAR_PERIMETRE
 from commun.base_de_donnees import connexion
+from commun.journal import configurer_le_journal
 
 log = logging.getLogger("verifier_les_donnees")
 
@@ -89,7 +90,7 @@ def trouver_les_problemes(mesures: dict) -> list[str]:
 
 def main() -> None:
     """Lance les contrôles, écrit le résultat dans le journal, et s'arrête en erreur si besoin."""
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    configurer_le_journal()
     mesures = lire_les_mesures()
     par_perimetre = mesures["exemples_par_perimetre"]
     log.info(

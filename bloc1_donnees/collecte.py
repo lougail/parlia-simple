@@ -25,6 +25,7 @@ import psycopg
 import requests
 
 from commun.base_de_donnees import connexion
+from commun.journal import configurer_le_journal
 
 log = logging.getLogger("collecte")
 
@@ -180,7 +181,7 @@ def charger(tableau: pd.DataFrame) -> int:
 
 def main() -> None:
     """Lance les quatre étapes, et écrit un journal de ce qui s'est passé."""
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    configurer_le_journal()
     try:
         url = trouver_url_du_fichier()
         log.info("Fichier trouvé par l'API data.gouv.fr : %s", url)

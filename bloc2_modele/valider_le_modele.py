@@ -17,6 +17,8 @@ import os
 import sys
 from pathlib import Path
 
+from commun.journal import configurer_le_journal
+
 log = logging.getLogger("valider_le_modele")
 
 FICHIER_SCORES = Path("modele/scores.json")
@@ -56,7 +58,7 @@ def modele_accepte(scores: dict[str, float], seuil: float) -> bool:
 
 def main() -> None:
     """Valide le modèle, et s'arrête avec le code 1 s'il est refusé."""
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    configurer_le_journal()
     if not FICHIER_SCORES.exists():
         log.error("%s manque : lancez d'abord l'entraînement", FICHIER_SCORES)
         sys.exit(1)
