@@ -136,3 +136,12 @@ def test_entrainer_sur_une_base_vide_s_arrete_avec_un_message(monkeypatch):
     with pytest.raises(SystemExit) as sortie:
         entrainer.main()
     assert "collecte" in str(sortie.value.code)
+
+
+def test_token_de_l_api_du_modele():
+    formulaire = {"username": "testeur", "password": "mot-de-passe-de-test"}
+    reponse = client.post("/token", data=formulaire)
+    assert reponse.status_code == 200
+    assert reponse.json()["token_type"] == "bearer"
+    faux = {"username": "testeur", "password": "faux"}
+    assert client.post("/token", data=faux).status_code == 401
