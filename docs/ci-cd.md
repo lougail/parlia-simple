@@ -191,8 +191,8 @@ docker pull ghcr.io/lougail/parlia-simple:<numéro-du-commit>
 
 ## Ce qui est vérifié, et ce qui ne l'est pas encore
 
-- Sur une pull request, les jobs `verifier` et `image` tournent, et le job
-  `publier` n'apparaît pas : la capture est dans
+- Sur la pull request #6, `verifier` et `image` passent, et le job `publier`
+  est sauté (« skipping ») : la capture est dans
   `docs/executions/2026-12-08-ci-cd.md`.
 - Le job `publier` ne peut tourner qu'après une fusion sur `main`. Son premier
   passage, la création du paquet et sa visibilité sont donc à observer après la
