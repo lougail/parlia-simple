@@ -10,7 +10,7 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
-from bloc1_donnees import api_donnees, collecte
+from bloc1_donnees import api_donnees, collecte, collecte_base_senat
 from bloc3_application import app as application
 from bloc3_application import comptes
 from commun.base_de_donnees import connexion
@@ -20,7 +20,7 @@ pytestmark = [
     pytest.mark.skipif("DATABASE_URL" not in os.environ, reason="pas de base PostgreSQL"),
 ]
 
-REFERENCES = ("SEQTEST1", "SEQTEST2")
+REFERENCES = ("SEQTEST1", "SEQTEST2", "SEQTEST3")
 
 
 @pytest.fixture
@@ -80,6 +80,72 @@ def test_le_perimetre_se_remplit_quand_on_relance_la_collecte(base_propre):
         assert premier == second
         assert perimetre.fetchone()[0] == "Culture"
         conn.execute("DELETE FROM ministere WHERE id = %s", (second,))
+
+
+@pytest.fixture
+def fausse_base_du_senat():
+    """Une petite copie de la table du Sénat, dans le schéma « questions », effacée à la fin."""
+    with connexion() as conn:
+        conn.execute("DROP SCHEMA IF EXISTS questions CASCADE")
+        conn.execute("CREATE SCHEMA questions")
+        conn.execute(
+            """
+            CREATE TABLE questions.tam_questions (
+                reference TEXT, titre TEXT, txtque TEXT, natquecod TEXT,
+                datejodepot TIMESTAMP, mindepotlib TEXT, minreplib1 TEXT, nom TEXT
+            )
+            """
+        )
+        conn.execute(
+            """
+            INSERT INTO questions.tam_questions VALUES
+            ('SEQTEST3', 'Gare fermée', 'M. X attire l''attention sur la gare.', 'QE',
+             '2099-01-03', 'Transports ', 'Transports ', 'Auteur inventé'),
+            ('SEQTEST4', 'Question orale', 'Un texte', 'QOSD',
+             '2099-01-03', 'Transports', 'Transports', 'Auteur inventé'),
+            ('SEQTEST5', 'Trop ancienne', 'Un texte', 'QE',
+             '2016-12-31', 'Transports', 'Transports', 'Auteur inventé')
+            """
+        )
+    yield os.environ["DATABASE_URL"]
+    with connexion() as conn:
+        conn.execute("DROP SCHEMA questions CASCADE")
+        conn.execute("DELETE FROM question WHERE reference IN ('SEQTEST4', 'SEQTEST5')")
+
+
+def test_collecter_la_base_du_senat(base_propre, fausse_base_du_senat):
+    # Seule la question écrite depuis 2017 est gardée : ni l'orale, ni l'ancienne.
+    assert collecte_base_senat.collecter(fausse_base_du_senat) == 1
+    une = api_donnees.lire_une_question("SEQTEST3")
+    assert une["ministere_reponse"] == "Transports"  # l'espace en trop est parti
+    assert une["perimetre"] == "Transports"
+    with connexion() as conn:
+        texte = conn.execute("SELECT texte FROM question WHERE reference = 'SEQTEST3'")
+        assert texte.fetchone()[0] == "M. X attire l'attention sur la gare."
+
+
+def test_le_fichier_csv_n_efface_pas_le_texte(base_propre, fausse_base_du_senat):
+    collecte_base_senat.collecter(fausse_base_du_senat)
+    depuis_le_csv = pd.DataFrame(
+        [
+            {
+                "reference": "SEQTEST3",
+                "titre": "Gare fermée",
+                "nature": "QE",
+                "date_publication": "2099-01-03",
+                "ministere_depot": "Transports",
+                "ministere_reponse": None,
+                "url": "http://s",
+            }
+        ]
+    )
+    collecte.charger(depuis_le_csv)
+    with connexion() as conn:
+        ligne = conn.execute(
+            "SELECT texte, ministere_reponse_id FROM question WHERE reference = 'SEQTEST3'"
+        ).fetchone()
+    assert ligne[0] is not None  # le texte venu de la base du Sénat est toujours là
+    assert ligne[1] is not None  # la réponse aussi
 
 
 @pytest.fixture

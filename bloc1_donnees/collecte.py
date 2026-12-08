@@ -9,7 +9,9 @@ Quatre étapes, dans l'ordre :
 4. ranger les questions dans PostgreSQL.
 
 Deux sources de nature différente : une API REST (data.gouv.fr) et un
-fichier de données (le CSV du Sénat). Le script peut se relancer sans
+fichier de données (le CSV du Sénat). La troisième source, la base complète
+du Sénat, a son propre script (collecte_base_senat.py) : il réutilise le
+nettoyage et le rangement écrits ici. Le script peut se relancer sans
 risque : une question déjà en base est mise à jour, jamais copiée deux fois.
 """
 
@@ -66,12 +68,25 @@ def telecharger(url: str) -> pd.DataFrame:
 
 
 def nettoyer(tableau: pd.DataFrame) -> pd.DataFrame:
-    """Étape 3 : garder les colonnes utiles et enlever les lignes inutilisables."""
-    tableau = tableau[list(COLONNES)].rename(columns=COLONNES)
-    for colonne in ["titre", "ministere_depot", "ministere_reponse"]:
-        tableau[colonne] = tableau[colonne].str.strip()  # enlève les espaces en trop
-    tableau = tableau.replace({"": None})  # un titre fait seulement d'espaces devient vide
-    tableau = tableau.dropna(subset=["reference", "titre"])  # sans titre, rien à apprendre
+    """Étape 3 : garder les colonnes utiles, leur donner leur nom, puis nettoyer les lignes."""
+    return nettoyer_les_lignes(tableau[list(COLONNES)].rename(columns=COLONNES))
+
+
+def nettoyer_les_lignes(tableau: pd.DataFrame) -> pd.DataFrame:
+    """Les règles de nettoyage, les mêmes pour le fichier CSV et pour la base du Sénat.
+
+    - enlever les espaces en trop au début et à la fin des textes : la base du
+      Sénat écrit parfois « Intérieur » avec une espace à la fin, ce qui en
+      ferait un autre ministère ;
+    - une case vide ou faite seulement d'espaces devient None (NULL en base) ;
+    - une ligne sans référence ou sans titre part : rien à ranger ni à apprendre ;
+    - une référence en double ne garde que sa première ligne.
+    """
+    for colonne in ["titre", "texte", "ministere_depot", "ministere_reponse"]:
+        if colonne in tableau.columns:  # le fichier CSV n'a pas de texte
+            tableau[colonne] = tableau[colonne].str.strip()
+    tableau = tableau.replace({"": None})
+    tableau = tableau.dropna(subset=["reference", "titre"])
     return tableau.drop_duplicates(subset="reference")
 
 
@@ -108,7 +123,15 @@ def id_du_ministere(
 
 
 def charger(tableau: pd.DataFrame) -> int:
-    """Étape 4 : ranger chaque question dans la base. Rend le nombre de questions."""
+    """Étape 4 : ranger chaque question dans la base. Rend le nombre de questions.
+
+    Une question déjà en base n'est pas copiée une deuxième fois (ON CONFLICT) :
+    on complète seulement ce qui lui manquait, le ministère qui a répondu et le
+    texte. COALESCE garde l'ancienne valeur quand la nouvelle est vide : le
+    fichier CSV, qui n'a pas de texte, n'efface pas celui venu de la base du
+    Sénat, et le dump du Sénat, plus ancien, n'efface pas une réponse arrivée
+    depuis.
+    """
     perimetres = lire_les_perimetres()
     with connexion() as conn:
         # pandas marque une case vide par NaN ; PostgreSQL attend None, qu'il range en NULL.
@@ -117,10 +140,12 @@ def charger(tableau: pd.DataFrame) -> int:
             conn.execute(
                 """
                 INSERT INTO question (reference, titre, nature, date_publication,
-                                      ministere_depot_id, ministere_reponse_id, url)
-                VALUES (%s, %s, %s, %s, %s, %s, %s)
+                                      ministere_depot_id, ministere_reponse_id, url, texte)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
                 ON CONFLICT (reference) DO UPDATE
-                SET ministere_reponse_id = EXCLUDED.ministere_reponse_id
+                SET ministere_reponse_id = COALESCE(EXCLUDED.ministere_reponse_id,
+                                                    question.ministere_reponse_id),
+                    texte = COALESCE(EXCLUDED.texte, question.texte)
                 """,
                 (
                     ligne["reference"],
@@ -129,7 +154,8 @@ def charger(tableau: pd.DataFrame) -> int:
                     ligne["date_publication"],
                     id_du_ministere(conn, ligne["ministere_depot"], perimetres),
                     id_du_ministere(conn, ligne["ministere_reponse"], perimetres),
-                    ligne["url"],
+                    ligne.get("url"),  # la base du Sénat ne donne pas l'adresse
+                    ligne.get("texte"),  # le fichier CSV ne donne pas le texte
                 ),
             )
     return len(tableau)

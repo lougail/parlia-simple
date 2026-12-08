@@ -1,0 +1,91 @@
+"""Bloc 1 — La troisième source : la base complète du Sénat (PostgreSQL).
+
+Lancement :  uv run --env-file .env python -m bloc1_donnees.collecte_base_senat
+
+Le Sénat publie toute sa base des questions sous la forme d'un dump
+PostgreSQL. Restauré dans une base à part, « senat_source », il apporte ce que
+le fichier CSV n'a pas : le texte complet de chaque question, et les années
+depuis 2017. Le modèle apprend alors sur le titre et le texte, avec dix fois
+plus d'exemples.
+
+Trois étapes :
+1. se connecter aux deux bases : la base du Sénat (variable SENAT_SOURCE_URL),
+   qu'on lit seulement, et la base de ParlIA (DATABASE_URL), où l'on range ;
+2. lire les questions écrites depuis 2017, avec la requête écrite dans
+   requete_base_senat.sql, par lots de 5 000 ;
+3. nettoyer et ranger chaque lot avec les fonctions de collecte.py, les mêmes
+   que pour le fichier CSV : une seule règle de nettoyage pour les deux sources.
+
+Pourquoi des lots : la requête rend plus de 50 000 questions avec leur texte.
+Un curseur nommé laisse le résultat dans PostgreSQL et n'en rapporte qu'un
+lot à la fois : la mémoire reste petite, quelle que soit la taille de la base.
+"""
+
+import logging
+import os
+import sys
+from pathlib import Path
+
+import pandas as pd
+import psycopg
+
+from bloc1_donnees.collecte import charger, nettoyer_les_lignes
+
+log = logging.getLogger("collecte_base_senat")
+
+FICHIER_REQUETE = Path(__file__).parent / "requete_base_senat.sql"
+TAILLE_DU_LOT = 5000
+# Les colonnes rendues par la requête, dans l'ordre du SELECT.
+COLONNES = [
+    "reference",
+    "titre",
+    "texte",
+    "nature",
+    "date_publication",
+    "ministere_depot",
+    "ministere_reponse",
+]
+
+
+def lire_la_requete() -> str:
+    """Lit la requête SQL dans son fichier, où chaque choix est expliqué."""
+    return FICHIER_REQUETE.read_text(encoding="utf-8")
+
+
+def collecter(url_source: str) -> int:
+    """Lit la base du Sénat lot par lot, et range chaque lot. Rend le nombre de questions."""
+    total = 0
+    # Un curseur qui a un nom est tenu par PostgreSQL : seul le lot demandé voyage.
+    with (
+        psycopg.connect(url_source) as source,
+        source.cursor(name="questions_depuis_2017") as curseur,
+    ):
+        curseur.execute(lire_la_requete())
+        while lot := curseur.fetchmany(TAILLE_DU_LOT):
+            tableau = nettoyer_les_lignes(pd.DataFrame(lot, columns=COLONNES))
+            total += charger(tableau)
+            log.info("%s questions rangées", total)
+    return total
+
+
+def main() -> None:
+    """Lance la collecte, et écrit un journal de ce qui s'est passé."""
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    url_source = os.environ.get("SENAT_SOURCE_URL")
+    if not url_source:
+        log.error("La variable SENAT_SOURCE_URL manque : où est la base du Sénat ?")
+        sys.exit(1)
+    try:
+        total = collecter(url_source)
+    except psycopg.OperationalError as erreur:
+        # La base ne répond pas, ou le mot de passe est faux.
+        log.error("Connexion impossible : %s", erreur)
+        sys.exit(1)
+    except psycopg.errors.UndefinedTable:
+        log.error("La table questions.tam_questions manque : le dump est-il restauré ?")
+        sys.exit(1)
+    log.info("Terminé : %s questions de la base du Sénat rangées dans ParlIA", total)
+
+
+if __name__ == "__main__":
+    main()
