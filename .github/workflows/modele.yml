@@ -5,7 +5,7 @@
 # tournent pas : un modèle n'est gardé que si les données et ses scores sont bons.
 #
 # Les données : le fichier CSV public du Sénat (un an de questions, titre seul).
-# La base complète du Sénat (940 Mo à télécharger et restaurer) est trop lourde
+# La base complète du Sénat (270 Mo à télécharger, 940 Mo à restaurer) est trop lourde
 # pour cette chaîne : le modèle complet s'entraîne sur le poste (voir le README).
 #
 # Documentation : docs/chaine-du-modele.md
@@ -17,8 +17,9 @@ on:
   workflow_dispatch:
     inputs:
       seuil:
-        description: "Seuil à forcer pour essayer un refus (vide : le seuil du code)"
+        description: "Seuil plus haut à forcer pour essayer un refus (vide : le seuil du code)"
         required: false
+        type: string
         default: ""
   # Chaque lundi à 6 h (UTC) : le fichier du Sénat change chaque jour.
   schedule:
@@ -38,6 +39,8 @@ jobs:
   modele:
     name: Collecter, contrôler, entraîner, valider
     runs-on: ubuntu-latest
+    # Un lancement prend environ une minute : au-delà de 15, quelque chose est bloqué.
+    timeout-minutes: 15
 
     # Une base PostgreSQL jetable, le temps de la chaîne.
     services:
