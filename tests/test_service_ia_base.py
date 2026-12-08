@@ -10,7 +10,7 @@ from pathlib import Path
 import psycopg
 import pytest
 
-from bloc2_service_ia import client_mistral, etiqueter, valider
+from bloc2_service_ia import client_mistral, etiqueter, mesurer, valider
 from bloc2_service_ia.client_mistral import Reponse
 from commun.base_de_donnees import connexion
 
@@ -96,3 +96,10 @@ def test_la_base_refuse_un_statut_inconnu(trois_questions):
             " (reference, portefeuille, modele, version_consigne, statut)"
             " VALUES ('SEQIA1', 'Culture', 'm', 'c', 'peut-être')"
         )
+
+
+def test_lire_les_questions_repondues(trois_questions):
+    questions = mesurer.lire_les_questions_repondues()
+    ligne = questions[questions["reference"] == "SEQIA3"].iloc[0]
+    assert ligne["perimetre"] == "Culture"
+    assert "SEQIA1" not in set(questions["reference"])
