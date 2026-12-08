@@ -13,7 +13,8 @@ groups:
         annotations:
           resume: "Le service {{ $labels.job }} ne répond plus depuis 1 minute."
 
-      # Des erreurs 5xx : le code a planté sur une requête.
+      # Des erreurs 5xx : un service ne peut pas répondre (plantage, base ou
+      # modèle indisponible).
       - alert: ErreursServeur
         expr: sum by (job) (rate(http_requests_total{status="5xx"}[5m])) > 0
         for: 2m
@@ -37,3 +38,18 @@ groups:
           gravite: moyenne
         annotations:
           resume: "Le score moyen du modèle est sous 0,20 depuis 10 minutes."
+
+      # Un ministère n'a pas de portefeuille : après un remaniement, son nom n'est
+      # pas encore dans bloc1_donnees/perimetres.csv, et ses questions sont
+      # ignorées par l'entraînement (incident du remaniement, ticket #4).
+      # Le seuil : 0. Un seul ministère sans portefeuille suffit à perdre ses questions.
+      # La mesure est lue dans la base par l'API de données, à chaque passage de Prometheus.
+      - alert: MinistereSansPortefeuille
+        expr: parlia_ministeres_sans_perimetre > 0
+        for: 1m
+        labels:
+          gravite: moyenne
+        annotations:
+          resume: >-
+            {{ $value }} ministère(s) sans portefeuille : les ajouter dans
+            perimetres.csv, puis relancer la collecte.

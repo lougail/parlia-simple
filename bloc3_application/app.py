@@ -6,14 +6,20 @@ Puis ouvrir http://localhost:8002
 Les pages HTML sont dans templates/, le style dans static/style.css.
 Après la connexion, le navigateur garde un jeton JWT dans un cookie « session ».
 L'application ne contient pas le modèle : elle appelle l'API du modèle (bloc 2).
+
+Le journal dit quand l'application démarre, quand l'API du modèle est en
+erreur, et quand la base ne répond pas. Jamais l'email de la personne, ni ce
+qu'elle a écrit, ni son mot de passe.
 """
 
+import logging
 import os
 from pathlib import Path
 
+import psycopg
 import requests
 from fastapi import FastAPI, Form, Request
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from prometheus_fastapi_instrumentator import Instrumentator
@@ -21,7 +27,11 @@ from prometheus_fastapi_instrumentator import Instrumentator
 from bloc3_application.comptes import EMPREINTE_FACTICE, mot_de_passe_correct, trouver_un_compte
 from commun.base_de_donnees import connexion
 from commun.client_api_modele import proposer_des_ministeres
+from commun.journal import configurer_le_journal
 from commun.securite import creer_jeton, lire_jeton
+
+configurer_le_journal()
+log = logging.getLogger("application")
 
 DOSSIER = Path(__file__).parent
 NOM_DU_COOKIE = "session"
@@ -30,6 +40,15 @@ app = FastAPI(title="ParlIA · application")
 app.mount("/static", StaticFiles(directory=DOSSIER / "static"), name="static")
 pages = Jinja2Templates(directory=DOSSIER / "templates")
 Instrumentator().instrument(app).expose(app)  # ajoute la route /metrics
+log.info("Application démarrée")
+
+
+@app.exception_handler(psycopg.OperationalError)
+def base_injoignable(request: Request, erreur: psycopg.OperationalError) -> PlainTextResponse:
+    """La base ne répond pas : on le note dans le journal, et la personne reçoit 503."""
+    # Le type de l'erreur seul : son message peut contenir un morceau de DATABASE_URL.
+    log.error("Connexion à la base impossible sur %s (%s)", request.url.path, type(erreur).__name__)
+    return PlainTextResponse("Le service est indisponible. Réessayez dans un instant.", 503)
 
 
 def utilisateur_connecte(request: Request) -> str | None:
@@ -149,7 +168,9 @@ def poser_une_question(request: Request, titre: str = Form(...), texte: str = Fo
         try:
             propositions = proposer_des_ministeres(titre, texte)
             enregistrer_la_prediction(email, titre, propositions[0])
-        except requests.RequestException:
+        except requests.RequestException as panne:
+            # Le message de requests dit l'adresse et le code (par exemple 503), pas la question.
+            log.error("Appel à l'API du modèle en erreur : %s", panne)
             erreur = "Le service de proposition est indisponible. Réessayez dans un instant."
 
     contexte = {

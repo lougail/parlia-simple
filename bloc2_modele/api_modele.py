@@ -8,8 +8,11 @@ Documentation interactive : http://localhost:8001/docs
 
 La route /predire demande un jeton JWT (voir commun/securite.py).
 Deux mesures sur le modèle s'ajoutent à /metrics, pour Prometheus (bloc 3).
+Le journal dit si le modèle est chargé, et chaque prédiction faite : le
+portefeuille et son score, jamais le titre ni le texte de la question.
 """
 
+import logging
 import os
 from pathlib import Path
 
@@ -20,7 +23,11 @@ from prometheus_fastapi_instrumentator import Instrumentator
 from pydantic import BaseModel, Field
 
 from bloc2_modele.preparer_texte import preparer
+from commun.journal import configurer_le_journal
 from commun.securite import router, verifier_jeton
+
+configurer_le_journal()
+log = logging.getLogger("api_modele")
 
 CHEMIN_MODELE = Path(os.environ.get("CHEMIN_MODELE", "modele/modele.joblib"))
 
@@ -32,6 +39,10 @@ CHEMIN_MODELE = Path(os.environ.get("CHEMIN_MODELE", "modele/modele.joblib"))
 # charge donc que le fichier écrit par notre propre script entrainer.py,
 # jamais un modèle téléchargé ou envoyé par quelqu'un d'autre.
 modele = joblib.load(CHEMIN_MODELE) if CHEMIN_MODELE.exists() else None
+if modele is None:
+    log.warning("Modèle absent (%s) : /predire répondra 503", CHEMIN_MODELE)
+else:
+    log.info("Modèle chargé : %s, %s portefeuilles", CHEMIN_MODELE, len(modele.classes_))
 
 # Les deux mesures du modèle, lues par Prometheus.
 PREDICTIONS = Counter(
@@ -87,6 +98,7 @@ def sante() -> dict:
 def predire(question: Question, utilisateur: str = Depends(verifier_jeton)) -> Reponse:
     """Rend les trois périmètres les plus probables pour cette question."""
     if modele is None:
+        log.error("Prédiction impossible : le modèle n'est pas chargé")
         raise HTTPException(status_code=503, detail="Le modèle n'est pas encore entraîné")
 
     document = preparer(question.titre, question.texte)
@@ -99,4 +111,5 @@ def predire(question: Question, utilisateur: str = Depends(verifier_jeton)) -> R
 
     PREDICTIONS.labels(perimetre=propositions[0].perimetre).inc()
     CONFIANCE.observe(propositions[0].score)
+    log.info("Prédiction : %s (score %s)", propositions[0].perimetre, propositions[0].score)
     return Reponse(propositions=propositions)

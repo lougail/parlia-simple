@@ -30,6 +30,7 @@ import pandas as pd
 import psycopg
 
 from bloc1_donnees.collecte import charger, nettoyer_les_lignes
+from commun.journal import configurer_le_journal
 
 log = logging.getLogger("collecte_base_senat")
 
@@ -70,7 +71,7 @@ def collecter(url_source: str) -> int:
 
 def main() -> None:
     """Lance la collecte, et écrit un journal de ce qui s'est passé."""
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    configurer_le_journal()
     for variable in ["SENAT_SOURCE_URL", "DATABASE_URL"]:
         if not os.environ.get(variable):
             log.error("La variable %s manque : voir le README, « Créer le fichier .env »", variable)
@@ -79,7 +80,11 @@ def main() -> None:
         total = collecter(os.environ["SENAT_SOURCE_URL"])
     except psycopg.OperationalError as erreur:
         # La base ne répond pas, ou le mot de passe est faux.
-        log.error("Connexion impossible : %s", erreur)
+        # Le type seul : le message peut contenir un morceau de l'adresse, donc du mot de passe.
+        log.error(
+            "Connexion impossible (%s) : vérifier SENAT_SOURCE_URL et DATABASE_URL",
+            type(erreur).__name__,
+        )
         sys.exit(1)
     except psycopg.errors.UndefinedTable as erreur:
         # Côté Sénat : le dump n'est pas restauré. Côté ParlIA : schema.sql n'a pas tourné.
