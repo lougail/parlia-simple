@@ -34,13 +34,15 @@ log = logging.getLogger("entrainer")
 DOSSIER_MODELE = Path("modele")
 MINIMUM_PAR_PERIMETRE = 10  # en dessous, trop peu d'exemples pour apprendre
 
-# Les exemples : le titre et le texte de chaque question, et le périmètre du
-# ministère qui a répondu. La jointure ne garde que les questions qui ont une réponse.
+# Les exemples : le titre et le texte de chaque question écrite (QE), et le
+# périmètre du ministère qui a répondu. La jointure ne garde que les questions
+# qui ont une réponse. Les questions orales, venues du fichier CSV, ont un autre
+# circuit : l'outil ne sert qu'aux questions écrites.
 REQUETE_EXEMPLES = """
     SELECT q.titre, q.texte, m.perimetre
     FROM question AS q
     JOIN ministere AS m ON m.id = q.ministere_reponse_id
-    WHERE m.perimetre IS NOT NULL
+    WHERE q.nature = 'QE' AND m.perimetre IS NOT NULL
 """
 
 

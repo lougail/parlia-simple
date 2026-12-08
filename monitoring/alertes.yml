@@ -25,8 +25,8 @@ groups:
       # Le modèle hésite : son score moyen baisse. C'est le signe qu'on lui
       # envoie des questions qu'il connaît mal, par exemple après un remaniement.
       # Le seuil vient de la mesure (docs/executions/2026-12-08-base-senat-et-modele.md) :
-      # sur le jeu de test, le score moyen du premier ministère proposé vaut 0,433
-      # avec le texte de la question, et 0,291 avec le titre seul. L'application
+      # sur le jeu de test, le score moyen du premier ministère proposé vaut 0,438
+      # avec le texte de la question, et 0,306 avec le titre seul. L'application
       # accepte une question sans texte : le seuil reste sous le niveau du titre
       # seul. L'alerte sonne quand le score moyen tombe sous 0,20 pendant 10 minutes.
       - alert: ConfianceDuModeleBasse
