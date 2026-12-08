@@ -1,4 +1,5 @@
--- Bloc 1 — Le modèle physique des données : deux tables.
+-- Bloc 1 — Le modèle physique des données : deux tables (et, en fin de fichier,
+-- celle des propositions du service d'IA, bloc 2).
 --
 -- Le modèle conceptuel (Merise), en une phrase : une QUESTION est déposée
 -- auprès d'un MINISTERE, et reçoit sa réponse d'un MINISTERE, parfois un autre.
@@ -30,3 +31,19 @@ ALTER TABLE question ADD COLUMN IF NOT EXISTS texte TEXT;
 
 -- Accélère la liste des questions les plus récentes, la recherche la plus fréquente de l'API.
 CREATE INDEX IF NOT EXISTS question_date_idx ON question (date_publication DESC NULLS LAST);
+
+-- Bloc 2 — Les propositions du service d'IA du marché (Mistral Small 4, bloc2_service_ia/).
+-- Le service propose un portefeuille pour une question écrite encore sans réponse ;
+-- une personne valide ou refuse chaque proposition (bloc2_service_ia/valider.py).
+-- La table est ici, à côté de question, parce que chaque proposition porte sur une question.
+CREATE TABLE IF NOT EXISTS proposition_service_ia (
+    id               SERIAL PRIMARY KEY,
+    reference        TEXT NOT NULL UNIQUE REFERENCES question (reference),  -- une proposition par question
+    portefeuille     TEXT NOT NULL,   -- un des 24 portefeuilles de perimetres.csv
+    modele           TEXT NOT NULL,   -- le modèle appelé, par exemple mistral-small-2603
+    version_consigne TEXT NOT NULL,   -- le fichier de consigne utilisé, par exemple consigne-v1
+    propose_le       TIMESTAMPTZ NOT NULL DEFAULT now(),
+    statut           TEXT NOT NULL DEFAULT 'à valider'
+                     CHECK (statut IN ('à valider', 'validée', 'refusée')),
+    decide_le        TIMESTAMPTZ      -- vide tant que personne n'a décidé
+);
