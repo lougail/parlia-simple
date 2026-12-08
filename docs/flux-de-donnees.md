@@ -1,0 +1,142 @@
+# Les flux de données de ParlIA
+
+Ce document montre le chemin des données, de bout en bout : des trois
+sources du Sénat jusqu'à l'application et au tableau de bord Grafana. Chaque
+flèche est un flux : elle dit quelle donnée passe, et par quel moyen.
+
+Les sigles du document :
+
+- API (Application Programming Interface) : une interface que d'autres programmes appellent ;
+- JSON et CSV : deux formats de fichier texte, l'un pour des objets, l'autre pour un tableau ;
+- SQL : le langage des requêtes à la base de données ;
+- HTML : le langage des pages web.
+
+## Le diagramme
+
+```mermaid
+flowchart TB
+    subgraph sources["Les trois sources, publiques"]
+        datagouv["API de data.gouv.fr"]
+        csv["Fichier CSV du Sénat<br>un an de questions"]
+        dump["Base complète du Sénat<br>dump PostgreSQL, depuis 2017"]
+    end
+
+    subgraph bloc1["Bloc 1 · Les données"]
+        collecte["collecte.py"]
+        collecte_senat["collecte_base_senat.py"]
+        base[("PostgreSQL<br>ministere, question")]
+        api_donnees["API de données"]
+    end
+
+    subgraph bloc2["Bloc 2 · Le modèle"]
+        entrainer["entrainer.py"]
+        fichier_modele["modele.joblib<br>scores.json"]
+        api_modele["API du modèle"]
+        prototype["Prototype Streamlit"]
+    end
+
+    subgraph bloc3["Bloc 3 · L'application et la surveillance"]
+        appli["Application web"]
+        comptes[("PostgreSQL<br>utilisateur, prediction")]
+        prometheus["Prometheus"]
+        grafana["Grafana"]
+    end
+
+    personne["Collaborateur du sénateur<br>navigateur"]
+    client["Programme client"]
+
+    datagouv -->|"1 · adresse du fichier, JSON"| collecte
+    csv -->|"2 · questions, CSV"| collecte
+    dump -->|"3 · titre, texte, ministères, SQL"| collecte_senat
+    collecte -->|"4 · questions nettoyées, SQL"| base
+    collecte_senat -->|"4 · questions nettoyées, SQL"| base
+    base -->|"5 · titre, texte, portefeuille, SQL"| entrainer
+    entrainer -->|"6 · modèle et scores, fichiers"| fichier_modele
+    fichier_modele -->|"7 · modèle, lu au démarrage"| api_modele
+    base -->|"8 · questions, SQL"| api_donnees
+    api_donnees -->|"9 · questions, JSON + jeton"| client
+    personne -->|"10 · email, mot de passe, titre, texte, HTML"| appli
+    appli -->|"11 · compte, historique, SQL"| comptes
+    appli -->|"12 · titre et texte, JSON + jeton"| api_modele
+    api_modele -->|"12 · trois portefeuilles, JSON"| appli
+    appli -->|"13 · page de résultat, HTML"| personne
+    prototype -->|"14 · titre et texte, JSON + jeton"| api_modele
+    api_donnees -->|"15 · mesures, /metrics"| prometheus
+    api_modele -->|"15 · mesures, /metrics"| prometheus
+    appli -->|"15 · mesures, /metrics"| prometheus
+    prometheus -->|"16 · séries et alertes, PromQL"| grafana
+```
+
+Le diagramme se lit de haut en bas. Les cylindres sont des tables de la
+base, les rectangles des programmes. Les numéros des flèches renvoient à la
+liste qui suit. Les deux cylindres sont la même base PostgreSQL : les
+tables des questions d'un côté, celles de l'application de l'autre.
+
+## Le même diagramme, en texte
+
+1. **data.gouv.fr vers la collecte.** `collecte.py` demande à l'API de
+   data.gouv.fr la liste des fichiers du jeu de données des questions du
+   Sénat, et y trouve l'adresse du fichier CSV. Format : JSON.
+2. **Le fichier CSV vers la collecte.** `collecte.py` télécharge le fichier
+   des questions de l'année écoulée, en mémoire. Format : CSV en
+   Windows-1252, séparé par des points-virgules. Il contient le nom de
+   l'auteur ; la collecte ne le garde pas.
+3. **La base complète du Sénat vers la collecte.** Le dump est restauré dans
+   une base à part, `senat_source`. `collecte_base_senat.py` y lit les
+   questions écrites depuis 2017 avec leur texte, par lots de 5 000, sans les
+   colonnes de l'auteur (`requete_base_senat.sql`).
+4. **La collecte vers la base.** Les deux scripts nettoient les questions
+   avec les mêmes règles, puis les rangent dans les tables `ministere` et
+   `question`. Une question déjà là est mise à jour, jamais copiée deux fois.
+   Chaque nom de ministère reçoit son portefeuille, lu dans `perimetres.csv`.
+5. **La base vers l'entraînement.** `entrainer.py` lit le titre, le texte et
+   le portefeuille des questions écrites qui ont reçu une réponse. Le texte
+   perd sa formule d'ouverture (`preparer_texte.py`).
+6. **L'entraînement vers les fichiers du modèle.** Le modèle est écrit dans
+   `modele/modele.joblib`, ses scores dans `modele/scores.json`. La chaîne du
+   modèle, sur GitHub, refait les étapes 1, 2, 4, 5 et 6 et garde ces deux
+   fichiers 30 jours (`docs/chaine-du-modele.md`).
+7. **Les fichiers vers l'API du modèle.** L'API charge le modèle une fois, au
+   démarrage. Le dossier lui est prêté en lecture seule.
+8. **La base vers l'API de données.** L'API lit les questions avec des
+   requêtes SQL écrites à la main (`docs/requetes-sql.md`).
+9. **L'API de données vers un programme client.** Le client reçoit les
+   questions en JSON, après avoir présenté un jeton (`docs/api.md`). Le texte
+   des questions n'est pas rendu.
+10. **La personne vers l'application.** Dans son navigateur, le collaborateur
+    se connecte (email, mot de passe), puis écrit le titre d'une question, et
+    son texte s'il l'a. Formulaires HTML.
+11. **L'application vers ses tables.** L'application vérifie le compte dans
+    `utilisateur` (le mot de passe ne voyage que pour être comparé à son
+    empreinte bcrypt). Après une proposition, elle range le titre, le premier
+    portefeuille et son score dans `prediction`. Le texte n'est pas gardé.
+12. **L'application et l'API du modèle.** L'application demande un jeton,
+    puis envoie le titre et le texte à `POST /predire`. Elle reçoit trois
+    portefeuilles avec leur score. Format : JSON.
+13. **L'application vers la personne.** La page affiche les trois
+    propositions et les dix dernières questions de la personne. Format : HTML.
+14. **Le prototype vers l'API du modèle.** Le prototype Streamlit, pour
+    l'équipe, envoie un titre et un texte de la même façon.
+15. **Les trois services vers Prometheus.** Toutes les 15 secondes,
+    Prometheus lit la page `/metrics` de chaque service : nombre d'appels,
+    erreurs, temps de réponse, score du modèle, ministères sans portefeuille.
+    Aucune donnée personnelle (`docs/surveillance.md`).
+16. **Prometheus vers Grafana.** Grafana demande les séries à Prometheus, en
+    PromQL (le langage de requête de Prometheus), et les affiche dans le
+    tableau de bord « ParlIA · surveillance ». Prometheus vérifie aussi les
+    quatre alertes.
+
+## Les données personnelles dans ces flux
+
+| Flux | Donnée personnelle | Ce qu'on en fait |
+|---|---|---|
+| 2 et 3 | Le nom de l'auteur, son groupe politique | Non gardés (`docs/rgpd.md`) |
+| 3 à 5 | Le nom de l'auteur, au début du texte | Gardé en base tel que publié ; retiré avant le modèle |
+| 10 et 11 | L'email, le mot de passe, le titre | Email gardé ; mot de passe haché ; titre gardé 12 mois |
+| 12 | Le titre et le texte | Envoyés à l'API du modèle, jamais écrits dans un journal |
+
+Le registre complet et les procédures de tri : `docs/rgpd.md`.
+
+## Accessibilité du document
+
+Ce document comporte un seul titre de premier niveau et une hiérarchie de titres sans saut de niveau. Chaque figure a une alternative textuelle et, pour les schémas, une description en texte. Les tableaux ont une ligne d'en-tête et aucune cellule fusionnée. Les liens sont explicites hors contexte. Aucune information n'est portée par la couleur seule. Les sigles sont expliqués à leur première apparition. Pour être remis, il s'exporte en PDF balisé (PDF/UA), langue déclarée en français et titre renseigné, comme le décrit le gabarit de documentation accessible du projet. Recommandations suivies : Atalan, guides AcceDe pour les documents bureautiques et PDF accessibles ; association Valentin Haüy, recommandations pour la rédaction de documents accessibles.

@@ -18,6 +18,46 @@ par le Sénat depuis 2017, sous Licence Ouverte.
 | 3 · L'application | `bloc3_application/`, `monitoring/` | Application web, comptes, Prometheus, Grafana | `app.py`, `comptes.py`, `monitoring/alertes.yml` |
 | Partagé | `commun/` | La connexion à la base, la sécurité JWT, l'appel à l'API du modèle | `securite.py` |
 
+## Documentation
+
+Chaque document est dans `docs/`. Les sorties des essais qui les prouvent
+sont dans `docs/executions/`, datées.
+
+### Pour tout le projet
+
+| Document | Ce qu'il couvre |
+|---|---|
+| [Le schéma d'architecture](docs/architecture.png) | Les trois blocs et leurs services, en une image |
+| [Les flux de données](docs/flux-de-donnees.md) | Le chemin des données, des trois sources à l'application et à Grafana |
+| [Les API](docs/api.md) | Chaque point d'entrée des trois services, l'authentification, des exemples réels |
+| [Les schémas OpenAPI](docs/openapi/) | La description standard des trois services, produite par le code |
+| [La revue de sécurité OWASP](docs/securite-owasp.md) | Les dix risques des API et les dix de l'application web, avec leurs preuves |
+| [Le plan de tests](docs/plan-de-tests.md) | Chaque fichier de tests, son périmètre, la couverture et sa lecture |
+
+### Bloc 1 · Les données
+
+| Document | Ce qu'il couvre |
+|---|---|
+| [La collecte et le nettoyage](docs/collecte-et-nettoyage.md) | Les trois sources, les commandes, chaque règle de nettoyage |
+| [Les requêtes SQL](docs/requetes-sql.md) | Chaque requête, ses filtres, ses jointures et ses index |
+| [Le modèle de données](docs/modele-de-donnees.md) | Le MCD Merise avec ses cardinalités, le modèle logique et les tables |
+| [Les données personnelles](docs/rgpd.md) | Le registre des traitements et les procédures de tri |
+
+### Bloc 2 · Le modèle d'IA
+
+| Document | Ce qu'il couvre |
+|---|---|
+| [La chaîne du modèle](docs/chaine-du-modele.md) | La collecte, le contrôle, l'entraînement et la validation sur GitHub |
+
+### Bloc 3 · L'application
+
+| Document | Ce qu'il couvre |
+|---|---|
+| [La surveillance](docs/surveillance.md) | Les mesures, leurs seuils, les alertes, les journaux, l'installation |
+| [L'intégration et la livraison continues](docs/ci-cd.md) | La chaîne qui vérifie chaque changement et publie l'image |
+| [L'écoconception](docs/ecoconception.md) | Le poids des pages mesuré, les choix sobres, ce qui pourrait être mieux |
+| [L'incident du remaniement](docs/incidents/2026-12-remaniement.md) | Un incident reproduit, diagnostiqué et corrigé (ticket #4) |
+
 ## Bloc 1 · Les données
 
 **La collecte** réunit trois sources de nature différente :
@@ -254,6 +294,9 @@ La collecte peut tourner chaque vendredi à 7 h, avec une ligne dans `crontab -e
 ```bash
 uv run pytest --cov
 ```
+
+Chaque fichier de tests, ce qu'il vise et la lecture du dernier passage :
+`docs/plan-de-tests.md`.
 
 Les tests simulent le réseau et la base. Le test marqué `integration` utilise
 une vraie base : il tourne quand `DATABASE_URL` est donnée, et sur GitHub Actions.

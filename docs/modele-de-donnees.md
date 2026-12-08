@@ -1,0 +1,151 @@
+# Le modèle de données de ParlIA
+
+Ce document décrit les données de ParlIA avec la méthode Merise, en trois
+niveaux :
+
+1. le **modèle conceptuel** (MCD) : les entités, leurs associations et leurs
+   cardinalités, sans penser à la base ;
+2. le **modèle logique** (MLD) : les mêmes données en tables, avec leurs clés ;
+3. le **modèle physique** (MPD) : les tables telles que PostgreSQL les crée,
+   dans `bloc1_donnees/schema.sql` et `bloc3_application/schema_application.sql`,
+   écrits en SQL, le langage des bases de données.
+
+Les deux premières entités servent les questions (bloc 1) ; les deux autres,
+l'application (bloc 3). Elles vivent dans la même base PostgreSQL.
+
+## Le modèle conceptuel (MCD)
+
+### Les entités
+
+| Entité | Ce qu'elle représente | Identifiant | Propriétés |
+|---|---|---|---|
+| MINISTERE | Un ministère, sous le nom publié par le Sénat | id | nom, perimetre (le portefeuille stable, par exemple « Intérieur ») |
+| QUESTION | Une question parlementaire publiée par le Sénat | reference (par exemple SEQ26111083G) | titre, nature, date_publication, url, texte |
+| UTILISATEUR | Un compte de l'application | id | email, mot_de_passe_hache |
+| PREDICTION | Une question posée dans l'application, et le premier ministère proposé | id | titre, perimetre_propose, score, cree_le |
+
+### Les associations et leurs cardinalités
+
+Une cardinalité dit, pour une occurrence d'une entité, combien de fois au
+moins et au plus elle participe à l'association : « 0,1 » veut dire « zéro
+ou une fois », « 1,1 » « exactement une fois », « 0,n » « zéro ou plusieurs ».
+
+| Association | Entités | Cardinalité côté gauche | Cardinalité côté droit | En une phrase |
+|---|---|---|---|---|
+| DÉPOSER | QUESTION — MINISTERE | QUESTION : 0,1 | MINISTERE : 0,n | Une question est déposée auprès d'au plus un ministère ; un ministère reçoit zéro ou plusieurs questions |
+| RÉPONDRE | QUESTION — MINISTERE | QUESTION : 0,1 | MINISTERE : 0,n | Une question reçoit sa réponse d'au plus un ministère, parfois un autre que celui du dépôt ; un ministère répond à zéro ou plusieurs questions |
+| POSER | PREDICTION — UTILISATEUR | PREDICTION : 1,1 | UTILISATEUR : 0,n | Une prédiction appartient à exactement un compte ; un compte a posé zéro ou plusieurs questions |
+
+Pourquoi « 0,1 » côté QUESTION : une question sans réponse n'a pas encore de
+ministère qui répond (2 332 questions sur 5 229 dans la base d'essai du 8 décembre,
+`docs/executions/2026-12-08-exemples-api.md`). Pour le dépôt, la collecte range une
+case vide comme une valeur absente : le schéma accepte donc un ministère de
+dépôt vide, même si, dans cet essai, il est toujours rempli.
+Pourquoi « 1,1 » côté PREDICTION : une prédiction n'existe pas sans le compte
+qui l'a demandée ; effacer le compte efface ses prédictions.
+
+### Le schéma
+
+```mermaid
+flowchart LR
+    QUESTION["<b>QUESTION</b><br><u>reference</u><br>titre<br>nature<br>date_publication<br>url<br>texte"]
+    MINISTERE["<b>MINISTERE</b><br><u>id</u><br>nom<br>perimetre"]
+    DEPOSER(["DÉPOSER"])
+    REPONDRE(["RÉPONDRE"])
+    UTILISATEUR["<b>UTILISATEUR</b><br><u>id</u><br>email<br>mot_de_passe_hache"]
+    PREDICTION["<b>PREDICTION</b><br><u>id</u><br>titre<br>perimetre_propose<br>score<br>cree_le"]
+    POSER(["POSER"])
+
+    QUESTION ---|"0,1"| DEPOSER
+    DEPOSER ---|"0,n"| MINISTERE
+    QUESTION ---|"0,1"| REPONDRE
+    REPONDRE ---|"0,n"| MINISTERE
+    PREDICTION ---|"1,1"| POSER
+    POSER ---|"0,n"| UTILISATEUR
+```
+
+Le schéma en texte : les rectangles sont les entités, avec leur identifiant
+souligné puis leurs propriétés ; les formes arrondies sont les associations.
+QUESTION est reliée deux fois à MINISTERE, par DÉPOSER et par RÉPONDRE, avec
+« 0,1 » côté QUESTION et « 0,n » côté MINISTERE. PREDICTION est reliée à
+UTILISATEUR par POSER, avec « 1,1 » côté PREDICTION et « 0,n » côté UTILISATEUR.
+Les deux groupes ne sont pas reliés entre eux.
+
+### Les choix de modélisation
+
+- **Le portefeuille est une propriété de MINISTERE, pas une entité.** Il
+  n'a pas d'autre propriété que son nom, et il vient de `perimetres.csv`, qui
+  range les 195 noms de ministères connus depuis 2017 dans 24 portefeuilles.
+  Un portefeuille vide veut dire que le nom manque dans `perimetres.csv`
+  (l'incident du remaniement, `docs/incidents/2026-12-remaniement.md`).
+- **PREDICTION n'est reliée ni à QUESTION ni à MINISTERE.** La question posée
+  dans l'application n'est pas encore publiée : elle n'a pas de référence. Le
+  portefeuille proposé est gardé en texte, tel que le modèle l'a rendu.
+- **L'auteur de la question n'est pas une entité.** Le projet ne le collecte
+  pas (`docs/rgpd.md`).
+
+## Le modèle logique (MLD)
+
+Les règles de passage du MCD au MLD :
+
+- chaque entité devient une table, son identifiant devient la clé primaire ;
+- une association avec une cardinalité « 0,1 » ou « 1,1 » d'un côté devient
+  une clé étrangère dans la table de ce côté. DÉPOSER et RÉPONDRE deviennent
+  donc deux clés étrangères dans QUESTION ; POSER devient une clé étrangère
+  dans PREDICTION ;
+- « 1,1 » rend la clé étrangère obligatoire ; « 0,1 » la laisse vide si besoin.
+
+Notation : la clé primaire est soulignée, une clé étrangère commence par `#`.
+
+- **MINISTERE** (<u>id</u>, nom, perimetre)
+- **QUESTION** (<u>reference</u>, titre, nature, date_publication, #ministere_depot_id, #ministere_reponse_id, url, texte)
+  - `ministere_depot_id` renvoie à MINISTERE.id (DÉPOSER), facultative
+  - `ministere_reponse_id` renvoie à MINISTERE.id (RÉPONDRE), facultative
+- **UTILISATEUR** (<u>id</u>, email, mot_de_passe_hache)
+- **PREDICTION** (<u>id</u>, #utilisateur_id, titre, perimetre_propose, score, cree_le)
+  - `utilisateur_id` renvoie à UTILISATEUR.id (POSER), obligatoire
+
+## Le modèle physique (MPD)
+
+Ce que PostgreSQL crée, vérifié contre les deux fichiers SQL le 8 décembre 2026.
+
+### `bloc1_donnees/schema.sql`
+
+| Table | Colonne | Type | Contrainte |
+|---|---|---|---|
+| ministere | id | SERIAL | clé primaire |
+| ministere | nom | TEXT | obligatoire, unique |
+| ministere | perimetre | TEXT | facultatif |
+| question | reference | TEXT | clé primaire |
+| question | titre | TEXT | obligatoire |
+| question | nature | TEXT | facultatif ; QE, QOSD, QG… |
+| question | date_publication | DATE | facultatif ; index `question_date_idx` |
+| question | ministere_depot_id | INTEGER | clé étrangère vers `ministere (id)`, facultative |
+| question | ministere_reponse_id | INTEGER | clé étrangère vers `ministere (id)`, facultative |
+| question | url | TEXT | facultatif |
+| question | texte | TEXT | facultatif ; vide pour les questions venues du seul fichier CSV |
+
+L'index `question_date_idx` (`date_publication DESC NULLS LAST`) accélère la
+liste des questions les plus récentes (`docs/requetes-sql.md`).
+
+### `bloc3_application/schema_application.sql`
+
+| Table | Colonne | Type | Contrainte |
+|---|---|---|---|
+| utilisateur | id | SERIAL | clé primaire |
+| utilisateur | email | TEXT | obligatoire, unique |
+| utilisateur | mot_de_passe_hache | TEXT | obligatoire ; l'empreinte bcrypt |
+| prediction | id | SERIAL | clé primaire |
+| prediction | utilisateur_id | INTEGER | obligatoire ; clé étrangère vers `utilisateur (id)`, `ON DELETE CASCADE` |
+| prediction | titre | TEXT | obligatoire |
+| prediction | perimetre_propose | TEXT | obligatoire |
+| prediction | score | REAL | obligatoire |
+| prediction | cree_le | TIMESTAMPTZ | obligatoire ; `now()` par défaut |
+
+`ON DELETE CASCADE` traduit la cardinalité « 1,1 » : une prédiction ne reste
+pas sans son compte. C'est ce qui permet d'effacer un compte et son
+historique en une commande (`docs/rgpd.md`, procédure 2).
+
+## Accessibilité du document
+
+Ce document comporte un seul titre de premier niveau et une hiérarchie de titres sans saut de niveau. Chaque figure a une alternative textuelle et, pour les schémas, une description en texte. Les tableaux ont une ligne d'en-tête et aucune cellule fusionnée. Les liens sont explicites hors contexte. Aucune information n'est portée par la couleur seule. Les sigles sont expliqués à leur première apparition. Pour être remis, il s'exporte en PDF balisé (PDF/UA), langue déclarée en français et titre renseigné, comme le décrit le gabarit de documentation accessible du projet. Recommandations suivies : Atalan, guides AcceDe pour les documents bureautiques et PDF accessibles ; association Valentin Haüy, recommandations pour la rédaction de documents accessibles.

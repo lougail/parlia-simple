@@ -13,7 +13,7 @@ import pytest
 from bloc1_donnees import api_donnees, collecte, collecte_base_senat
 from bloc2_modele import verifier_les_donnees
 from bloc3_application import app as application
-from bloc3_application import comptes
+from bloc3_application import comptes, tri_des_donnees
 from commun.base_de_donnees import connexion
 
 pytestmark = [
@@ -214,3 +214,37 @@ def test_compte_puis_historique(base_propre, compte_de_test):
     application.enregistrer_la_prediction(compte_de_test, "Gare fermée", proposition)
     historique = application.lire_l_historique(compte_de_test)
     assert [(h[0], h[1]) for h in historique] == [("Gare fermée", "Transports")]
+
+
+def test_le_tri_du_mois_efface_seulement_l_historique_ancien(base_propre, compte_de_test):
+    # Le tri vise toute la base : sur une base de développement, il fait le tri du mois pour de vrai.
+    with connexion() as conn:
+        conn.execute(
+            """
+            INSERT INTO prediction (utilisateur_id, titre, perimetre_propose, score, cree_le)
+            SELECT id, titre, 'Transports', 0.5, now() - age
+            FROM utilisateur,
+                 (VALUES ('Vieille question', interval '13 months'),
+                         ('Question récente', interval '11 months')) AS essai (titre, age)
+            WHERE email = %s
+            """,
+            (compte_de_test,),
+        )
+    assert tri_des_donnees.effacer_l_historique_ancien() >= 1
+    historique = application.lire_l_historique(compte_de_test)
+    assert [h[0] for h in historique] == ["Question récente"]
+
+
+def test_effacer_un_compte_efface_aussi_son_historique(base_propre, compte_de_test):
+    application.enregistrer_la_prediction(
+        compte_de_test, "Gare fermée", {"perimetre": "Transports", "score": 0.7}
+    )
+    identifiant, _ = comptes.trouver_un_compte(compte_de_test)
+    assert tri_des_donnees.effacer_un_compte(compte_de_test.upper()) is True
+    assert comptes.trouver_un_compte(compte_de_test) is None
+    with connexion() as conn:
+        restantes = conn.execute(
+            "SELECT count(*) FROM prediction WHERE utilisateur_id = %s", (identifiant,)
+        ).fetchone()[0]
+    assert restantes == 0
+    assert tri_des_donnees.effacer_un_compte(compte_de_test) is False

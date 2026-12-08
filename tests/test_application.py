@@ -182,3 +182,35 @@ def test_quand_l_api_du_modele_repond_503(base_simulee, monkeypatch):
 
 def test_la_deconnexion_ne_se_fait_pas_par_un_simple_lien():
     assert client.get("/deconnexion").status_code == 405
+
+
+def test_accueil_connecte_montre_l_historique_de_la_personne(base_simulee, monkeypatch):
+    historique = [("Fermeture de la gare", "Transports", 0.7, None)]
+    lus = []
+
+    def faux_historique(email):
+        lus.append(email)
+        return historique
+
+    monkeypatch.setattr(application, "lire_l_historique", faux_historique)
+    connecter()
+    reponse = client.get("/")
+    assert reponse.status_code == 200
+    assert "Fermeture de la gare" in reponse.text and "70 %" in reponse.text
+    assert lus == ["louis@exemple.fr"]  # l'email vient du cookie, pas d'un paramètre
+
+
+def test_accueil_connecte_sans_historique(base_simulee):
+    connecter()
+    assert "Aucune question pour l'instant." in client.get("/").text
+
+
+def test_sante_de_l_application():
+    assert client.get("/sante").json() == {"statut": "ok"}
+
+
+def test_metrics_de_l_application():
+    client.get("/sante")
+    reponse = client.get("/metrics")
+    assert reponse.status_code == 200
+    assert 'handler="/sante"' in reponse.text  # l'appel à /sante est compté
