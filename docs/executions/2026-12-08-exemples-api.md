@@ -101,3 +101,18 @@ HTTP/1.1 303 See Other
 location: /
 set-cookie: session=<jeton>; HttpOnly; Max-Age=1800; Path=/; SameSite=lax
 ```
+
+## Les ministères vides dans la base d'essai
+
+Cité par `docs/modele-de-donnees.md` (les cardinalités « 0,1 »). La base compte ici
+une question de moins que la collecte, effacée pendant l'essai du tri
+(`2026-12-08-tri-rgpd.md`).
+
+```
+$ psql -c "SELECT count(*) FILTER (WHERE ministere_depot_id IS NULL) AS sans_depot, count(*) FILTER (WHERE ministere_reponse_id IS NULL) AS sans_reponse, count(*) AS questions FROM question"
+ sans_depot | sans_reponse | questions 
+------------+--------------+-----------
+          0 |         2332 |      5229
+(1 row)
+
+```
