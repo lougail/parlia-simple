@@ -6,16 +6,19 @@ Le texte publié par le Sénat commence presque toujours par une formule :
 
 Elle nomme deux choses que le modèle ne doit pas lire :
 - l'auteur : le modèle apprendrait les habitudes d'un sénateur, pas le sujet
-  de la question (et le projet ne garde pas de données sur les auteurs) ;
+  de la question ;
 - le ministre choisi au dépôt : le modèle apprendrait à le recopier. Or, en
   service, ce choix n'est pas encore fait : c'est lui que l'outil aide à faire.
 
 La règle, simple : on cherche la civilité de l'auteur (« M. », « Mme »…) dans
 le début du texte, puis le premier mot qui ouvre le sujet (« sur », « au
-sujet », « si »…), et on retire tout ce qui est avant. Mesurée sur les
-52 462 questions écrites depuis 2017, elle reconnaît la formule 98 fois sur
-100 (docs/executions/2026-12-08-base-senat-et-modele.md). Quand elle ne la
-reconnaît pas, le texte reste entier.
+sujet », « si »…), et on retire tout ce qui est avant. Sur les 52 462
+questions écrites depuis 2017, elle raccourcit 98,6 % des textes ; sur 20
+textes tirés au hasard, 19 sont coupés juste après la formule, et un, dont la
+formule n'est pas reconnue, reste entier
+(docs/executions/2026-12-08-base-senat-et-modele.md).
+
+La base, elle, garde le texte tel que le Sénat l'a publié.
 
 La même fonction prépare le texte à l'entraînement (entrainer.py) et à la
 prédiction (api_modele.py) : le modèle voit toujours un texte préparé de la

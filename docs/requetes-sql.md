@@ -34,9 +34,13 @@ ORDER BY datejodepot, reference;
   renommer. `::date` enlève l'heure, toujours à minuit dans le dump.
 - **Ce qui n'est pas sélectionné** : l'auteur (matricule, nom, prénom,
   circonscription…) et son groupe politique. Le projet n'en a pas besoin : il
-  ne collecte pas ces données personnelles (RGPD, minimisation). Un test
-  (`tests/test_collecte_base_senat.py`) vérifie qu'aucune de ces colonnes
-  n'entre dans le `SELECT`.
+  ne collecte pas ces colonnes (RGPD, minimisation). Un test
+  (`tests/test_collecte_base_senat.py`) vérifie qu'aucune n'entre dans le
+  `SELECT`. Le texte, lui, commence par le nom de son auteur (« M. X attire
+  l'attention… ») : c'est une donnée publique, celle d'un élu dans sa fonction,
+  publiée sous Licence Ouverte. Elle est gardée en base telle que le Sénat l'a
+  publiée, mais l'API de données ne rend pas le texte, et le modèle ne lit pas
+  la formule qui la contient (`bloc2_modele/preparer_texte.py`).
 - **Filtres** : les questions écrites (`QE`), celles que l'outil aide à
   adresser ; depuis 2017, car avant, les ministères ont trop changé pour entrer
   dans les 24 portefeuilles d'aujourd'hui ; avec une référence, car c'est la
@@ -84,11 +88,15 @@ SET ministere_reponse_id = COALESCE(EXCLUDED.ministere_reponse_id,
 - La même requête sert aux deux sources (le fichier CSV et la base du Sénat).
 - `ON CONFLICT (reference)` : une question déjà en base n'est pas copiée une
   deuxième fois. On relance la collecte sans risque.
-- `COALESCE(nouveau, ancien)` garde l'ancienne valeur quand la nouvelle est
-  vide. Le fichier CSV n'a pas de texte : il n'efface pas celui venu de la
-  base du Sénat. Le dump du Sénat est plus ancien que le fichier : il
-  n'efface pas une réponse arrivée depuis. Un test d'intégration le vérifie
-  (`test_le_fichier_csv_n_efface_pas_le_texte`).
+- `COALESCE(nouveau, ancien)` rend la nouvelle valeur si elle existe, sinon
+  l'ancienne. La règle : une valeur vide n'efface jamais une valeur déjà là.
+  Le fichier CSV n'a pas de texte : il n'efface pas celui venu de la base du
+  Sénat. Le dump, qui n'a pas une réponse arrivée après lui, ne l'efface pas.
+  Deux tests d'intégration le vérifient
+  (`test_le_fichier_csv_n_efface_pas_le_texte`,
+  `test_la_base_du_senat_n_efface_pas_une_reponse_deja_la`).
+- Quand les deux sources ont une valeur, la dernière collecte gagne. C'est
+  pourquoi on lance la base du Sénat d'abord, puis le fichier CSV, plus récent.
 
 ## 2. L'API de données — `bloc1_donnees/api_donnees.py`
 
@@ -138,13 +146,15 @@ WHERE q.reference = %(reference)s
 SELECT q.titre, q.texte, m.perimetre
 FROM question AS q
 JOIN ministere AS m ON m.id = q.ministere_reponse_id
-WHERE m.perimetre IS NOT NULL
+WHERE q.nature = 'QE' AND m.perimetre IS NOT NULL
 ```
 
 - **Jointure** : `JOIN` (interne), cette fois : une question sans réponse n'a
   rien à apprendre au modèle, la jointure l'écarte.
-- **Filtre** : un ministère sans portefeuille (absent de `perimetres.csv`)
-  n'a pas d'étiquette stable ; ses questions sont écartées.
+- **Filtres** : les questions écrites seulement (`QE`) : les questions orales,
+  venues du fichier CSV, ont un autre circuit. Un ministère sans portefeuille
+  (absent de `perimetres.csv`) n'a pas d'étiquette stable ; ses questions sont
+  écartées.
 - **Pas de tri ni de limite** : l'entraînement lit tous les exemples, une fois.
   Le découpage en 80 % / 20 % est fait ensuite, en Python.
 

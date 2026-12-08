@@ -126,11 +126,10 @@ def charger(tableau: pd.DataFrame) -> int:
     """Étape 4 : ranger chaque question dans la base. Rend le nombre de questions.
 
     Une question déjà en base n'est pas copiée une deuxième fois (ON CONFLICT) :
-    on complète seulement ce qui lui manquait, le ministère qui a répondu et le
-    texte. COALESCE garde l'ancienne valeur quand la nouvelle est vide : le
-    fichier CSV, qui n'a pas de texte, n'efface pas celui venu de la base du
-    Sénat, et le dump du Sénat, plus ancien, n'efface pas une réponse arrivée
-    depuis.
+    on met à jour le ministère qui a répondu et le texte. La règle : une valeur
+    vide n'efface jamais une valeur déjà là (COALESCE). Le fichier CSV, qui n'a
+    pas de texte, n'efface donc pas celui venu de la base du Sénat ; le dump,
+    qui n'a pas une réponse arrivée après lui, ne l'efface pas non plus.
     """
     perimetres = lire_les_perimetres()
     with connexion() as conn:

@@ -93,13 +93,13 @@ Le modèle tient en deux pièces :
 2. **une régression logistique** donne une probabilité par portefeuille.
 
 Il apprend sur 80 % des exemples et se mesure sur les 20 % restants. Les scores
-sont écrits dans `modele/scores.json`. Le 8 décembre 2026, sur 36 902 questions
+sont écrits dans `modele/scores.json`. Le 8 décembre 2026, sur 35 987 questions
 écrites depuis 2017 et 24 portefeuilles :
 
 | | Premier rang | Dans les trois propositions | F1 macro |
 |---|---:|---:|---:|
-| Titre et texte | 74 sur 100 | 93 sur 100 | 0,69 |
-| Le même modèle, avec le titre seul | 63 sur 100 | 84 sur 100 | — |
+| Titre et texte | 74 sur 100 | 94 sur 100 | 0,71 |
+| Le même modèle, avec le titre seul | 64 sur 100 | 86 sur 100 | — |
 | Avant (7 décembre) : titre seul, un an, 2 864 questions | 47 sur 100 | 65 sur 100 | 0,41 |
 
 Le gain vient d'abord du nombre d'exemples, puis du texte. Les sorties
@@ -174,10 +174,11 @@ uv sync
 docker compose up -d db
 ```
 
-Les deux premières sources : l'API de data.gouv.fr, puis le fichier CSV.
+Une base créée avant la troisième source n'a pas la colonne `texte` : rejouer
+`schema.sql` l'ajoute, sans rien effacer. À faire avant les collectes.
 
 ```bash
-uv run --env-file .env python -m bloc1_donnees.collecte
+docker compose exec -T db psql -U parlia -d parlia < bloc1_donnees/schema.sql
 ```
 
 La troisième source, la base complète du Sénat. Une fois : télécharger
@@ -199,11 +200,11 @@ Puis la collecte, qui range les questions écrites depuis 2017 avec leur texte :
 uv run --env-file .env python -m bloc1_donnees.collecte_base_senat
 ```
 
-Une base créée avant la troisième source n'a pas la colonne `texte` : rejouer
-`schema.sql` l'ajoute, sans rien effacer.
+Les deux autres sources, après, car le fichier est plus récent que le dump :
+l'API de data.gouv.fr, puis le fichier CSV.
 
 ```bash
-docker compose exec -T db psql -U parlia -d parlia < bloc1_donnees/schema.sql
+uv run --env-file .env python -m bloc1_donnees.collecte
 ```
 
 ```bash

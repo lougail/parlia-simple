@@ -55,13 +55,7 @@ dans la base du Sénat ou lire dans celle de ParlIA.
    docker compose exec -T db psql -U parlia -d parlia < bloc1_donnees/schema.sql
    ```
 
-3. Sources 1 et 2 : l'API de data.gouv.fr, puis le fichier CSV.
-
-   ```bash
-   uv run --env-file .env python -m bloc1_donnees.collecte
-   ```
-
-4. Source 3 : restaurer une fois le dump du Sénat dans une base à part,
+3. Source 3 : restaurer une fois le dump du Sénat dans une base à part,
    `senat_source`. Le dump donne ses tables à un rôle `opendata` : on le crée
    avant. Deux erreurs sur un rôle `postgres` absent s'affichent, sans effet
    sur les données.
@@ -78,14 +72,23 @@ dans la base du Sénat ou lire dans celle de ParlIA.
    docker compose exec -T db psql -U parlia -d senat_source -q < questions.sql
    ```
 
-5. Source 3 : la collecte.
+4. Source 3 : la collecte. Elle ouvre la base du Sénat en lecture seule.
 
    ```bash
    uv run --env-file .env python -m bloc1_donnees.collecte_base_senat
    ```
 
-L'ordre des étapes 3 et 5 n'a pas d'importance : chaque script complète ce
-que l'autre a déjà rangé (voir « Les doublons entre sources »). Chaque script
+5. Sources 1 et 2 : l'API de data.gouv.fr, puis le fichier CSV.
+
+   ```bash
+   uv run --env-file .env python -m bloc1_donnees.collecte
+   ```
+
+Pourquoi la base du Sénat avant le fichier : le fichier est plus récent. Une
+valeur vide n'efface jamais une valeur déjà là, mais quand les deux sources
+ont une valeur, la dernière collecte gagne (voir « Les doublons entre
+sources »). Ensuite, seule l'étape 5 a besoin de tourner, par exemple chaque
+vendredi : le dump du Sénat n'est publié que de temps en temps. Chaque script
 peut se relancer.
 
 ## L'enchaînement de chaque script
@@ -134,9 +137,11 @@ peut se relancer.
 Une question de l'année écoulée est à la fois dans le fichier CSV et dans la
 base du Sénat. Elle n'est rangée qu'une fois : la référence est la clé
 primaire, et la requête d'ajout complète la ligne existante au lieu d'en créer
-une autre (`ON CONFLICT … DO UPDATE`). `COALESCE` garde ce qui est déjà là
-quand la nouvelle source n'a rien : le fichier n'efface pas le texte, la base,
-plus ancienne, n'efface pas une réponse récente.
+une autre (`ON CONFLICT … DO UPDATE`). La règle : une valeur vide n'efface
+jamais une valeur déjà là (`COALESCE`). Le fichier n'efface pas le texte ; la
+base, qui n'a pas une réponse arrivée après son dump, ne l'efface pas. Quand
+les deux sources ont une valeur, la dernière collecte gagne : d'où l'ordre des
+commandes, la base du Sénat d'abord, le fichier ensuite.
 
 ### Le rattachement des ministères
 
@@ -154,7 +159,8 @@ ambigus sont tranchés par le domaine. La liste est relisible ligne à ligne.
 nom. Après un remaniement, on ajoute le nouveau nom dans `perimetres.csv`, on
 relance la collecte, et ses questions reçoivent leur portefeuille. Un nom
 absent du fichier reste sans portefeuille, et ses questions ne servent pas à
-l'entraînement (`WHERE m.perimetre IS NOT NULL`).
+l'entraînement (`WHERE m.perimetre IS NOT NULL`). L'entraînement ne garde
+aussi que les questions écrites (`q.nature = 'QE'`).
 
 ### Le texte, avant le modèle
 
@@ -162,11 +168,17 @@ La base garde le texte tel que le Sénat l'a publié. Le modèle, lui, ne lit pa
 la formule d'ouverture (« M. X attire l'attention de M. le ministre de Y
 sur… ») : elle nomme l'auteur et le ministre choisi au dépôt.
 `bloc2_modele/preparer_texte.py` la retire, à l'entraînement comme à la
-prédiction. Elle est reconnue dans 98,6 % des textes
+prédiction. Elle raccourcit 98,6 % des textes ; sur 20 textes tirés au
+hasard, 19 sont coupés juste après la formule et un reste entier
 (`docs/executions/2026-12-08-base-senat-et-modele.md`).
+
+Le nom de l'auteur reste donc dans le texte rangé en base. C'est une donnée
+publique, celle d'un élu dans sa fonction, publiée sous Licence Ouverte ; on
+ne la recopie dans aucune autre colonne, l'API de données ne rend pas le
+texte, et le modèle ne lit pas la formule qui la contient.
 
 ## Le résultat
 
 Le 8 décembre 2026, sur une base jetable : 54 603 questions, dont 52 462 avec
-leur texte, et 36 902 avec un ministère de réponse rattaché à un des 24
-portefeuilles. Aucun nom de ministère sans portefeuille.
+leur texte. 36 902 ont un ministère de réponse rattaché à un des 24
+portefeuilles, dont 35 987 questions écrites : ce sont les exemples du modèle. Aucun nom de ministère sans portefeuille.
