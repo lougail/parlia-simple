@@ -11,6 +11,7 @@ import pandas as pd
 import pytest
 
 from bloc1_donnees import api_donnees, collecte, collecte_base_senat
+from bloc2_modele import verifier_les_donnees
 from bloc3_application import app as application
 from bloc3_application import comptes
 from commun.base_de_donnees import connexion
@@ -174,6 +175,22 @@ def test_la_base_du_senat_n_efface_pas_une_reponse_deja_la(base_propre, fausse_b
     collecte_base_senat.collecter(fausse_base_du_senat)  # le dump, plus ancien, ne la connaît pas
     une = api_donnees.lire_une_question("SEQTEST3")
     assert une["ministere_reponse"] == "Transports"
+
+
+def test_lire_les_mesures_du_controle_des_donnees(base_propre, fausse_base_du_senat):
+    collecte_base_senat.collecter(fausse_base_du_senat)
+    mesures = verifier_les_donnees.lire_les_mesures()
+    assert mesures["exemples_par_perimetre"]["Transports"] >= 1  # SEQTEST3, question écrite
+    assert mesures["titres_vides"] == 0
+    assert "Transports" not in mesures["ministeres_sans_perimetre"]  # rattaché par perimetres.csv
+    with connexion() as conn:
+        collecte.id_du_ministere(conn, "Ministère inventé pour le contrôle", {})
+    try:
+        mesures = verifier_les_donnees.lire_les_mesures()
+        assert "Ministère inventé pour le contrôle" in mesures["ministeres_sans_perimetre"]
+    finally:
+        with connexion() as conn:
+            conn.execute("DELETE FROM ministere WHERE nom = 'Ministère inventé pour le contrôle'")
 
 
 @pytest.fixture
