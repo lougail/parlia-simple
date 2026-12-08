@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from bloc2_modele import valider_le_modele, verifier_les_donnees
+from bloc2_modele import entrainer, valider_le_modele, verifier_les_donnees
 
 
 def bonnes_mesures() -> dict:
@@ -93,6 +93,21 @@ def test_le_seuil_vient_du_code_par_defaut(monkeypatch):
 def test_le_seuil_peut_etre_force(monkeypatch):
     monkeypatch.setenv("SEUIL_FORCE", "0.99")
     assert valider_le_modele.lire_le_seuil() == 0.99
+
+
+def test_le_seuil_force_ne_peut_pas_baisser(monkeypatch):
+    monkeypatch.setenv("SEUIL_FORCE", "0")
+    assert valider_le_modele.lire_le_seuil() == valider_le_modele.SEUIL_TOP_3
+
+
+def test_le_controle_compte_les_memes_exemples_que_l_entrainement():
+    # Si l'une des deux requêtes change sans l'autre, le contrôle mentirait.
+    def condition(requete: str) -> str:
+        return " ".join(requete.split("WHERE", 1)[1].split("GROUP BY")[0].split())
+
+    assert condition(verifier_les_donnees.REQUETE_EXEMPLES_PAR_PERIMETRE) == condition(
+        entrainer.REQUETE_EXEMPLES
+    )
 
 
 @pytest.fixture

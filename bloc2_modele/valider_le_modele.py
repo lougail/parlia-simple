@@ -23,28 +23,33 @@ FICHIER_SCORES = Path("modele/scores.json")
 
 # Le score suivi : la part des questions où le bon ministère est dans les trois
 # propositions, ce que voit l'utilisateur. Son origine : le premier modèle
-# publié (7 décembre 2026, titre seul, un an de questions) faisait 0,653
-# (docs/executions/2026-12-07-essai-complet.md). Un nouveau modèle ne doit
-# jamais faire moins bien : en dessous de 0,65, il est refusé.
+# publié (7 décembre 2026, titre seul, un an de questions, orales comprises)
+# faisait 0,653 (docs/executions/2026-12-07-essai-complet.md). C'est le plancher,
+# arrondi à 0,65 : un nouveau modèle qui fait moins bien que le premier est refusé.
+# Pour comparaison, le 8 décembre, sur les seules questions écrites : 0,74 avec
+# le fichier d'un an (la chaîne), 0,937 avec la base complète (le poste).
 SEUIL_TOP_3 = 0.65
 
 
-def lire_les_scores(chemin: Path = FICHIER_SCORES) -> dict:
+def lire_les_scores(chemin: Path = FICHIER_SCORES) -> dict[str, float]:
     """Lit les scores écrits par entrainer.py."""
     return json.loads(chemin.read_text(encoding="utf-8"))
 
 
 def lire_le_seuil() -> float:
-    """Le seuil du code, sauf si la variable SEUIL_FORCE en donne un autre.
+    """Le seuil du code, sauf si la variable SEUIL_FORCE en donne un plus haut.
 
     SEUIL_FORCE sert à essayer la chaîne : avec un seuil impossible (0,99), on
-    vérifie qu'elle refuse bien le modèle. Elle n'est jamais utilisée en temps normal.
+    vérifie qu'elle refuse bien le modèle. Elle ne peut que monter le seuil,
+    jamais le baisser : max() garde le plus haut des deux.
     """
     seuil_force = os.environ.get("SEUIL_FORCE", "").strip()
-    return float(seuil_force) if seuil_force else SEUIL_TOP_3
+    if not seuil_force:
+        return SEUIL_TOP_3
+    return max(float(seuil_force), SEUIL_TOP_3)
 
 
-def modele_accepte(scores: dict, seuil: float) -> bool:
+def modele_accepte(scores: dict[str, float], seuil: float) -> bool:
     """Le modèle est accepté si le bon ministère est dans les trois assez souvent."""
     return scores["exactitude_top_3"] >= seuil
 
