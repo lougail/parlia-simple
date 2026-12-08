@@ -84,9 +84,9 @@ dans la base du Sénat ou lire dans celle de ParlIA.
    uv run --env-file .env python -m bloc1_donnees.collecte
    ```
 
-Pourquoi la base du Sénat avant le fichier : le fichier est plus récent. Une
-valeur vide n'efface jamais une valeur déjà là, mais quand les deux sources
-ont une valeur, la dernière collecte gagne (voir « Les doublons entre
+Pourquoi la base du Sénat avant le fichier : le fichier est plus récent. Quand
+les deux sources donnent un ministère de réponse, celui de la dernière
+collecte reste : le fichier passe donc en dernier (voir « Les doublons entre
 sources »). Ensuite, seule l'étape 5 a besoin de tourner, par exemple chaque
 vendredi : le dump du Sénat n'est publié que de temps en temps. Chaque script
 peut se relancer.
@@ -136,12 +136,39 @@ peut se relancer.
 
 Une question de l'année écoulée est à la fois dans le fichier CSV et dans la
 base du Sénat. Elle n'est rangée qu'une fois : la référence est la clé
-primaire, et la requête d'ajout complète la ligne existante au lieu d'en créer
-une autre (`ON CONFLICT … DO UPDATE`). La règle : une valeur vide n'efface
+primaire, et pour une question déjà en base, la requête d'ajout met à jour la
+ligne existante au lieu d'en créer une autre (`ON CONFLICT … DO UPDATE`, dans
+`charger()`).
+
+Elle ne met à jour que trois colonnes :
+
+| Colonne | La source qui l'apporte |
+|---|---|
+| `ministere_reponse_id`, le ministère qui a répondu | les deux ; le fichier CSV connaît les réponses les plus récentes |
+| `texte`, le texte de la question | la base du Sénat seulement |
+| `url`, l'adresse de la page de la question | le fichier CSV seulement |
+
+Pour ces trois colonnes, la règle est la même : une valeur vide n'efface
 jamais une valeur déjà là (`COALESCE`). Le fichier n'efface pas le texte ; la
-base, qui n'a pas une réponse arrivée après son dump, ne l'efface pas. Quand
-les deux sources ont une valeur, la dernière collecte gagne : d'où l'ordre des
-commandes, la base du Sénat d'abord, le fichier ensuite.
+base, qui n'a ni l'adresse ni une réponse arrivée après son dump, ne les
+efface pas. Quand la nouvelle collecte apporte une valeur, elle remplace
+l'ancienne. Cela ne compte que pour le ministère de réponse, la seule des
+trois colonnes que les deux sources remplissent : d'où l'ordre des commandes,
+la base du Sénat d'abord, le fichier, plus récent, ensuite. Quatre tests sur
+une vraie base vérifient que rien n'est effacé (`tests/test_base.py`) :
+
+- `test_le_fichier_csv_n_efface_pas_le_texte` : la base du Sénat, puis le
+  fichier ; le texte et la réponse restent ;
+- `test_la_base_du_senat_n_efface_pas_une_reponse_deja_la` : le fichier, puis
+  la base du Sénat ; la réponse reste ;
+- `test_l_adresse_du_fichier_csv_est_rangee_apres_la_base_du_senat` : la base
+  du Sénat, puis le fichier ; l'adresse est rangée ;
+- `test_la_base_du_senat_n_efface_pas_l_adresse_deja_la` : le fichier, puis la
+  base du Sénat ; l'adresse reste.
+
+Les autres colonnes (le titre, la nature, la date de publication, le ministère
+de dépôt) ne sont pas mises à jour : elles gardent la valeur de la première
+collecte qui a rangé la question.
 
 ### Le rattachement des ministères
 

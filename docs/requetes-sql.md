@@ -82,7 +82,8 @@ VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
 ON CONFLICT (reference) DO UPDATE
 SET ministere_reponse_id = COALESCE(EXCLUDED.ministere_reponse_id,
                                     question.ministere_reponse_id),
-    texte = COALESCE(EXCLUDED.texte, question.texte)
+    texte = COALESCE(EXCLUDED.texte, question.texte),
+    url = COALESCE(EXCLUDED.url, question.url)
 ```
 
 - La même requête sert aux deux sources (le fichier CSV et la base du Sénat).
@@ -91,12 +92,18 @@ SET ministere_reponse_id = COALESCE(EXCLUDED.ministere_reponse_id,
 - `COALESCE(nouveau, ancien)` rend la nouvelle valeur si elle existe, sinon
   l'ancienne. La règle : une valeur vide n'efface jamais une valeur déjà là.
   Le fichier CSV n'a pas de texte : il n'efface pas celui venu de la base du
-  Sénat. Le dump, qui n'a pas une réponse arrivée après lui, ne l'efface pas.
-  Deux tests d'intégration le vérifient
+  Sénat. Le dump, qui n'a ni l'adresse de la page ni une réponse arrivée après
+  lui, ne les efface pas. Quatre tests d'intégration le vérifient
   (`test_le_fichier_csv_n_efface_pas_le_texte`,
-  `test_la_base_du_senat_n_efface_pas_une_reponse_deja_la`).
-- Quand les deux sources ont une valeur, la dernière collecte gagne. C'est
-  pourquoi on lance la base du Sénat d'abord, puis le fichier CSV, plus récent.
+  `test_la_base_du_senat_n_efface_pas_une_reponse_deja_la`,
+  `test_l_adresse_du_fichier_csv_est_rangee_apres_la_base_du_senat`,
+  `test_la_base_du_senat_n_efface_pas_l_adresse_deja_la`).
+- Seules ces trois colonnes sont mises à jour : le titre, la nature, la date et
+  le ministère de dépôt gardent la valeur de la première collecte.
+- Le ministère de réponse est la seule des trois que les deux sources
+  remplissent. Quand les deux ont une valeur, celle de la dernière collecte
+  reste. C'est pourquoi on lance la base du Sénat d'abord, puis le fichier
+  CSV, plus récent.
 
 ## 2. L'API de données — `bloc1_donnees/api_donnees.py`
 
