@@ -249,6 +249,15 @@ une vraie base : il tourne quand `DATABASE_URL` est donnée, et sur GitHub Actio
 À chaque pull request, GitHub lance aussi ruff (le style) et bandit (la sécurité
 du code), puis construit l'image Docker (`.github/workflows/ci.yml`).
 
+## La chaîne du modèle
+
+Une deuxième chaîne GitHub (`.github/workflows/modele.yml`) refait le chemin du
+modèle sur une machine neuve : collecte du fichier CSV, contrôle des données
+(`bloc2_modele/verifier_les_donnees.py`), entraînement, validation contre un
+seuil fixé à l'avance (`bloc2_modele/valider_le_modele.py`), puis le modèle et
+ses scores gardés 30 jours. Elle tourne à la main, chaque lundi, et quand le
+code du modèle ou `perimetres.csv` change. Le détail : `docs/chaine-du-modele.md`.
+
 ## Les limites connues
 
 - La base complète du Sénat est publiée à part, et moins souvent que le fichier
