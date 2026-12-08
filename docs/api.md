@@ -1,0 +1,238 @@
+# Les API de ParlIA
+
+ParlIA a trois services qui répondent en HTTP (le protocole du web). Deux
+sont des API (Application Programming Interface : une interface que d'autres
+programmes appellent, ici en JSON) ; le troisième est l'application web, qui
+répond en pages HTML. Ce document décrit chaque point d'entrée, ses
+paramètres et ses réponses, et les règles d'authentification.
+
+Les trois sont écrits avec FastAPI, qui décrit chaque service au format
+OpenAPI 3.1, le standard de description des API REST. Ces descriptions sont
+gardées dans `docs/openapi/`, produites par le code (voir la dernière section).
+
+## L'architecture
+
+```mermaid
+flowchart LR
+    client["Un programme client"] -->|"jeton"| donnees["API de données<br>port 8000"]
+    donnees -->|"SQL"| base[("PostgreSQL")]
+    navigateur["Le navigateur"] -->|"cookie de session"| appli["Application<br>port 8002"]
+    appli -->|"SQL"| base
+    appli -->|"jeton"| modele["API du modèle<br>port 8001"]
+    prototype["Prototype Streamlit<br>port 8501"] -->|"jeton"| modele
+    modele -->|"lit"| fichier["modele/modele.joblib"]
+```
+
+Le même schéma, en texte :
+
+1. un programme client appelle l'API de données avec un jeton ; elle lit les
+   questions dans PostgreSQL ;
+2. le navigateur parle à l'application avec un cookie de session ;
+   l'application lit les comptes et l'historique dans PostgreSQL ;
+3. pour proposer des ministères, l'application appelle l'API du modèle avec
+   un jeton, côté serveur ; le prototype Streamlit fait de même ;
+4. l'API du modèle lit le modèle entraîné dans le fichier `modele/modele.joblib`.
+
+| Service | Code | Port avec Docker Compose | Schéma OpenAPI |
+|---|---|---|---|
+| API de données | `bloc1_donnees/api_donnees.py` | 8000 | `docs/openapi/api-donnees.json` |
+| API du modèle | `bloc2_modele/api_modele.py` | 8001 | `docs/openapi/api-modele.json` |
+| Application | `bloc3_application/app.py` | 8002 | `docs/openapi/application.json` |
+
+Chaque service publie aussi sa documentation interactive sur `/docs`, et son
+schéma sur `/openapi.json`.
+
+## L'authentification
+
+### Les deux API : un jeton JWT
+
+Un JWT (JSON Web Token) est un jeton signé : il dit qui l'a demandé et
+jusqu'à quand il vaut. Le code est dans `commun/securite.py`, partagé par les
+deux API.
+
+1. Le client envoie son nom et son mot de passe à `POST /token`, en
+   formulaire (`username`, `password`). Ce sont ceux du compte de service,
+   lus dans `API_UTILISATEUR` et `API_MOT_DE_PASSE`.
+2. Si les deux sont bons, l'API rend `{"access_token": "<jeton>", "token_type": "bearer"}`.
+   Sinon : 401, « Nom ou mot de passe incorrect », sans dire lequel est faux.
+3. Le client met le jeton dans l'en-tête de chaque appel :
+   `Authorization: Bearer <jeton>`.
+4. L'API vérifie le jeton avant de répondre. Sinon : 401, « Jeton absent,
+   invalide ou expiré ».
+
+Les règles du jeton :
+
+| Règle | Valeur | Où |
+|---|---|---|
+| Signature | HS256, avec le secret `JWT_SECRET` ; un autre algorithme est refusé | `securite.py`, lignes 30, 47 et 60 |
+| Durée | 30 minutes (`exp`) | ligne 31 |
+| Audience (`aud`) | `api` pour les deux API | lignes 44 et 61 |
+| Champs exigés | `sub` (à qui il appartient) et `exp` | ligne 62 |
+
+Le même jeton vaut pour les deux API, car elles partagent le secret. Les
+routes `/sante`, `/token`, `/metrics`, `/docs` et `/openapi.json` ne demandent
+pas de jeton.
+
+Dans `/docs`, le bouton « Authorize » demande le nom et le mot de passe, puis
+ajoute le jeton à chaque essai.
+
+### L'application : un cookie de session
+
+1. La personne envoie son email et son mot de passe à `POST /connexion`. Le
+   mot de passe est vérifié contre son empreinte bcrypt, dans la table `utilisateur`.
+2. Si c'est bon, l'application pose le cookie `session` : un jeton JWT
+   d'audience `application`, valable 30 minutes, `HttpOnly` et
+   `SameSite=Lax`, et `Secure` si `COOKIE_SECURISE=1`.
+3. Chaque page lit ce cookie. Sans cookie valable : retour à `/connexion`.
+
+Un jeton d'audience `application` ne sert pas pour les API, et un jeton
+d'audience `api` ne sert pas de cookie : un cookie copié depuis le navigateur
+ne donne pas accès aux API.
+
+Les comptes se créent en ligne de commande, pas par le web :
+`uv run --env-file .env python -m bloc3_application.comptes <email>`.
+
+## L'API de données
+
+Elle sert les questions écrites du Sénat rangées dans la base.
+
+| Méthode et route | Jeton | Paramètres | Réponses |
+|---|---|---|---|
+| `GET /sante` | non | aucun | 200 `{"statut": "ok"}` |
+| `POST /token` | non | formulaire `username`, `password` | 200 le jeton ; 401 ; 422 si un champ manque |
+| `GET /questions` | oui | `limite` : de 1 à 100, 20 par défaut ; `perimetre` : un portefeuille, par exemple `Intérieur`, facultatif | 200 une liste de questions ; 401 ; 422 si `limite` sort de 1 à 100 ; 503 si la base ne répond pas |
+| `GET /questions/{reference}` | oui | `reference` dans l'adresse, par exemple `SEQ26111083G` | 200 une question ; 401 ; 404 « Question introuvable » ; 503 |
+| `GET /metrics` | non | aucun | 200 les mesures pour Prometheus, en texte |
+
+`GET /questions` rend les questions les plus récentes d'abord. Chaque
+question a cinq champs : `reference`, `titre`, `date_publication`,
+`ministere_reponse` (le nom du ministère qui a répondu) et `perimetre` (son
+portefeuille). `GET /questions/{reference}` en rend trois de plus : `nature`
+(QE pour une question écrite), `url` (la page du Sénat) et `ministere_depot`.
+Le texte de la question n'est rendu par aucune route.
+
+Exemple réel, le 8 décembre 2026 (`docs/executions/2026-12-08-exemples-api.md`) :
+
+```bash
+curl -s -X POST http://localhost:8000/token -d "username=$API_UTILISATEUR" --data-urlencode "password=$API_MOT_DE_PASSE"
+```
+
+```bash
+curl -s "http://localhost:8000/questions?limite=2&perimetre=Int%C3%A9rieur" -H "Authorization: Bearer <jeton>"
+```
+
+```json
+[
+    {
+        "reference": "SEQ26111083G",
+        "titre": "Agression du maire de Mirebeau et violences à l'encontre des élus",
+        "date_publication": "2026-11-26",
+        "ministere_reponse": "Intérieur",
+        "perimetre": "Intérieur"
+    },
+    {
+        "reference": "SEQ26111087G",
+        "titre": "Annulation du bouclier de sécurité régional par le tribunal administratif de Montreuil",
+        "date_publication": "2026-11-26",
+        "ministere_reponse": "Intérieur",
+        "perimetre": "Intérieur"
+    }
+]
+```
+
+## L'API du modèle
+
+Elle reçoit une question et rend les trois portefeuilles les plus probables.
+
+| Méthode et route | Jeton | Paramètres | Réponses |
+|---|---|---|---|
+| `GET /sante` | non | aucun | 200 `{"statut": "ok", "modele_charge": true}` ; `false` si le modèle n'est pas encore entraîné |
+| `POST /token` | non | formulaire `username`, `password` | comme l'API de données |
+| `POST /predire` | oui | JSON : `titre`, de 5 à 500 caractères, obligatoire ; `texte`, 10 000 caractères au plus, facultatif (`null` ou absent : le modèle lit le titre seul) | 200 trois propositions ; 401 ; 422 si le titre ou le texte sort des limites ; 503 si le modèle n'est pas chargé |
+| `GET /metrics` | non | aucun | 200 les mesures, dont `parlia_confiance` et `parlia_predictions_total` |
+
+La réponse de `POST /predire` : `{"propositions": [{"perimetre": "...", "score": 0.0}, ...]}`,
+trois propositions de la plus probable à la moins probable. Le score est une
+probabilité entre 0 et 1, arrondie à trois chiffres.
+
+Avant d'aller au modèle, le texte perd sa formule d'ouverture (« M. X attire
+l'attention de M. le ministre de Y sur… ») : c'est la même préparation qu'à
+l'entraînement (`bloc2_modele/preparer_texte.py`).
+
+Exemple réel :
+
+```bash
+curl -s -X POST http://localhost:8001/predire -H "Authorization: Bearer <jeton>" -H "Content-Type: application/json" -d '{"titre":"Fermeture de classes dans les écoles rurales"}'
+```
+
+```json
+{"propositions":[{"perimetre":"Éducation nationale","score":0.125},{"perimetre":"Intérieur","score":0.063},{"perimetre":"Industrie et énergie","score":0.059}]}
+```
+
+Les scores sont bas parce que ce modèle d'essai n'avait appris que sur le
+fichier CSV (un an, le titre seul). Le modèle du projet apprend sur la base
+complète du Sénat.
+
+## L'application
+
+Elle répond en pages HTML, pour un navigateur. Ses routes sont dans le même
+format OpenAPI que les deux API.
+
+| Méthode et route | Cookie | Paramètres | Réponses |
+|---|---|---|---|
+| `GET /sante` | non | aucun | 200 `{"statut": "ok"}` |
+| `GET /connexion` | non | aucun | 200 le formulaire de connexion |
+| `POST /connexion` | non | formulaire `email`, `mot_de_passe` | 303 vers `/`, avec le cookie ; 401 la page de connexion avec « Email ou mot de passe incorrect. » |
+| `POST /deconnexion` | non | aucun | 303 vers `/connexion`, cookie effacé |
+| `GET /` | oui | aucun | 200 le formulaire et les dix dernières questions de la personne ; 303 vers `/connexion` sans cookie valable ; 503 si la base ne répond pas |
+| `POST /` | oui | formulaire `titre` (5 à 500 caractères), `texte` (10 000 au plus, facultatif) | 200 la page avec trois propositions, ou un message d'erreur ; 303 vers `/connexion` sans cookie valable ; 422 si `titre` manque ; 503 si la base ne répond pas |
+| `GET /static/style.css` | non | aucun | 200 la feuille de style |
+| `GET /metrics` | non | aucun | 200 les mesures |
+
+Après `POST /`, seul le titre est gardé dans l'historique, avec le premier
+portefeuille proposé et son score. Si l'API du modèle ne répond pas, la page
+affiche « Le service de proposition est indisponible. Réessayez dans un instant. »
+
+Exemple réel, la connexion :
+
+```bash
+curl -s -i -X POST http://localhost:8002/connexion -d "email=essai@exemple.fr" --data-urlencode "mot_de_passe=$MOT_DE_PASSE"
+```
+
+```
+HTTP/1.1 303 See Other
+location: /
+set-cookie: session=<jeton>; HttpOnly; Max-Age=1800; Path=/; SameSite=lax
+```
+
+## Les schémas OpenAPI
+
+Les trois fichiers de `docs/openapi/` sont produits par FastAPI, avec
+`app.openapi()`, pas écrits à la main. Pour les refaire après un changement
+de route :
+
+```bash
+uv run python - <<'EOF'
+import json
+from pathlib import Path
+
+from bloc1_donnees.api_donnees import app as api_donnees
+from bloc2_modele.api_modele import app as api_modele
+from bloc3_application.app import app as application
+
+for nom, app in [("api-donnees", api_donnees), ("api-modele", api_modele), ("application", application)]:
+    schema = json.dumps(app.openapi(), ensure_ascii=False, indent=2) + "\n"
+    Path(f"docs/openapi/{nom}.json").write_text(schema, encoding="utf-8")
+EOF
+```
+
+`tests/test_openapi.py` compare chaque fichier à ce que le code produit : si
+une route change sans que le fichier suive, le test échoue, et la chaîne
+GitHub refuse la pull request.
+
+Les fichiers s'ouvrent dans tout outil qui lit OpenAPI, par exemple
+l'éditeur en ligne Swagger Editor.
+
+## Accessibilité du document
+
+Ce document comporte un seul titre de premier niveau et une hiérarchie de titres sans saut de niveau. Chaque figure a une alternative textuelle et, pour les schémas, une description en texte. Les tableaux ont une ligne d'en-tête et aucune cellule fusionnée. Les liens sont explicites hors contexte. Aucune information n'est portée par la couleur seule. Les sigles sont expliqués à leur première apparition. Pour être remis, il s'exporte en PDF balisé (PDF/UA), langue déclarée en français et titre renseigné, comme le décrit le gabarit de documentation accessible du projet. Recommandations suivies : Atalan, guides AcceDe pour les documents bureautiques et PDF accessibles ; association Valentin Haüy, recommandations pour la rédaction de documents accessibles.
