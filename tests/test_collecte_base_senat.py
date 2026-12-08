@@ -104,11 +104,27 @@ def test_main_sans_la_variable_s_arrete(monkeypatch):
     assert sortie.value.code == 1
 
 
+def test_main_sans_l_adresse_de_la_base_de_parlia_s_arrete(monkeypatch):
+    monkeypatch.setenv("SENAT_SOURCE_URL", "postgresql://source")
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    with pytest.raises(SystemExit) as sortie:
+        collecte_base_senat.main()
+    assert sortie.value.code == 1
+
+
+def test_la_base_du_senat_est_lue_en_lecture_seule(monkeypatch):
+    connexion = FausseConnexion([])
+    monkeypatch.setattr(collecte_base_senat.psycopg, "connect", lambda url: connexion)
+    collecte_base_senat.collecter("postgresql://source")
+    assert connexion.read_only is True
+
+
 def test_main_quand_la_base_ne_repond_pas(monkeypatch):
     def panne(url):
         raise psycopg.OperationalError("connection refused")
 
     monkeypatch.setenv("SENAT_SOURCE_URL", "postgresql://source")
+    monkeypatch.setenv("DATABASE_URL", "postgresql://parlia")
     monkeypatch.setattr(collecte_base_senat.psycopg, "connect", panne)
     with pytest.raises(SystemExit) as sortie:
         collecte_base_senat.main()
@@ -120,6 +136,7 @@ def test_main_quand_le_dump_n_est_pas_restaure(monkeypatch):
         raise psycopg.errors.UndefinedTable('relation "questions.tam_questions" does not exist')
 
     monkeypatch.setenv("SENAT_SOURCE_URL", "postgresql://source")
+    monkeypatch.setenv("DATABASE_URL", "postgresql://parlia")
     monkeypatch.setattr(collecte_base_senat, "collecter", table_absente)
     with pytest.raises(SystemExit) as sortie:
         collecte_base_senat.main()
@@ -128,6 +145,7 @@ def test_main_quand_le_dump_n_est_pas_restaure(monkeypatch):
 
 def test_main_qui_reussit(monkeypatch, caplog):
     monkeypatch.setenv("SENAT_SOURCE_URL", "postgresql://source")
+    monkeypatch.setenv("DATABASE_URL", "postgresql://parlia")
     monkeypatch.setattr(collecte_base_senat, "collecter", lambda url: 3)
     with caplog.at_level("INFO"):
         collecte_base_senat.main()

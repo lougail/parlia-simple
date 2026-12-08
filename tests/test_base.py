@@ -84,9 +84,15 @@ def test_le_perimetre_se_remplit_quand_on_relance_la_collecte(base_propre):
 
 @pytest.fixture
 def fausse_base_du_senat():
-    """Une petite copie de la table du Sénat, dans le schéma « questions », effacée à la fin."""
+    """Une petite copie de la table du Sénat, dans le schéma « questions », effacée à la fin.
+
+    Garde-fou : si la base de test contient déjà une vraie table du Sénat (le dump
+    restauré au mauvais endroit), le test s'arrête au lieu de l'effacer.
+    """
     with connexion() as conn:
-        conn.execute("DROP SCHEMA IF EXISTS questions CASCADE")
+        existe = conn.execute("SELECT to_regclass('questions.tam_questions')").fetchone()[0]
+        if existe is not None:
+            pytest.fail("Un schéma « questions » existe déjà dans cette base : rien n'est effacé.")
         conn.execute("CREATE SCHEMA questions")
         conn.execute(
             """
@@ -146,6 +152,28 @@ def test_le_fichier_csv_n_efface_pas_le_texte(base_propre, fausse_base_du_senat)
         ).fetchone()
     assert ligne[0] is not None  # le texte venu de la base du Sénat est toujours là
     assert ligne[1] is not None  # la réponse aussi
+
+
+def test_la_base_du_senat_n_efface_pas_une_reponse_deja_la(base_propre, fausse_base_du_senat):
+    with connexion() as conn:
+        conn.execute("UPDATE questions.tam_questions SET minreplib1 = NULL")
+    depuis_le_csv = pd.DataFrame(
+        [
+            {
+                "reference": "SEQTEST3",
+                "titre": "Gare fermée",
+                "nature": "QE",
+                "date_publication": "2099-01-03",
+                "ministere_depot": "Transports",
+                "ministere_reponse": "Transports",
+                "url": "http://s",
+            }
+        ]
+    )
+    collecte.charger(depuis_le_csv)  # le fichier CSV, récent, connaît la réponse
+    collecte_base_senat.collecter(fausse_base_du_senat)  # le dump, plus ancien, ne la connaît pas
+    une = api_donnees.lire_une_question("SEQTEST3")
+    assert une["ministere_reponse"] == "Transports"
 
 
 @pytest.fixture

@@ -55,34 +55,35 @@ def lire_la_requete() -> str:
 def collecter(url_source: str) -> int:
     """Lit la base du Sénat lot par lot, et range chaque lot. Rend le nombre de questions."""
     total = 0
-    # Un curseur qui a un nom est tenu par PostgreSQL : seul le lot demandé voyage.
-    with (
-        psycopg.connect(url_source) as source,
-        source.cursor(name="questions_depuis_2017") as curseur,
-    ):
-        curseur.execute(lire_la_requete())
-        while lot := curseur.fetchmany(TAILLE_DU_LOT):
-            tableau = nettoyer_les_lignes(pd.DataFrame(lot, columns=COLONNES))
-            total += charger(tableau)
-            log.info("%s questions rangées", total)
+    with psycopg.connect(url_source) as source:
+        # Lecture seule : PostgreSQL refuse toute écriture dans la base du Sénat.
+        source.read_only = True
+        # Un curseur qui a un nom est tenu par PostgreSQL : seul le lot demandé voyage.
+        with source.cursor(name="questions_depuis_2017") as curseur:
+            curseur.execute(lire_la_requete())
+            while lot := curseur.fetchmany(TAILLE_DU_LOT):
+                tableau = nettoyer_les_lignes(pd.DataFrame(lot, columns=COLONNES))
+                total += charger(tableau)
+                log.info("%s questions rangées", total)
     return total
 
 
 def main() -> None:
     """Lance la collecte, et écrit un journal de ce qui s'est passé."""
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
-    url_source = os.environ.get("SENAT_SOURCE_URL")
-    if not url_source:
-        log.error("La variable SENAT_SOURCE_URL manque : où est la base du Sénat ?")
-        sys.exit(1)
+    for variable in ["SENAT_SOURCE_URL", "DATABASE_URL"]:
+        if not os.environ.get(variable):
+            log.error("La variable %s manque : voir le README, « Créer le fichier .env »", variable)
+            sys.exit(1)
     try:
-        total = collecter(url_source)
+        total = collecter(os.environ["SENAT_SOURCE_URL"])
     except psycopg.OperationalError as erreur:
         # La base ne répond pas, ou le mot de passe est faux.
         log.error("Connexion impossible : %s", erreur)
         sys.exit(1)
-    except psycopg.errors.UndefinedTable:
-        log.error("La table questions.tam_questions manque : le dump est-il restauré ?")
+    except psycopg.errors.UndefinedTable as erreur:
+        # Côté Sénat : le dump n'est pas restauré. Côté ParlIA : schema.sql n'a pas tourné.
+        log.error("Une table manque (%s) : dump restauré ? schema.sql joué ?", erreur)
         sys.exit(1)
     log.info("Terminé : %s questions de la base du Sénat rangées dans ParlIA", total)
 
