@@ -29,7 +29,7 @@ Les tests d'intégration portent la marque `integration` et ne tournent que si
 |---|---|---|---|---:|
 | `tests/test_api_donnees.py` | L'API de données | Ses routes : `/sante`, `/questions`, `/questions/{reference}`, `/metrics` ; 401, 404, 422 | Simulé : la lecture en base est remplacée | 9 |
 | `tests/test_application.py` | L'application web et les comptes | Connexion, cookie, déconnexion, accueil, question posée, historique, erreurs ; hachage bcrypt | Simulé : la base et l'API du modèle sont remplacées | 24 |
-| `tests/test_base.py` | Le SQL sur une vraie base | Collecte puis relecture par l'API, rattachement des ministères, troisième source, comptes et historique, tri RGPD | Intégration | 9 |
+| `tests/test_base.py` | Le SQL sur une vraie base | Collecte puis relecture par l'API, rattachement des ministères, troisième source, comptes et historique, tri RGPD | Intégration | 11 |
 | `tests/test_base_de_donnees.py` | La connexion à la base | L'adresse lue dans l'environnement, le délai de 3 secondes | Unitaire | 2 |
 | `tests/test_chaine_du_modele.py` | Les deux gardes de la chaîne du modèle | Le contrôle des données avant l'entraînement, la validation du score après | Unitaire et simulé | 19 |
 | `tests/test_client_api_modele.py` | L'appel de l'application à l'API du modèle | `POST /token` puis `POST /predire`, avec le jeton ; réseau en panne ; mauvais mot de passe | Simulé : les appels HTTP sont remplacés | 4 |

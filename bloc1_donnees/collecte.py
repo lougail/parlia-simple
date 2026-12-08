@@ -137,10 +137,12 @@ def charger(tableau: pd.DataFrame) -> int:
     """Étape 4 : ranger chaque question dans la base. Rend le nombre de questions.
 
     Une question déjà en base n'est pas copiée une deuxième fois (ON CONFLICT) :
-    on met à jour le ministère qui a répondu et le texte. La règle : une valeur
-    vide n'efface jamais une valeur déjà là (COALESCE). Le fichier CSV, qui n'a
-    pas de texte, n'efface donc pas celui venu de la base du Sénat ; le dump,
-    qui n'a pas une réponse arrivée après lui, ne l'efface pas non plus.
+    on met à jour trois colonnes, le ministère qui a répondu, le texte et
+    l'adresse de la page. Les autres (titre, nature, date, ministère de dépôt)
+    gardent la valeur de la première collecte. La règle : une valeur vide
+    n'efface jamais une valeur déjà là (COALESCE). Le fichier CSV, qui n'a pas
+    de texte, n'efface donc pas celui venu de la base du Sénat ; le dump, qui
+    n'a ni l'adresse ni une réponse arrivée après lui, ne les efface pas non plus.
     """
     perimetres = lire_les_perimetres()
     with connexion() as conn:
@@ -155,7 +157,8 @@ def charger(tableau: pd.DataFrame) -> int:
                 ON CONFLICT (reference) DO UPDATE
                 SET ministere_reponse_id = COALESCE(EXCLUDED.ministere_reponse_id,
                                                     question.ministere_reponse_id),
-                    texte = COALESCE(EXCLUDED.texte, question.texte)
+                    texte = COALESCE(EXCLUDED.texte, question.texte),
+                    url = COALESCE(EXCLUDED.url, question.url)
                 """,
                 (
                     ligne["reference"],

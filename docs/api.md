@@ -95,7 +95,9 @@ Les comptes se créent en ligne de commande, pas par le web :
 
 ## L'API de données
 
-Elle sert les questions écrites du Sénat rangées dans la base.
+Elle sert les questions du Sénat rangées dans la base : les questions écrites
+(`QE`), mais aussi les questions orales (`QOSD`) et d'actualité au Gouvernement
+(`QG`) que le fichier CSV apporte.
 
 | Méthode et route | Jeton | Paramètres | Réponses |
 |---|---|---|---|

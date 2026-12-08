@@ -36,7 +36,14 @@ def base_propre():
         conn.execute("DELETE FROM question WHERE reference = ANY(%s)", (list(REFERENCES),))
 
 
+def compter_les_questions() -> int:
+    """Le nombre de lignes de la table question."""
+    with connexion() as conn:
+        return conn.execute("SELECT count(*) FROM question").fetchone()[0]
+
+
 def test_charger_puis_relire(base_propre):
+    avant = compter_les_questions()
     tableau = pd.DataFrame(
         [
             {
@@ -60,7 +67,11 @@ def test_charger_puis_relire(base_propre):
         ]
     )
     assert collecte.charger(tableau) == 2
-    assert collecte.charger(tableau) == 2  # relancer ne copie rien deux fois
+    assert compter_les_questions() == avant + 2
+    # Relancer ne copie rien deux fois : charger() rend la taille du tableau,
+    # c'est donc la table qu'on compte.
+    assert collecte.charger(tableau) == 2
+    assert compter_les_questions() == avant + 2
 
     une = api_donnees.lire_une_question("SEQTEST2")
     assert une["ministere_depot"] == "Intérieur (MD)"
@@ -175,6 +186,49 @@ def test_la_base_du_senat_n_efface_pas_une_reponse_deja_la(base_propre, fausse_b
     collecte_base_senat.collecter(fausse_base_du_senat)  # le dump, plus ancien, ne la connaît pas
     une = api_donnees.lire_une_question("SEQTEST3")
     assert une["ministere_reponse"] == "Transports"
+
+
+ADRESSE_DE_TEST = "https://www.senat.fr/questions/base/2099/qSEQTEST3.html"
+
+
+def fichier_csv_avec_son_adresse() -> pd.DataFrame:
+    """La question SEQTEST3 comme le fichier CSV la donne : avec son adresse, sans texte."""
+    return pd.DataFrame(
+        [
+            {
+                "reference": "SEQTEST3",
+                "titre": "Gare fermée",
+                "nature": "QE",
+                "date_publication": "2099-01-03",
+                "ministere_depot": "Transports",
+                "ministere_reponse": None,
+                "url": ADRESSE_DE_TEST,
+            }
+        ]
+    )
+
+
+def adresse_en_base() -> str | None:
+    """L'adresse rangée pour la question SEQTEST3."""
+    with connexion() as conn:
+        return conn.execute("SELECT url FROM question WHERE reference = 'SEQTEST3'").fetchone()[0]
+
+
+def test_l_adresse_du_fichier_csv_est_rangee_apres_la_base_du_senat(
+    base_propre, fausse_base_du_senat
+):
+    # L'ordre du README : la base du Sénat d'abord, qui n'a pas l'adresse, puis le fichier CSV.
+    collecte_base_senat.collecter(fausse_base_du_senat)
+    assert adresse_en_base() is None
+    collecte.charger(fichier_csv_avec_son_adresse())
+    assert adresse_en_base() == ADRESSE_DE_TEST
+
+
+def test_la_base_du_senat_n_efface_pas_l_adresse_deja_la(base_propre, fausse_base_du_senat):
+    # L'ordre inverse : le fichier CSV d'abord, puis la base du Sénat, sans adresse.
+    collecte.charger(fichier_csv_avec_son_adresse())
+    collecte_base_senat.collecter(fausse_base_du_senat)
+    assert adresse_en_base() == ADRESSE_DE_TEST
 
 
 def test_lire_les_mesures_du_controle_des_donnees(base_propre, fausse_base_du_senat):

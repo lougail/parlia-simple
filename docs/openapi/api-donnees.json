@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "ParlIA · API de données",
-    "description": "Les questions écrites du Sénat, avec le ministère qui a répondu.",
+    "description": "Les questions du Sénat, écrites (QE), orales (QOSD) et d'actualité au Gouvernement (QG), avec le ministère qui a répondu.",
     "version": "0.1.0"
   },
   "paths": {

@@ -48,6 +48,7 @@ sont dans `docs/executions/`, datées.
 | Document | Ce qu'il couvre |
 |---|---|
 | [La chaîne du modèle](docs/chaine-du-modele.md) | La collecte, le contrôle, l'entraînement et la validation sur GitHub |
+| [Le service d'IA du marché](docs/service-ia.md) | Mistral Small 4 : la configuration, les accès, l'installation, le test, le suivi, les données envoyées, le coût |
 
 ### Bloc 3 · L'application
 
@@ -93,8 +94,8 @@ de la base du Sénat : il est vide pour les questions qui n'y sont pas encore.
 
 ```mermaid
 erDiagram
-    MINISTERE ||--o{ QUESTION : "reçoit (dépôt)"
-    MINISTERE ||--o{ QUESTION : "répond"
+    MINISTERE |o--o{ QUESTION : "reçoit (dépôt)"
+    MINISTERE |o--o{ QUESTION : "répond"
     MINISTERE {
         int id PK
         text nom
@@ -109,6 +110,10 @@ erDiagram
         text texte
     }
 ```
+
+Dans ce schéma, une question a zéro ou un ministère de dépôt, et zéro ou un
+ministère de réponse : une question sans réponse n'a pas encore le second. Le
+modèle complet, avec ses cardinalités : `docs/modele-de-donnees.md`.
 
 Les noms de ministères changent à chaque gouvernement. Le fichier
 `perimetres.csv` range les 195 noms connus depuis 2017 dans 24 portefeuilles
@@ -132,11 +137,11 @@ Le modèle tient en deux pièces :
 1. **TF-IDF** transforme le titre et le texte en nombres : chaque mot reçoit un poids ;
 2. **une régression logistique** donne une probabilité par portefeuille.
 
-Il apprend sur 80 % des exemples et se mesure sur les 20 % restants. Les scores
-sont écrits dans `modele/scores.json`. Le 8 décembre 2026, sur 35 987 questions
-écrites depuis 2017 et 24 portefeuilles :
+Il apprend sur 80 % des exemples et se mesure sur les 20 % restants, tirés au
+hasard. Les scores sont écrits dans `modele/scores.json`. Le 8 décembre 2026,
+sur 35 987 questions écrites depuis 2017 et 24 portefeuilles :
 
-| | Premier rang | Dans les trois propositions | F1 macro |
+| Test tiré au hasard | Premier rang | Dans les trois propositions | F1 macro |
 |---|---:|---:|---:|
 | Titre et texte | 74 sur 100 | 94 sur 100 | 0,71 |
 | Le même modèle, avec le titre seul | 64 sur 100 | 86 sur 100 | — |
@@ -144,6 +149,18 @@ sont écrits dans `modele/scores.json`. Le 8 décembre 2026, sur 35 987 question
 
 Le gain vient d'abord du nombre d'exemples, puis du texte. Les sorties
 complètes et les commandes : `docs/executions/2026-12-08-base-senat-et-modele.md`.
+
+Le tirage au hasard surestime le modèle : en service, il lit des questions
+nouvelles. Le score à retenir est donc celui des douze derniers mois, où le
+modèle apprend sur tout ce qui est publié avant (33 900 questions) et se
+mesure sur les 2 087 questions publiées depuis :
+
+| Test sur les douze derniers mois | Premier rang | Dans les trois propositions | F1 macro |
+|---|---:|---:|---:|
+| Titre et texte | 68 sur 100 | 92 sur 100 | 0,63 |
+
+Cette mesure est dans `notebooks/02-entrainer-et-comparer.ipynb`, section 6,
+avec ses sorties gardées (0,681, 0,921 et 0,629).
 
 **L'API du modèle** (`api_modele.py`) : `POST /predire` reçoit un titre, et un
 texte facultatif, et rend trois ministères, avec un jeton.
@@ -325,7 +342,9 @@ code du modèle ou `perimetres.csv` change. Le détail : `docs/chaine-du-modele.
   CSV : les questions les plus récentes n'ont que leur titre.
 - La formule d'ouverture n'est pas reconnue dans 1,4 % des textes : ils restent
   entiers.
-- Le découpage 80/20 est tiré au hasard, pas dans le temps.
+- Le découpage 80/20 d'`entrainer.py` est tiré au hasard, pas dans le temps :
+  son score (94 sur 100 dans les trois) est plus haut que celui des douze
+  derniers mois (92 sur 100), mesuré dans le notebook.
 - Les alertes s'affichent dans Prometheus, sans envoi de message.
 - La connexion ne bloque pas un compte après plusieurs échecs.
 - Après un nouvel entraînement, l'API du modèle doit être redémarrée :

@@ -11,7 +11,8 @@ en fait : la collecter, la ranger, la lire, l'effacer.
 
 Les tables citées sont dans `bloc1_donnees/schema.sql` et
 `bloc3_application/schema_application.sql`. Les essais sont dans
-`docs/executions/2026-12-08-tri-rgpd.md`.
+`docs/executions/2026-12-08-tri-rgpd.md` et, pour le retrait d'une question
+qui a une proposition, dans `docs/executions/2026-12-08-corrections-bloc1.md`.
 
 ## Le registre des traitements
 
@@ -26,6 +27,13 @@ reconnaît pour traiter la donnée.
 | 4 · La copie de la base complète du Sénat | Les sénateurs | Toute la base publiée, dont le nom, le prénom, la circonscription et le groupe politique de l'auteur | Lire le texte et les questions depuis 2017 (la troisième source) | La même | Le temps de la collecte, puis effacée (procédure 4) | La base `senat_source`, et les fichiers `questions.zip` et `questions.sql` du poste |
 | 5 · Les journaux des services | Les personnes qui appellent l'application ou les API | L'adresse IP et le port de l'appelant, la page demandée, le code de réponse (journal d'accès d'uvicorn) | Comprendre une panne | Intérêt légitime | Tant que le conteneur existe (voir les limites) | La sortie de `docker compose logs` |
 | 6 · Le modèle gardé par la chaîne GitHub | Les personnes citées dans les titres et les textes | Le vocabulaire du modèle : les mots et paires de mots vus au moins deux fois | Garder le modèle et ses scores pour les comparer | La même | 30 jours, puis GitHub l'efface (`retention-days: 30`, `.github/workflows/modele.yml`) | Les artefacts de la chaîne du modèle |
+| 7 · L'envoi d'une question au service d'IA du marché (Mistral, sous-traitant ; son contrat reste à vérifier, voir les limites connues) | Les personnes que le titre ou le texte citent (un maire, une entreprise) ; le sénateur auteur, quand son nom n'est pas reconnu ; le ministre choisi au dépôt, quand la formule d'ouverture n'est pas reconnue (1,4 % des textes) | Le titre et le texte d'une question écrite, sans la formule d'ouverture ni le nom de l'auteur quand ils sont reconnus ; avec eux, la consigne et la liste des 24 portefeuilles. Jamais la référence, la date ni le ministère qui a répondu | Faire proposer un portefeuille pour une question écrite sans réponse, et mesurer le service sur 96 questions au plus (4 par portefeuille) dont la réponse est connue. Rien ne part tout seul : seulement quand une personne lance `bloc2_service_ia.etiqueter` ou `bloc2_service_ia.mesurer` | Celle du traitement 3 : des données publiées sous Licence Ouverte, réutilisées pour un intérêt légitime | Chez Mistral, d'après sa politique de confidentialité telle que `docs/service-ia.md` la cite : le temps de produire la réponse, puis 30 jours glissants pour contrôler les abus, sauf si la conservation nulle (ZDR, « zero data retention ») est activée. Sur le poste : pas de tri automatique, les fichiers s'effacent à la main | Le point d'accès européen de Mistral, `api.eu.mistral.ai` : le traitement a lieu dans l'Union européenne et l'AELE (Association européenne de libre-échange). Sur le poste, le dossier `resultats/`, hors de Git : la réponse du service pour chaque question mesurée, avec sa référence, et le fichier des appels, sans titre ni texte |
+| 8 · Les propositions du service d'IA | Aucune directement : la table ne garde ni titre, ni texte, ni nom, ni la personne qui a décidé. Par la référence, chaque ligne renvoie à une question du traitement 3 | La référence de la question, le portefeuille proposé, le modèle et la version de la consigne, la date de la proposition, le statut (« à valider », « validée » ou « refusée ») et la date de la décision | Faire valider ou refuser chaque proposition par une personne (`bloc2_service_ia.valider`) | Celle du traitement 3 | Tant que la question est en base, donc la durée du projet. Pas de tri automatique : une proposition part avec sa question (procédure 5) | Table `proposition_service_ia` |
+
+Un sous-traitant, pour le RGPD, traite des données pour le compte du
+responsable du traitement, et sur ses instructions. Ce que Mistral reçoit,
+où et combien de temps : `docs/service-ia.md`, section « Les données envoyées ».
+Ce qui reste à vérifier est dans les limites connues, à la fin de ce document.
 
 Les mesures de Prometheus ne contiennent aucune donnée personnelle : leurs
 étiquettes sont un portefeuille, une route et un code de réponse.
@@ -42,6 +50,7 @@ l'auteur n'y sert à rien.
 | La base du Sénat, `bloc1_donnees/requete_base_senat.sql` | Les colonnes de l'auteur et de son groupe politique ne sont pas lues | `tests/test_collecte_base_senat.py`, `test_la_requete_ne_lit_pas_l_auteur` |
 | Le modèle, `bloc2_modele/preparer_texte.py` | La formule d'ouverture (« M. X attire l'attention de M. le ministre… ») est retirée avant l'entraînement et la prédiction | `tests/test_preparer_texte.py` |
 | L'API de données, `bloc1_donnees/api_donnees.py` | Elle ne rend pas le texte, qui commence par le nom de l'auteur | `docs/executions/2026-12-08-owasp.md`, section API3 |
+| Le service d'IA, `bloc2_service_ia/client_mistral.py` | Le message envoyé à Mistral n'a ni la formule d'ouverture ni le nom de l'auteur, quand ils sont reconnus ; ni la référence, ni la date, ni le ministère qui a répondu | `tests/test_service_ia.py`, `test_le_message_n_a_ni_la_formule_ni_l_auteur` |
 | L'application, `bloc3_application/app.py` | Le texte saisi n'est pas gardé ; seul le titre va dans l'historique | `tests/test_application.py`, `test_poser_une_question_avec_son_texte` |
 | Les journaux, `commun/journal.py` | Ils n'écrivent jamais l'email, le titre, le texte, un mot de passe ou un jeton | `tests/test_journaux.py` ; `docs/executions/2026-12-08-owasp.md`, section A09 |
 
@@ -57,7 +66,7 @@ la base du Sénat le contiennent, mais la collecte ne le range pas.
 | 2 | Effacer un compte, et son historique avec lui | `uv run --env-file .env python -m bloc3_application.tri_des_donnees --compte <email>` | À la demande de la personne, dans le mois ; ou à son départ | Non : l'administrateur la lance |
 | 3 | Repérer les comptes qui ne servent plus | La requête SQL ci-dessous, puis la procédure 2 pour chaque compte sans question depuis 12 mois | Chaque année, en janvier | Non |
 | 4 | Effacer la copie de la base du Sénat | `DROP DATABASE senat_source;` puis effacer `questions.zip` et `questions.sql` | Juste après chaque collecte de la base du Sénat | Non |
-| 5 | Retirer une question du Sénat | `DELETE FROM question WHERE reference = '<référence>';` | À la demande d'une personne citée, ou si le Sénat retire la question | Non |
+| 5 | Retirer une question du Sénat, et sa proposition du service d'IA si elle en a une | `DELETE FROM proposition_service_ia WHERE reference = '<référence>';` puis `DELETE FROM question WHERE reference = '<référence>';` | À la demande d'une personne citée, ou si le Sénat retire la question | Non |
 
 ### Procédure 1 : le tri du mois
 
@@ -126,11 +135,22 @@ rm questions.zip questions.sql
 
 ### Procédure 5 : retirer une question
 
+D'abord la proposition du service d'IA, puis la question. La table
+`proposition_service_ia` renvoie à `question` par une clé étrangère : tant
+qu'une proposition existe, PostgreSQL refuse d'effacer sa question. Si la
+question n'a pas de proposition, la première commande n'efface rien.
+
+```bash
+docker compose exec -T db psql -U parlia -d parlia -c "DELETE FROM proposition_service_ia WHERE reference = '<référence>'"
+```
+
 ```bash
 docker compose exec -T db psql -U parlia -d parlia -c "DELETE FROM question WHERE reference = '<référence>'"
 ```
 
-Puis relancer l'entraînement, pour que le modèle ne la lise plus.
+Puis relancer l'entraînement, pour que le modèle ne la lise plus. Ces deux
+commandes n'effacent rien chez Mistral, ni dans le dossier `resultats/` du
+poste : voir les limites connues.
 
 ## Les essais
 
@@ -140,7 +160,10 @@ Le 8 décembre 2026, sur une base jetable (`docs/executions/2026-12-08-tri-rgpd.
   les deux du jour ;
 - l'effacement d'un compte a retiré le compte ; relancé, il répond « Aucun
   compte à cet email » ;
-- `DROP DATABASE senat_source` et `DELETE FROM question` ont fait ce qu'on attend.
+- `DROP DATABASE senat_source` et `DELETE FROM question` ont fait ce qu'on attend ;
+- pour une question qui a une proposition du service d'IA, PostgreSQL a refusé
+  `DELETE FROM question` seul ; la proposition puis la question, les deux sont
+  parties (`docs/executions/2026-12-08-corrections-bloc1.md`, section 4).
 
 Les tests : `tests/test_tri_des_donnees.py` (sans base, 13 tests) et deux
 tests sur une vraie base dans `tests/test_base.py`.
@@ -159,6 +182,29 @@ tests sur une vraie base dans `tests/test_base.py`.
 - Le texte gardé dans la table `question` commence par le nom de l'auteur,
   tel que le Sénat l'a publié. Il n'est rendu par aucune API, et le modèle ne
   le lit pas.
+- Quand la formule d'ouverture n'est pas reconnue (1,4 % des textes), le texte
+  part chez Mistral entier, avec la formule, donc avec le ministre choisi au
+  dépôt. Le nom de l'auteur, lui, est lu juste après la civilité (« M. »,
+  « Mme ») : il est retiré même dans ce cas, sauf si le code ne le reconnaît
+  pas. Les autres personnes citées dans un titre ou un texte partent toujours.
+- Trois points sur Mistral ne sont pas prouvés dans ce dépôt, et restent à
+  vérifier : le contrat qui fait de Mistral un sous-traitant (RGPD,
+  article 28), que le dépôt ne cite pas ; le réglage « Data usage for improving our services » de la
+  console, que l'installation demande de couper pour que les questions ne
+  servent pas à entraîner les modèles de Mistral, sans capture qui le montre ;
+  la conservation nulle (ZDR), qui se demande au support de Mistral, et dont
+  le dépôt ne dit pas si elle est demandée.
+- Les données du compte Mistral (clés, facturation, statistiques d'usage)
+  peuvent être traitées ailleurs que dans l'Union européenne, d'après la page
+  « Regional inference » citée dans `docs/service-ia.md`.
+- Retirer une question (procédure 5) n'efface pas ce que Mistral garde pendant
+  ses 30 jours, ni la ligne de cette question dans les réponses de la mesure
+  (`resultats/mesure-<date>.jsonl`, sur le poste). Ce fichier s'efface à la main.
+- Les propositions du service d'IA n'ont ni durée propre ni tri automatique :
+  elles restent tant que leur question est en base.
+- Le 8 décembre 2026, ce dépôt ne garde que des essais du service contre une
+  API simulée (`docs/executions/2026-12-08-service-ia.md`) : la mesure réelle
+  reste à y ajouter.
 
 ## Accessibilité du document
 
