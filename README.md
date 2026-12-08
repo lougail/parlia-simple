@@ -111,6 +111,8 @@ texte facultatif, et rend trois ministères, avec un jeton.
 **Le prototype** (`prototype_streamlit.py`) : une page pour essayer le modèle,
 sans écrire de HTML. Il appelle l'API du modèle.
 
+**Le service d'IA du marché** (`bloc2_service_ia/`), Mistral Small 4 : il propose un portefeuille pour les questions sans réponse, une personne valide ; sa clé est `MISTRAL_API_KEY`, et tout est dans `docs/service-ia.md`.
+
 ## Bloc 3 · L'application
 
 **L'application** (`app.py`) : on se connecte, on écrit un titre (et le texte,
@@ -155,7 +157,7 @@ Les ports ne sont ouverts qu'à cet ordinateur (`127.0.0.1`).
 
 ### 1. Créer le fichier `.env`
 
-À la racine du projet, avec ces neuf lignes (changer chaque valeur) :
+À la racine du projet, avec ces dix lignes (changer chaque valeur) :
 
 ```
 POSTGRES_PASSWORD=change-moi
@@ -167,6 +169,7 @@ API_MOT_DE_PASSE=change-moi-aussi
 URL_API_MODELE=http://localhost:8001
 GRAFANA_MOT_DE_PASSE=change-moi-encore
 COOKIE_SECURISE=0
+MISTRAL_API_KEY=
 ```
 
 Pour tirer un secret au hasard :
