@@ -5,7 +5,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from bloc2_modele import api_modele, entrainer
-from commun.securite import creer_jeton
+from commun.securite import creer_jeton, lire_jeton
 
 client = TestClient(api_modele.app)
 
@@ -143,5 +143,6 @@ def test_token_de_l_api_du_modele():
     reponse = client.post("/token", data=formulaire)
     assert reponse.status_code == 200
     assert reponse.json()["token_type"] == "bearer"
+    assert lire_jeton(reponse.json()["access_token"]) == "testeur"
     faux = {"username": "testeur", "password": "faux"}
     assert client.post("/token", data=faux).status_code == 401

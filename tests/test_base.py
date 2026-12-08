@@ -217,6 +217,7 @@ def test_compte_puis_historique(base_propre, compte_de_test):
 
 
 def test_le_tri_du_mois_efface_seulement_l_historique_ancien(base_propre, compte_de_test):
+    # Le tri vise toute la base : sur une base de développement, il fait le tri du mois pour de vrai.
     with connexion() as conn:
         conn.execute(
             """

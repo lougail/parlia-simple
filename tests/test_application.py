@@ -210,6 +210,7 @@ def test_sante_de_l_application():
 
 
 def test_metrics_de_l_application():
+    client.get("/sante")
     reponse = client.get("/metrics")
     assert reponse.status_code == 200
-    assert "http_requests_total" in reponse.text
+    assert 'handler="/sante"' in reponse.text  # l'appel à /sante est compté
