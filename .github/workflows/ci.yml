@@ -1,5 +1,7 @@
-# Intégration continue : à chaque pull request, et à chaque envoi sur main,
-# GitHub vérifie le code, lance les tests sur une vraie base, puis construit l'image.
+# Intégration et livraison continues : à chaque pull request, et à chaque envoi
+# sur main, GitHub vérifie le code et lance les tests sur une vraie base.
+# Sur une pull request, il construit ensuite l'image. Sur main, il la publie
+# sur ghcr.io/lougail/parlia-simple. Le détail : docs/ci-cd.md.
 
 name: CI
 
@@ -7,6 +9,11 @@ on:
   pull_request:
   push:
     branches: [main]
+
+# Par défaut, le jeton de GitHub ne peut que lire le code. Un job qui a besoin
+# de plus le demande lui-même (voir « publier »).
+permissions:
+  contents: read
 
 jobs:
   verifier:
@@ -47,6 +54,43 @@ jobs:
     name: Construire l'image Docker
     runs-on: ubuntu-latest
     needs: verifier
+    # Sur une pull request : on vérifie seulement que l'image se construit.
+    if: github.event_name == 'pull_request'
     steps:
       - uses: actions/checkout@v4
       - run: docker build -t parlia-simple .
+
+  publier:
+    name: Publier l'image sur ghcr.io
+    runs-on: ubuntu-latest
+    # Seulement après un envoi sur main, et seulement si les tests sont passés.
+    needs: verifier
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    # Moindre privilège : ce job seul peut écrire dans le registre d'images,
+    # et il ne peut que lire le code.
+    permissions:
+      contents: read
+      packages: write
+    # Deux fusions rapprochées : la seconde publication attend la fin de la
+    # première, pour que « latest » désigne bien le dernier commit.
+    concurrency:
+      group: publier
+      cancel-in-progress: false
+    env:
+      IMAGE: ghcr.io/lougail/parlia-simple
+    steps:
+      - uses: actions/checkout@v4
+      - name: Se connecter au registre avec le jeton du job
+        # Le jeton est créé par GitHub pour ce job, et expire avec lui : aucun secret à gérer.
+        env:
+          JETON: ${{ secrets.GITHUB_TOKEN }}
+        run: echo "$JETON" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+      - name: Construire l'image, avec deux étiquettes
+        # « latest » : la dernière version de main. Le numéro du commit : une version
+        # précise, pour revenir en arrière si la nouvelle image pose problème.
+        run: docker build -t "$IMAGE:latest" -t "$IMAGE:$GITHUB_SHA" .
+      - name: Envoyer l'image
+        run: docker push --all-tags "$IMAGE"
+      - name: Résumé
+        run: |
+          echo "Image publiée : $IMAGE:$GITHUB_SHA (aussi latest)" >> "$GITHUB_STEP_SUMMARY"

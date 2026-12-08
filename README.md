@@ -258,7 +258,11 @@ uv run pytest --cov
 Les tests simulent le réseau et la base. Le test marqué `integration` utilise
 une vraie base : il tourne quand `DATABASE_URL` est donnée, et sur GitHub Actions.
 À chaque pull request, GitHub lance aussi ruff (le style) et bandit (la sécurité
-du code), puis construit l'image Docker (`.github/workflows/ci.yml`).
+du code), puis construit l'image Docker (`.github/workflows/ci.yml`). Après
+chaque fusion sur `main`, et seulement si les tests passent, il publie l'image
+sur `ghcr.io/lougail/parlia-simple`, avec deux étiquettes : `latest` et le
+numéro du commit. Les étapes, les déclencheurs, les permissions et la façon de
+tester la chaîne : `docs/ci-cd.md`.
 
 ## La chaîne du modèle
 
