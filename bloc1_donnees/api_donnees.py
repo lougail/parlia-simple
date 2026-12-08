@@ -76,7 +76,7 @@ def compter_les_ministeres_sans_perimetre() -> float:
 # La mesure lue par l'alerte MinistereSansPortefeuille (monitoring/alertes.yml).
 MINISTERES_SANS_PERIMETRE = Gauge(
     "parlia_ministeres_sans_perimetre",
-    "Nombre de ministères absents de perimetres.csv, donc sans portefeuille",
+    "Nombre de ministères de la base sans portefeuille (perimetre vide)",
 )
 MINISTERES_SANS_PERIMETRE.set_function(compter_les_ministeres_sans_perimetre)
 

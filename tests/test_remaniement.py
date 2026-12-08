@@ -91,16 +91,21 @@ def test_l_api_de_donnees_publie_le_nombre_de_ministeres_sans_portefeuille(monke
     assert "parlia_ministeres_sans_perimetre 2.0" in texte
 
 
-def test_sans_base_la_mesure_est_inconnue_et_metrics_repond(monkeypatch):
+def test_sans_base_la_mesure_est_inconnue_et_metrics_repond(monkeypatch, caplog):
     def panne():
         raise psycopg.OperationalError("la base ne répond pas")
 
     monkeypatch.setattr(api_donnees, "connexion", panne)
-    assert math.isnan(api_donnees.compter_les_ministeres_sans_perimetre())
+    with caplog.at_level("ERROR", logger="api_donnees"):
+        assert math.isnan(api_donnees.compter_les_ministeres_sans_perimetre())
+    assert "nombre de ministères sans portefeuille inconnu" in caplog.text
     assert TestClient(api_donnees.app).get("/metrics").status_code == 200
 
 
-def test_une_alerte_sonne_quand_un_ministere_n_a_pas_de_portefeuille():
-    regles = Path("monitoring/alertes.yml").read_text(encoding="utf-8")
+def test_la_regle_d_alerte_existe():
+    # Que la règle sonne vraiment, on l'a vu dans un Prometheus jetable :
+    # docs/executions/2026-12-08-incident-remaniement.md
+    racine = Path(__file__).parent.parent
+    regles = (racine / "monitoring" / "alertes.yml").read_text(encoding="utf-8")
     assert "alert: MinistereSansPortefeuille" in regles
     assert "parlia_ministeres_sans_perimetre > 0" in regles
