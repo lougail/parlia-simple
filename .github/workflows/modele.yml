@@ -1,0 +1,99 @@
+# La chaîne du modèle : collecter, contrôler les données, entraîner, valider, garder.
+#
+# Elle refait tout le chemin du modèle sur une machine neuve de GitHub, sans
+# rien de l'ordinateur du développeur. Si une étape échoue, les suivantes ne
+# tournent pas : un modèle n'est gardé que si les données et ses scores sont bons.
+#
+# Les données : le fichier CSV public du Sénat (un an de questions, titre seul).
+# La base complète du Sénat (940 Mo à télécharger et restaurer) est trop lourde
+# pour cette chaîne : le modèle complet s'entraîne sur le poste (voir le README).
+#
+# Documentation : docs/chaine-du-modele.md
+
+name: Chaîne du modèle
+
+on:
+  # À la main, depuis l'onglet Actions ou avec « gh workflow run modele.yml ».
+  workflow_dispatch:
+    inputs:
+      seuil:
+        description: "Seuil à forcer pour essayer un refus (vide : le seuil du code)"
+        required: false
+        default: ""
+  # Chaque lundi à 6 h (UTC) : le fichier du Sénat change chaque jour.
+  schedule:
+    - cron: "0 6 * * 1"
+  # Quand le code du modèle ou le rattachement des ministères change.
+  push:
+    paths:
+      - "bloc2_modele/**"
+      - "bloc1_donnees/perimetres.csv"
+      - ".github/workflows/modele.yml"
+
+# La chaîne lit le dépôt, et n'écrit nulle part ailleurs que dans ses artefacts.
+permissions:
+  contents: read
+
+jobs:
+  modele:
+    name: Collecter, contrôler, entraîner, valider
+    runs-on: ubuntu-latest
+
+    # Une base PostgreSQL jetable, le temps de la chaîne.
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_DB: parlia
+          POSTGRES_USER: parlia
+          POSTGRES_PASSWORD: parlia
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U parlia"
+          --health-interval 3s
+          --health-retries 20
+
+    env:
+      DATABASE_URL: postgresql://parlia:parlia@localhost:5432/parlia
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+
+      - name: 1. Installer les dépendances, versions verrouillées
+        run: uv sync --frozen
+
+      - name: 2. Créer les tables
+        run: psql "$DATABASE_URL" -f bloc1_donnees/schema.sql
+
+      - name: 3. Collecter le fichier CSV du Sénat
+        run: uv run python -m bloc1_donnees.collecte
+
+      - name: 4. Contrôler les données
+        run: uv run python -m bloc2_modele.verifier_les_donnees
+
+      - name: 5. Entraîner le modèle
+        run: uv run python -m bloc2_modele.entrainer
+
+      - name: 6. Afficher les scores dans le résumé de la chaîne
+        run: |
+          echo '### Scores du modèle' >> "$GITHUB_STEP_SUMMARY"
+          echo '```json' >> "$GITHUB_STEP_SUMMARY"
+          cat modele/scores.json >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+
+      - name: 7. Valider le modèle contre le seuil
+        run: uv run python -m bloc2_modele.valider_le_modele
+        env:
+          # Vide, sauf si on lance la chaîne à la main avec un seuil à essayer.
+          SEUIL_FORCE: ${{ inputs.seuil }}
+
+      - name: 8. Garder le modèle et ses scores
+        uses: actions/upload-artifact@v4
+        with:
+          name: modele
+          path: |
+            modele/modele.joblib
+            modele/scores.json
+          retention-days: 30
