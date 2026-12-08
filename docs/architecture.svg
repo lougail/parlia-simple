@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Architecture proposée pour ParlIA Mini, le 7 décembre 2026. Logos : Simple Icons, CC0. Généré par dessiner_architecture.py ; rendu : rsvg-convert -w 3200. -->
+<!-- Architecture de ParlIA, dessinée le 7 décembre 2026, titre corrigé le 8 décembre. Logos : Simple Icons, CC0. Généré par dessiner_architecture.py ; rendu : rsvg-convert -w 3200. -->
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 920" width="1600" height="920" role="img" aria-labelledby="titre desc" font-family="Helvetica Neue, Helvetica, Arial, sans-serif">
-<title id="titre">ParlIA Mini : architecture proposée en trois blocs</title>
+<title id="titre">ParlIA : architecture en trois blocs</title>
 <desc id="desc">Bloc 1 : les sources du Sénat sont collectées par un script Python, rangées dans PostgreSQL et servies par une API de données FastAPI protégée par un jeton JWT. Bloc 2 : un modèle scikit-learn est entraîné sur la base, servi par une API du modèle protégée par un jeton, et testé dans un prototype Streamlit. Bloc 3 : l'application web appelle l'API du modèle ; Prometheus lit les mesures des trois API et Grafana les affiche avec des alertes. Docker Compose lance tout, GitHub Actions teste chaque pull request.</desc>
 <defs>
 <filter id="ombre" x="-5%" y="-10%" width="110%" height="130%"><feGaussianBlur in="SourceAlpha" stdDeviation="3"/><feOffset dy="2" result="flou"/><feComponentTransfer><feFuncA type="linear" slope="0.18"/></feComponentTransfer><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>
@@ -18,7 +18,7 @@
 <symbol id="jsonwebtokens" viewBox="0 0 24 24"><path d="M10.2 0v6.456L12 8.928l1.8-2.472V0zm3.6 6.456v3.072l2.904-.96L20.52 3.36l-2.928-2.136zm2.904 2.112l-1.8 2.496 2.928.936 6.144-1.992-1.128-3.432zM17.832 12l-2.928.936 1.8 2.496 6.144 1.992 1.128-3.432zm-1.128 3.432l-2.904-.96v3.072l3.792 5.232 2.928-2.136zM13.8 17.544L12 15.072l-1.8 2.472V24h3.6zm-3.6 0v-3.072l-2.904.96L3.48 20.64l2.928 2.136zm-2.904-2.112l1.8-2.496L6.168 12 .024 13.992l1.128 3.432zM6.168 12l2.928-.936-1.8-2.496-6.144-1.992-1.128 3.432zm1.128-3.432l2.904.96V6.456L6.408 1.224 3.48 3.36Z"/></symbol>
 </defs>
 <rect width="1600" height="920" fill="#F6F7F9"/>
-<text x="40" y="50" font-size="30" font-weight="bold" fill="#111827">ParlIA Mini · architecture proposée</text>
+<text x="40" y="50" font-size="30" font-weight="bold" fill="#111827">ParlIA · architecture en trois blocs</text>
 <text x="40" y="80" font-size="17" fill="#4B5563">Router une question écrite vers le bon ministère. Trois blocs, une base, trois API protégées, une commande pour tout lancer.</text>
 <rect x="40" y="100" width="480" height="690" rx="18" fill="#FFF7EA" stroke="#B45309" stroke-width="2"/><path d="M40,118 a18,18 0 0 1 18,-18 h444 a18,18 0 0 1 18,18 v52 h-480 z" fill="#B45309"/><text x="64" y="134" font-size="23" font-weight="bold" fill="#FFFFFF">Bloc 1 · Les données</text><text x="64" y="158" font-size="15" fill="#FFFFFF">collecte, stockage, mise à disposition</text>
 <rect x="560" y="100" width="480" height="690" rx="18" fill="#EFFAF2" stroke="#15803D" stroke-width="2"/><path d="M560,118 a18,18 0 0 1 18,-18 h444 a18,18 0 0 1 18,18 v52 h-480 z" fill="#15803D"/><text x="584" y="134" font-size="23" font-weight="bold" fill="#FFFFFF">Bloc 2 · Le modèle d'IA</text><text x="584" y="158" font-size="15" fill="#FFFFFF">entraînement, API du modèle, prototype</text>
