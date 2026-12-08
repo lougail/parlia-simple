@@ -39,7 +39,7 @@ def proposer_des_ministeres(titre: str, texte: str | None = None) -> list[dict]:
     jeton = demander_un_jeton()
     reponse = requests.post(
         f"{url_api()}/predire",
-        json={"titre": titre, "texte": texte or None},  # un texte vide n'est pas envoyé
+        json={"titre": titre, "texte": texte or None},  # un texte vide part comme null
         headers={"Authorization": f"Bearer {jeton}"},
         timeout=DELAI_SECONDES,
     )

@@ -52,7 +52,7 @@ def test_proposer_des_ministeres_envoie_le_texte(monkeypatch):
     client_api_modele.proposer_des_ministeres("Un titre")
     assert envoyes == [
         {"titre": "Un titre", "texte": "Un texte"},
-        {"titre": "Un titre", "texte": None},  # un texte vide n'est pas envoyé
+        {"titre": "Un titre", "texte": None},  # un texte vide part comme null
         {"titre": "Un titre", "texte": None},
     ]
 

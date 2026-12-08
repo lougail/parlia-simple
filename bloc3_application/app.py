@@ -138,7 +138,8 @@ def poser_une_question(request: Request, titre: str = Form(...), texte: str = Fo
     if email is None:
         return RedirectResponse("/connexion", status_code=303)
 
-    titre, texte = titre.strip(), texte.strip()
+    # Le navigateur envoie chaque retour à la ligne en deux caractères (\r\n) : on n'en garde qu'un.
+    titre, texte = titre.strip(), texte.replace("\r\n", "\n").strip()
     propositions, erreur = None, None
     if not 5 <= len(titre) <= 500:
         erreur = "Le titre doit faire entre 5 et 500 caractères."

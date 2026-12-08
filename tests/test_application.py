@@ -112,6 +112,18 @@ def test_poser_une_question_avec_son_texte(base_simulee, monkeypatch):
     assert base_simulee == [("louis@exemple.fr", "Fermeture de la gare", proposition)]
 
 
+def test_un_retour_a_la_ligne_du_navigateur_compte_pour_un(base_simulee, monkeypatch):
+    recus = []
+    monkeypatch.setattr(
+        application,
+        "proposer_des_ministeres",
+        lambda titre, texte: recus.append(texte) or [{"perimetre": "Culture", "score": 0.5}],
+    )
+    connecter()
+    client.post("/", data={"titre": "Fermeture de la gare", "texte": "Ligne 1\r\nLigne 2"})
+    assert recus == ["Ligne 1\nLigne 2"]
+
+
 def test_poser_une_question_avec_un_texte_trop_long(base_simulee):
     connecter()
     reponse = client.post("/", data={"titre": "Fermeture de la gare", "texte": "x" * 10_001})
