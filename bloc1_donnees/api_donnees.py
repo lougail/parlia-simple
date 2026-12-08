@@ -84,7 +84,8 @@ MINISTERES_SANS_PERIMETRE.set_function(compter_les_ministeres_sans_perimetre)
 @app.exception_handler(psycopg.OperationalError)
 def base_injoignable(request: Request, erreur: psycopg.OperationalError) -> JSONResponse:
     """La base ne répond pas : on le note dans le journal, et le client reçoit 503."""
-    log.error("Connexion à la base impossible sur %s : %s", request.url.path, erreur)
+    # Le type de l'erreur seul : son message peut contenir un morceau de DATABASE_URL.
+    log.error("Connexion à la base impossible sur %s (%s)", request.url.path, type(erreur).__name__)
     return JSONResponse(status_code=503, content={"detail": "La base ne répond pas"})
 
 

@@ -80,7 +80,11 @@ def main() -> None:
         total = collecter(os.environ["SENAT_SOURCE_URL"])
     except psycopg.OperationalError as erreur:
         # La base ne répond pas, ou le mot de passe est faux.
-        log.error("Connexion impossible : %s", erreur)
+        # Le type seul : le message peut contenir un morceau de l'adresse, donc du mot de passe.
+        log.error(
+            "Connexion impossible (%s) : vérifier SENAT_SOURCE_URL et DATABASE_URL",
+            type(erreur).__name__,
+        )
         sys.exit(1)
     except psycopg.errors.UndefinedTable as erreur:
         # Côté Sénat : le dump n'est pas restauré. Côté ParlIA : schema.sql n'a pas tourné.

@@ -46,7 +46,8 @@ log.info("Application démarrée")
 @app.exception_handler(psycopg.OperationalError)
 def base_injoignable(request: Request, erreur: psycopg.OperationalError) -> PlainTextResponse:
     """La base ne répond pas : on le note dans le journal, et la personne reçoit 503."""
-    log.error("Connexion à la base impossible sur %s : %s", request.url.path, erreur)
+    # Le type de l'erreur seul : son message peut contenir un morceau de DATABASE_URL.
+    log.error("Connexion à la base impossible sur %s (%s)", request.url.path, type(erreur).__name__)
     return PlainTextResponse("Le service est indisponible. Réessayez dans un instant.", 503)
 
 

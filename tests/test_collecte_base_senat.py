@@ -119,9 +119,9 @@ def test_la_base_du_senat_est_lue_en_lecture_seule(monkeypatch):
     assert connexion.read_only is True
 
 
-def test_main_quand_la_base_ne_repond_pas(monkeypatch):
+def test_main_quand_la_base_ne_repond_pas(monkeypatch, caplog):
     def panne(url):
-        raise psycopg.OperationalError("connection refused")
+        raise psycopg.OperationalError('could not translate host name "secret@db"')
 
     monkeypatch.setenv("SENAT_SOURCE_URL", "postgresql://source")
     monkeypatch.setenv("DATABASE_URL", "postgresql://parlia")
@@ -129,6 +129,8 @@ def test_main_quand_la_base_ne_repond_pas(monkeypatch):
     with pytest.raises(SystemExit) as sortie:
         collecte_base_senat.main()
     assert sortie.value.code == 1
+    assert "Connexion impossible (OperationalError)" in caplog.text
+    assert "secret" not in caplog.text  # un morceau de mot de passe n'arrive pas au journal
 
 
 def test_main_quand_le_dump_n_est_pas_restaure(monkeypatch):

@@ -64,6 +64,8 @@ def test_l_api_de_donnees_sans_base_repond_503_et_le_journalise(monkeypatch, cap
         reponse = client.get("/questions", headers=entete())
     assert reponse.status_code == 503
     assert "Connexion à la base impossible sur /questions" in caplog.text
+    # Le message de psycopg peut contenir un morceau de DATABASE_URL : il ne va pas au journal.
+    assert "connection refused" not in caplog.text
 
 
 def test_un_jeton_refuse_est_journalise_sans_le_nom_essaye(caplog):
@@ -102,4 +104,5 @@ def test_l_application_sans_base_repond_503_et_le_journalise(monkeypatch, caplog
         )
     assert reponse.status_code == 503
     assert "Connexion à la base impossible sur /connexion" in caplog.text
+    assert "connection refused" not in caplog.text
     assert "louis@exemple.fr" not in caplog.text
