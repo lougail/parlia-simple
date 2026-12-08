@@ -46,7 +46,7 @@ jobs:
       - name: Style (ruff)
         run: uv run ruff check . && uv run ruff format --check .
       - name: Sécurité du code (bandit)
-        run: uv run bandit -q -r commun bloc1_donnees bloc2_modele bloc3_application
+        run: uv run bandit -q -r commun bloc1_donnees bloc2_modele bloc2_service_ia bloc3_application
       - name: Tests, avec 80 % de couverture au moins
         run: uv run pytest --cov --cov-fail-under=80
 

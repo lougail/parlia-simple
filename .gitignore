@@ -11,3 +11,6 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 .coverage
+
+# Les réponses brutes et le journal des appels du service d'IA (bloc2_service_ia/)
+resultats/
