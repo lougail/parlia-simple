@@ -5,7 +5,9 @@ Documentation interactive : http://localhost:8000/docs
 
 Chaque route de données demande un jeton JWT (voir commun/securite.py).
 
-Le journal dit quand l'API démarre et quand la base ne répond pas.
+Le journal dit quand l'API démarre et quand la base ne répond pas. La page
+/metrics publie, en plus des mesures HTTP, le nombre de ministères sans
+portefeuille : après un remaniement, Prometheus le voit (ticket #4).
 """
 
 import logging
@@ -13,6 +15,7 @@ import logging
 import psycopg
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
+from prometheus_client import Gauge
 from prometheus_fastapi_instrumentator import Instrumentator
 from psycopg.rows import dict_row
 
@@ -48,6 +51,34 @@ REQUETE_UNE_QUESTION = """
     LEFT JOIN ministere AS reponse ON reponse.id = q.ministere_reponse_id
     WHERE q.reference = %(reference)s
 """
+
+
+REQUETE_MINISTERES_SANS_PERIMETRE = "SELECT count(*) FROM ministere WHERE perimetre IS NULL"
+
+
+def compter_les_ministeres_sans_perimetre() -> float:
+    """Le nombre de ministères sans portefeuille, lu dans la base.
+
+    Prometheus appelle cette fonction à chaque lecture de /metrics. Si la base
+    ne répond pas (ou si DATABASE_URL manque), la mesure vaut NaN, « inconnue » :
+    /metrics répond quand même, et l'alerte ServiceArrete ne sonne pas à tort.
+    """
+    try:
+        with connexion() as conn:
+            ligne = conn.execute(REQUETE_MINISTERES_SANS_PERIMETRE).fetchone()
+    except (psycopg.Error, KeyError):
+        log.error("Base injoignable : nombre de ministères sans portefeuille inconnu")
+        return float("nan")
+    # count(*) rend toujours une ligne : ce test sert au contrôle des types (mypy).
+    return float(ligne[0]) if ligne else float("nan")
+
+
+# La mesure lue par l'alerte MinistereSansPortefeuille (monitoring/alertes.yml).
+MINISTERES_SANS_PERIMETRE = Gauge(
+    "parlia_ministeres_sans_perimetre",
+    "Nombre de ministères absents de perimetres.csv, donc sans portefeuille",
+)
+MINISTERES_SANS_PERIMETRE.set_function(compter_les_ministeres_sans_perimetre)
 
 
 @app.exception_handler(psycopg.OperationalError)

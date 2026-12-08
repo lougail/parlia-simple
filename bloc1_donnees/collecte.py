@@ -122,6 +122,16 @@ def id_du_ministere(
     return ligne[0]
 
 
+def ministeres_inconnus(tableau: pd.DataFrame, perimetres: dict[str, str]) -> list[str]:
+    """Les noms de ministère du tableau absents de perimetres.csv, une fois chacun, triés.
+
+    Après un remaniement, un nouveau nom arrive avant qu'on l'ait rangé dans un
+    portefeuille. Ses questions seraient ignorées par l'entraînement : il faut le dire.
+    """
+    noms = set(tableau["ministere_depot"].dropna()) | set(tableau["ministere_reponse"].dropna())
+    return sorted(nom for nom in noms if nom not in perimetres)
+
+
 def charger(tableau: pd.DataFrame) -> int:
     """Étape 4 : ranger chaque question dans la base. Rend le nombre de questions.
 
@@ -157,6 +167,14 @@ def charger(tableau: pd.DataFrame) -> int:
                     ligne.get("texte"),  # le fichier CSV ne donne pas le texte
                 ),
             )
+    inconnus = ministeres_inconnus(tableau, perimetres)
+    if inconnus:
+        # Incident du remaniement (ticket #4) : avant, ces noms passaient en silence.
+        log.warning(
+            "%s ministère(s) sans portefeuille, à ajouter dans perimetres.csv : %s",
+            len(inconnus),
+            " ; ".join(inconnus),
+        )
     return len(tableau)
 
 
