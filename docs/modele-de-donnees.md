@@ -10,8 +10,10 @@ niveaux :
    dans `bloc1_donnees/schema.sql` et `bloc3_application/schema_application.sql`,
    écrits en SQL, le langage des bases de données.
 
-Les deux premières entités servent les questions (bloc 1) ; les deux autres,
-l'application (bloc 3). Elles vivent dans la même base PostgreSQL.
+Les deux premières entités servent les questions (bloc 1) ; la troisième, les
+propositions du service d'IA du marché (bloc 2, `docs/service-ia.md`) ; les
+deux dernières, l'application (bloc 3). Elles vivent dans la même base
+PostgreSQL.
 
 ## Le modèle conceptuel (MCD)
 
@@ -21,6 +23,7 @@ l'application (bloc 3). Elles vivent dans la même base PostgreSQL.
 |---|---|---|---|
 | MINISTERE | Un ministère, sous le nom publié par le Sénat | id | nom, perimetre (le portefeuille stable, par exemple « Intérieur ») |
 | QUESTION | Une question parlementaire publiée par le Sénat | reference (par exemple SEQ26111083G) | titre, nature, date_publication, url, texte |
+| PROPOSITION_SERVICE_IA | Le portefeuille que le service d'IA propose pour une question écrite sans réponse, et la décision de la personne qui la relit | id | portefeuille, modele, version_consigne, propose_le, statut (« à valider », « validée » ou « refusée »), decide_le |
 | UTILISATEUR | Un compte de l'application | id | email, mot_de_passe_hache |
 | PREDICTION | Une question posée dans l'application, et le premier ministère proposé | id | titre, perimetre_propose, score, cree_le |
 
@@ -34,13 +37,19 @@ ou une fois », « 1,1 » « exactement une fois », « 0,n » « zéro ou plusi
 |---|---|---|---|---|
 | DÉPOSER | QUESTION — MINISTERE | QUESTION : 0,1 | MINISTERE : 0,n | Une question est déposée auprès d'au plus un ministère ; un ministère reçoit zéro ou plusieurs questions |
 | RÉPONDRE | QUESTION — MINISTERE | QUESTION : 0,1 | MINISTERE : 0,n | Une question reçoit sa réponse d'au plus un ministère, parfois un autre que celui du dépôt ; un ministère répond à zéro ou plusieurs questions |
+| CONCERNER | PROPOSITION_SERVICE_IA — QUESTION | PROPOSITION_SERVICE_IA : 1,1 | QUESTION : 0,1 | Une proposition concerne exactement une question ; une question a zéro ou une proposition |
 | POSER | PREDICTION — UTILISATEUR | PREDICTION : 1,1 | UTILISATEUR : 0,n | Une prédiction appartient à exactement un compte ; un compte a posé zéro ou plusieurs questions |
 
-Pourquoi « 0,1 » côté QUESTION : une question sans réponse n'a pas encore de
+Pourquoi « 0,1 » côté QUESTION dans DÉPOSER et RÉPONDRE : une question sans réponse n'a pas encore de
 ministère qui répond (2 332 questions sur 5 229 dans la base d'essai du 8 décembre,
 `docs/executions/2026-12-08-exemples-api.md`). Pour le dépôt, la collecte range une
 case vide comme une valeur absente : le schéma accepte donc un ministère de
 dépôt vide, même si, dans cet essai, il est toujours rempli.
+Pourquoi « 1,1 » côté PROPOSITION_SERVICE_IA : une proposition n'existe pas
+sans la question qu'elle concerne. Pourquoi « 0,1 » de l'autre côté : seules
+les questions écrites sans réponse passées par `bloc2_service_ia/etiqueter.py`
+ont une proposition, et une question n'en a jamais deux. Une proposition
+refusée n'est pas refaite (`docs/service-ia.md`).
 Pourquoi « 1,1 » côté PREDICTION : une prédiction n'existe pas sans le compte
 qui l'a demandée ; effacer le compte efface ses prédictions.
 
@@ -52,6 +61,8 @@ flowchart LR
     MINISTERE["<b>MINISTERE</b><br><u>id</u><br>nom<br>perimetre"]
     DEPOSER(["DÉPOSER"])
     REPONDRE(["RÉPONDRE"])
+    PROPOSITION["<b>PROPOSITION_SERVICE_IA</b><br><u>id</u><br>portefeuille<br>modele<br>version_consigne<br>propose_le<br>statut<br>decide_le"]
+    CONCERNER(["CONCERNER"])
     UTILISATEUR["<b>UTILISATEUR</b><br><u>id</u><br>email<br>mot_de_passe_hache"]
     PREDICTION["<b>PREDICTION</b><br><u>id</u><br>titre<br>perimetre_propose<br>score<br>cree_le"]
     POSER(["POSER"])
@@ -60,6 +71,8 @@ flowchart LR
     DEPOSER ---|"0,n"| MINISTERE
     QUESTION ---|"0,1"| REPONDRE
     REPONDRE ---|"0,n"| MINISTERE
+    PROPOSITION ---|"1,1"| CONCERNER
+    CONCERNER ---|"0,1"| QUESTION
     PREDICTION ---|"1,1"| POSER
     POSER ---|"0,n"| UTILISATEUR
 ```
@@ -67,9 +80,11 @@ flowchart LR
 Le schéma en texte : les rectangles sont les entités, avec leur identifiant
 souligné puis leurs propriétés ; les formes arrondies sont les associations.
 QUESTION est reliée deux fois à MINISTERE, par DÉPOSER et par RÉPONDRE, avec
-« 0,1 » côté QUESTION et « 0,n » côté MINISTERE. PREDICTION est reliée à
-UTILISATEUR par POSER, avec « 1,1 » côté PREDICTION et « 0,n » côté UTILISATEUR.
-Les deux groupes ne sont pas reliés entre eux.
+« 0,1 » côté QUESTION et « 0,n » côté MINISTERE. PROPOSITION_SERVICE_IA est
+reliée à QUESTION par CONCERNER, avec « 1,1 » côté PROPOSITION_SERVICE_IA et
+« 0,1 » côté QUESTION. PREDICTION est reliée à UTILISATEUR par POSER, avec
+« 1,1 » côté PREDICTION et « 0,n » côté UTILISATEUR. Les deux groupes, celui
+des questions et celui de l'application, ne sont pas reliés entre eux.
 
 ### Les choix de modélisation
 
@@ -81,6 +96,10 @@ Les deux groupes ne sont pas reliés entre eux.
 - **PREDICTION n'est reliée ni à QUESTION ni à MINISTERE.** La question posée
   dans l'application n'est pas encore publiée : elle n'a pas de référence. Le
   portefeuille proposé est gardé en texte, tel que le modèle l'a rendu.
+- **PROPOSITION_SERVICE_IA n'est pas reliée à MINISTERE.** Le service propose
+  un portefeuille, pas un ministère : il est gardé en texte, comme dans
+  PREDICTION. La personne qui décide n'est pas gardée non plus : seulement la
+  décision et sa date.
 - **L'auteur de la question n'est pas une entité.** Le projet ne le collecte
   pas (`docs/rgpd.md`).
 
@@ -93,7 +112,11 @@ Les règles de passage du MCD au MLD :
   une clé étrangère dans la table de ce côté. DÉPOSER et RÉPONDRE deviennent
   donc deux clés étrangères dans QUESTION ; POSER devient une clé étrangère
   dans PREDICTION ;
-- « 1,1 » rend la clé étrangère obligatoire ; « 0,1 » la laisse vide si besoin.
+- « 1,1 » rend la clé étrangère obligatoire ; « 0,1 » la laisse vide si besoin ;
+- CONCERNER a « 1,1 » d'un côté et « 0,1 » de l'autre : la clé étrangère va du
+  côté « 1,1 », dans PROPOSITION_SERVICE_IA, où elle est obligatoire. Elle y
+  est aussi unique : c'est ce qui traduit le « 0,1 » côté QUESTION, une
+  proposition au plus par question.
 
 Notation : la clé primaire est soulignée, une clé étrangère commence par `#`.
 
@@ -101,6 +124,8 @@ Notation : la clé primaire est soulignée, une clé étrangère commence par `#
 - **QUESTION** (<u>reference</u>, titre, nature, date_publication, #ministere_depot_id, #ministere_reponse_id, url, texte)
   - `ministere_depot_id` renvoie à MINISTERE.id (DÉPOSER), facultative
   - `ministere_reponse_id` renvoie à MINISTERE.id (RÉPONDRE), facultative
+- **PROPOSITION_SERVICE_IA** (<u>id</u>, #reference, portefeuille, modele, version_consigne, propose_le, statut, decide_le)
+  - `reference` renvoie à QUESTION.reference (CONCERNER), obligatoire et unique
 - **UTILISATEUR** (<u>id</u>, email, mot_de_passe_hache)
 - **PREDICTION** (<u>id</u>, #utilisateur_id, titre, perimetre_propose, score, cree_le)
   - `utilisateur_id` renvoie à UTILISATEUR.id (POSER), obligatoire
@@ -124,9 +149,25 @@ Ce que PostgreSQL crée, vérifié contre les deux fichiers SQL le 8 décembre 2
 | question | ministere_reponse_id | INTEGER | clé étrangère vers `ministere (id)`, facultative |
 | question | url | TEXT | facultatif |
 | question | texte | TEXT | facultatif ; vide pour les questions venues du seul fichier CSV |
+| proposition_service_ia | id | SERIAL | clé primaire |
+| proposition_service_ia | reference | TEXT | obligatoire, unique ; clé étrangère vers `question (reference)` |
+| proposition_service_ia | portefeuille | TEXT | obligatoire ; un des 24 portefeuilles de `perimetres.csv` |
+| proposition_service_ia | modele | TEXT | obligatoire ; par exemple `mistral-small-2603` |
+| proposition_service_ia | version_consigne | TEXT | obligatoire ; par exemple `consigne-v1` |
+| proposition_service_ia | propose_le | TIMESTAMPTZ | obligatoire ; `now()` par défaut |
+| proposition_service_ia | statut | TEXT | obligatoire ; `'à valider'` par défaut ; `CHECK` : « à valider », « validée » ou « refusée » |
+| proposition_service_ia | decide_le | TIMESTAMPTZ | facultatif ; vide tant que personne n'a décidé |
 
 L'index `question_date_idx` (`date_publication DESC NULLS LAST`) accélère la
 liste des questions les plus récentes (`docs/requetes-sql.md`).
+
+La clé étrangère de `proposition_service_ia` n'a pas de `ON DELETE CASCADE` :
+PostgreSQL refuse d'effacer une question qui a une proposition, tant que la
+proposition n'est pas effacée d'abord (`docs/rgpd.md`, procédure 5 ; essai
+dans `docs/executions/2026-12-08-corrections-bloc1.md`). La liste des 24
+portefeuilles n'est pas une contrainte de la base : c'est le code qui ne range
+qu'un portefeuille de la liste (`bloc2_service_ia/client_mistral.py`,
+`classer()`).
 
 ### `bloc3_application/schema_application.sql`
 
