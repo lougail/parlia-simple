@@ -17,7 +17,7 @@ def variables_d_essai(monkeypatch):
 
 @pytest.fixture
 def petits_exemples() -> pd.DataFrame:
-    """Trente titres inventés, répartis sur trois périmètres."""
+    """Trente-six documents inventés, répartis sur trois périmètres."""
     titres = {
         "Intérieur": [
             "sécurité police gendarmerie commune",
@@ -41,5 +41,5 @@ def petits_exemples() -> pd.DataFrame:
     lignes = []
     for perimetre, exemples in titres.items():
         for _ in range(3):  # chaque titre recopié trois fois : assez pour apprendre
-            lignes += [{"titre": t, "perimetre": perimetre} for t in exemples]
+            lignes += [{"document": t, "perimetre": perimetre} for t in exemples]
     return pd.DataFrame(lignes)

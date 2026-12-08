@@ -1,11 +1,14 @@
-"""Bloc 2 — Entraîner le modèle qui propose un ministère à partir du titre d'une question.
+"""Bloc 2 — Entraîner le modèle qui propose un ministère pour une question écrite.
 
 Lancement :  uv run --env-file .env python -m bloc2_modele.entrainer
 Résultat :   modele/modele.joblib (le modèle) et modele/scores.json (ses scores)
 
+Le modèle lit le titre et le texte de la question, sans sa formule d'ouverture
+(preparer_texte.py). Quand le texte manque, il lit le titre seul.
+
 Le modèle tient en deux pièces, mises bout à bout dans un Pipeline :
-1. TF-IDF transforme le titre en nombres : chaque mot reçoit un poids,
-   fort s'il est fréquent dans ce titre et rare dans les autres ;
+1. TF-IDF transforme le document en nombres : chaque mot reçoit un poids,
+   fort s'il est fréquent dans ce document et rare dans les autres ;
 2. une régression logistique apprend, pour chaque périmètre, quels mots
    le font monter ou descendre, et rend une probabilité par périmètre.
 """
@@ -23,6 +26,7 @@ from sklearn.metrics import accuracy_score, f1_score, top_k_accuracy_score
 from sklearn.model_selection import train_test_split
 from sklearn.pipeline import Pipeline
 
+from bloc2_modele.preparer_texte import preparer
 from commun.base_de_donnees import connexion
 
 log = logging.getLogger("entrainer")
@@ -30,9 +34,10 @@ log = logging.getLogger("entrainer")
 DOSSIER_MODELE = Path("modele")
 MINIMUM_PAR_PERIMETRE = 10  # en dessous, trop peu d'exemples pour apprendre
 
-# Les exemples : le titre de chaque question, et le périmètre du ministère qui a répondu.
+# Les exemples : le titre et le texte de chaque question, et le périmètre du
+# ministère qui a répondu. La jointure ne garde que les questions qui ont une réponse.
 REQUETE_EXEMPLES = """
-    SELECT q.titre, m.perimetre
+    SELECT q.titre, q.texte, m.perimetre
     FROM question AS q
     JOIN ministere AS m ON m.id = q.ministere_reponse_id
     WHERE m.perimetre IS NOT NULL
@@ -40,10 +45,11 @@ REQUETE_EXEMPLES = """
 
 
 def lire_les_exemples() -> pd.DataFrame:
-    """Lit les questions qui ont reçu une réponse, avec leur périmètre."""
+    """Lit les questions qui ont reçu une réponse : le document préparé, et son périmètre."""
     with connexion() as conn:
         lignes = conn.execute(REQUETE_EXEMPLES).fetchall()
-    return pd.DataFrame(lignes, columns=["titre", "perimetre"])
+    exemples = [(preparer(titre, texte), perimetre) for titre, texte, perimetre in lignes]
+    return pd.DataFrame(exemples, columns=["document", "perimetre"])
 
 
 def garder_les_perimetres_frequents(exemples: pd.DataFrame) -> pd.DataFrame:
@@ -68,21 +74,21 @@ def creer_le_modele() -> Pipeline:
 
 def entrainer_et_evaluer(exemples: pd.DataFrame) -> tuple[Pipeline, dict]:
     """Apprend sur 80 % des exemples, puis mesure le modèle sur les 20 % restants."""
-    titres_appris, titres_test, perimetres_appris, perimetres_test = train_test_split(
-        exemples["titre"],
+    documents_appris, documents_test, perimetres_appris, perimetres_test = train_test_split(
+        exemples["document"],
         exemples["perimetre"],
         test_size=0.2,
         random_state=42,  # le même découpage à chaque lancement
         stratify=exemples["perimetre"],  # chaque périmètre présent dans les deux parts
     )
     modele = creer_le_modele()
-    modele.fit(titres_appris, perimetres_appris)
+    modele.fit(documents_appris, perimetres_appris)
 
-    predictions = modele.predict(titres_test)
-    probabilites = modele.predict_proba(titres_test)
+    predictions = modele.predict(documents_test)
+    probabilites = modele.predict_proba(documents_test)
     scores = {
-        "exemples_appris": len(titres_appris),
-        "exemples_test": len(titres_test),
+        "exemples_appris": len(documents_appris),
+        "exemples_test": len(documents_test),
         "perimetres": len(modele.classes_),
         # La part des questions où le premier ministère proposé est le bon.
         "exactitude": round(accuracy_score(perimetres_test, predictions), 3),

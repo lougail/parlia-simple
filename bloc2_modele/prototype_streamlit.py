@@ -21,13 +21,17 @@ titre = st.text_area(
     "Titre de la question",
     placeholder="Exemple : Fermeture des bureaux de poste en zone rurale",
 )
+texte = st.text_area(
+    "Texte de la question (facultatif)",
+    help="Avec le texte, le modèle se trompe moins souvent.",
+)
 
 if st.button("Proposer trois ministères"):
     if len(titre.strip()) < 5:
         st.warning("Le titre doit faire au moins 5 caractères.")
     else:
         try:
-            propositions = proposer_des_ministeres(titre.strip())
+            propositions = proposer_des_ministeres(titre.strip(), texte.strip()[:10_000])
         except requests.RequestException:
             st.error("L'API du modèle ne répond pas. Est-elle lancée ?")
         else:
