@@ -38,7 +38,7 @@ telle quelle dans le journal de GitHub.
 | N° | Étape | Commande | Elle échoue si |
 |---:|---|---|---|
 | — | Service PostgreSQL | une base `postgres:18-alpine` jetable, le temps de la chaîne | la base ne démarre pas |
-| 1 | Installer les dépendances | `uv sync --frozen` | `uv.lock` ne correspond plus à `pyproject.toml` |
+| 1 | Installer les dépendances | `uv sync --frozen` | `uv.lock` manque, ou une dépendance ne s'installe pas |
 | 2 | Créer les tables | `psql "$DATABASE_URL" -f bloc1_donnees/schema.sql` | le schéma a une erreur |
 | 3 | Collecter le fichier CSV du Sénat | `uv run python -m bloc1_donnees.collecte` | data.gouv.fr ou le Sénat ne répondent pas |
 | 4 | Contrôler les données | `uv run python -m bloc2_modele.verifier_les_donnees` | un des quatre contrôles échoue (ci-dessous) |
@@ -50,8 +50,8 @@ telle quelle dans le journal de GitHub.
 ### Les données de la chaîne
 
 La chaîne collecte le fichier CSV public du Sénat : un an de questions, avec
-leur titre seulement. La base complète du Sénat (un dump de 940 Mo, à
-télécharger puis restaurer) est trop lourde pour une machine qui repart de zéro
+leur titre seulement. La base complète du Sénat (un dump de 270 Mo à
+télécharger, 940 Mo une fois décompressé, à restaurer) est trop lourde pour une machine qui repart de zéro
 à chaque lancement. Le modèle complet, sur le titre et le texte depuis 2017,
 s'entraîne sur le poste (README, « Lancer le projet »). La chaîne vérifie donc
 que tout le chemin marche et que le modèle reste au-dessus du seuil ; elle ne
@@ -79,8 +79,11 @@ Le score suivi est la part des questions où le bon ministère est dans les
 trois propositions (`exactitude_top_3`), ce que voit l'utilisateur. Le seuil,
 `SEUIL_TOP_3 = 0.65`, est écrit dans `valider_le_modele.py` avant tout
 entraînement : on ne le choisit pas après avoir vu le score. Son origine : le
-premier modèle publié (7 décembre 2026, titre seul, un an) faisait 0,653. Un
-nouveau modèle ne doit jamais faire moins bien.
+premier modèle publié (7 décembre 2026, titre seul, un an, questions orales
+comprises) faisait 0,653. C'est le plancher, arrondi à 0,65 : un nouveau modèle
+qui fait moins bien que le premier est refusé. Depuis, l'entraînement ne garde
+que les questions écrites ; le 8 décembre, la chaîne mesure 0,74 sur le fichier
+d'un an, et le modèle complet 0,937 sur le poste.
 
 Sous le seuil, le script écrit `Modèle refusé` et s'arrête avec le code 1 :
 l'étape 8 ne tourne pas, le modèle n'est pas gardé.
@@ -134,7 +137,8 @@ dès qu'il est dans le dépôt.
    ```
 
 2. **Un refus, à dessein** : lancer la chaîne avec un seuil impossible. La
-   variable `SEUIL_FORCE` remplace alors le seuil du code.
+   variable `SEUIL_FORCE` remplace alors le seuil du code, seulement s'il est
+   plus haut : on ne peut pas faire passer un modèle sous 0,65.
 
    ```bash
    gh workflow run modele.yml -f seuil=0.99

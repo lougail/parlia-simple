@@ -79,7 +79,25 @@ code 1
 ```
 
 Et le contrôle des données qui refuse, quand un ministère n'a pas de
-portefeuille (le remaniement reproduit pour le ticket d'incident) :
+portefeuille. Le ministère a été mis dans la base par le rangement de la
+collecte, avec une question inventée dont le ministère a un nom absent de
+`perimetres.csv` (le remaniement reproduit pour le ticket d'incident) :
+
+```python
+import pandas as pd
+from bloc1_donnees import collecte
+
+ligne = {
+    "reference": "SEQINCIDENT1",
+    "titre": "Fermeture des maternités en zone rurale",
+    "nature": "QE",
+    "date_publication": "2026-12-08",
+    "ministere_depot": "Santé, solidarités et territoires",
+    "ministere_reponse": "Santé, solidarités et territoires",
+    "url": None,
+}
+collecte.charger(pd.DataFrame([ligne]))
+```
 
 ```
 $ uv run python -m bloc2_modele.verifier_les_donnees
