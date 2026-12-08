@@ -48,6 +48,7 @@ sont dans `docs/executions/`, datées.
 | Document | Ce qu'il couvre |
 |---|---|
 | [La chaîne du modèle](docs/chaine-du-modele.md) | La collecte, le contrôle, l'entraînement et la validation sur GitHub |
+| [Le service d'IA du marché](docs/service-ia.md) | Mistral Small 4 : la configuration, les accès, l'installation, le test, le suivi, les données envoyées, le coût |
 
 ### Bloc 3 · L'application
 
