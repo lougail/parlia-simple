@@ -93,8 +93,8 @@ de la base du Sénat : il est vide pour les questions qui n'y sont pas encore.
 
 ```mermaid
 erDiagram
-    MINISTERE ||--o{ QUESTION : "reçoit (dépôt)"
-    MINISTERE ||--o{ QUESTION : "répond"
+    MINISTERE |o--o{ QUESTION : "reçoit (dépôt)"
+    MINISTERE |o--o{ QUESTION : "répond"
     MINISTERE {
         int id PK
         text nom
@@ -109,6 +109,10 @@ erDiagram
         text texte
     }
 ```
+
+Dans ce schéma, une question a zéro ou un ministère de dépôt, et zéro ou un
+ministère de réponse : une question sans réponse n'a pas encore le second. Le
+modèle complet, avec ses cardinalités : `docs/modele-de-donnees.md`.
 
 Les noms de ministères changent à chaque gouvernement. Le fichier
 `perimetres.csv` range les 195 noms connus depuis 2017 dans 24 portefeuilles
