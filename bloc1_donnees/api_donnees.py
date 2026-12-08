@@ -28,7 +28,10 @@ log = logging.getLogger("api_donnees")
 
 app = FastAPI(
     title="ParlIA · API de données",
-    description="Les questions écrites du Sénat, avec le ministère qui a répondu.",
+    description=(
+        "Les questions du Sénat, écrites (QE), orales (QOSD) et d'actualité au "
+        "Gouvernement (QG), avec le ministère qui a répondu."
+    ),
 )
 app.include_router(router)  # ajoute la route POST /token
 Instrumentator().instrument(app).expose(app)  # ajoute la route /metrics pour Prometheus
