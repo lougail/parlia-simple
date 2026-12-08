@@ -2,12 +2,13 @@
 
 ParlIA a trois services qui répondent en HTTP (le protocole du web). Deux
 sont des API (Application Programming Interface : une interface que d'autres
-programmes appellent, ici en JSON) ; le troisième est l'application web, qui
-répond en pages HTML. Ce document décrit chaque point d'entrée, ses
+programmes appellent, ici en JSON, un format de texte pour des objets) ; le troisième est l'application web, qui
+répond en pages HTML (le langage des pages web). Ce document décrit chaque point d'entrée, ses
 paramètres et ses réponses, et les règles d'authentification.
 
 Les trois sont écrits avec FastAPI, qui décrit chaque service au format
-OpenAPI 3.1, le standard de description des API REST. Ces descriptions sont
+OpenAPI 3.1, le standard de description des API REST (des API où chaque
+adresse est une ressource, lue ou changée par les verbes HTTP : GET, POST…). Ces descriptions sont
 gardées dans `docs/openapi/`, produites par le code (voir la dernière section).
 
 ## L'architecture

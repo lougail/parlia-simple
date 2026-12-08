@@ -40,7 +40,7 @@ Les tests d'intégration portent la marque `integration` et ne tournent que si
 | `tests/test_openapi.py` | Les schémas OpenAPI de `docs/openapi/` | Égaux à ce que le code produit, pour les trois services | Unitaire | 3 |
 | `tests/test_preparer_texte.py` | La préparation du texte | Le retrait de la formule d'ouverture | Unitaire | 11 |
 | `tests/test_remaniement.py` | L'incident du remaniement | Un ministère inconnu signalé, la mesure pour Prometheus, l'alerte | Simulé | 8 |
-| `tests/test_securite.py` | Les jetons JWT | Création, lecture, refus (expiré, abîmé, autre secret, autre audience, champ manquant), `/token` | Unitaire et simulé | 11 |
+| `tests/test_securite.py` | Les jetons JWT (JSON Web Token : un jeton signé qui prouve qu'on s'est identifié) | Création, lecture, refus (expiré, abîmé, autre secret, autre audience, champ manquant), `/token` | Unitaire et simulé | 11 |
 | `tests/test_tri_des_donnees.py` | Le tri RGPD | Les requêtes, les arguments, le journal sans email, la base en panne | Simulé : la connexion est remplacée | 13 |
 
 `tests/conftest.py` donne à chaque test un secret et un compte de service
@@ -72,7 +72,8 @@ des textes inventés.
 
 ### L'entraînement et l'API du modèle, `tests/test_modele.py`
 
-Partie visée : `bloc2_modele/entrainer.py` et `bloc2_modele/api_modele.py`.
+Partie visée : `bloc2_modele/entrainer.py` et `bloc2_modele/api_modele.py` (l'API,
+Application Programming Interface : l'interface que l'application appelle).
 Stratégie : un petit modèle est entraîné dans le test sur 36 titres inventés,
 puis prêté à l'API. Les tests vérifient le comportement, pas le score réel,
 mesuré à part sur les vraies données (`docs/executions/2026-12-08-base-senat-et-modele.md`).

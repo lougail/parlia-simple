@@ -5,6 +5,9 @@ d'octets envoyés, moins de calculs, moins de machines. Ce document donne ce
 qui a été mesuré pour de vrai, les choix sobres du projet, et ce qui pourrait
 être mieux. Les mesures : `docs/executions/2026-12-08-poids-des-pages.md`.
 
+Une page web, c'est du HTML (le contenu) et du CSS (la mise en forme), parfois
+du JavaScript (un programme qui tourne dans le navigateur).
+
 Le repère suivi : les bonnes pratiques d'écoconception web du collectif
 Green IT (le numérique responsable), et les trois mesures de l'EcoIndex :
 le poids de la page, le nombre de requêtes et le nombre d'éléments HTML.

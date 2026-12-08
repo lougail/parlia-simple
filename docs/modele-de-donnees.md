@@ -7,7 +7,8 @@ niveaux :
    cardinalités, sans penser à la base ;
 2. le **modèle logique** (MLD) : les mêmes données en tables, avec leurs clés ;
 3. le **modèle physique** (MPD) : les tables telles que PostgreSQL les crée,
-   dans `bloc1_donnees/schema.sql` et `bloc3_application/schema_application.sql`.
+   dans `bloc1_donnees/schema.sql` et `bloc3_application/schema_application.sql`,
+   écrits en SQL, le langage des bases de données.
 
 Les deux premières entités servent les questions (bloc 1) ; les deux autres,
 l'application (bloc 3). Elles vivent dans la même base PostgreSQL.
