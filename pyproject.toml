@@ -32,6 +32,10 @@ dev = [
     "httpx>=0.28",   # le client de test de FastAPI en a besoin
     "ruff>=0.12",
     "bandit>=1.8",
+    # Les deux notebooks (notebooks/) : explorer les données, comparer les modèles
+    "ipykernel>=7.4",     # fait tourner le code Python d'un notebook (VS Code, Jupyter)
+    "nbconvert>=7.17",    # exécute un notebook de bout en bout, en ligne de commande
+    "matplotlib>=3.11",   # les graphiques des notebooks
 ]
 
 [tool.pytest.ini_options]
