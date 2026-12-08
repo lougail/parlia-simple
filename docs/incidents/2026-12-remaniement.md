@@ -28,8 +28,9 @@ Résultat avant le correctif :
 - la question est rangée, et son ministère est créé **sans portefeuille**
   (`perimetre` vide) ;
 - **aucune ligne du journal** ne le dit ;
-- l'entraînement annonce 1 979 exemples, exactement comme avant : la question
-  a disparu sans bruit.
+- l'entraînement lit 1 983 questions écrites qui ont un portefeuille et écarte
+  celle-ci ; son journal annonce 1 979 exemples (après le retrait des
+  portefeuilles de moins de 10 questions) sans parler de la question écartée.
 
 Le script et ses sorties sont dans
 `docs/executions/2026-12-08-incident-remaniement.md`.
@@ -99,8 +100,11 @@ le problème, c'est le silence.
    `SELECT nom FROM ministere WHERE perimetre IS NULL;`
 2. Ajouter une ligne `nom;portefeuille` dans `bloc1_donnees/perimetres.csv`
    (pull request, comme tout changement).
-3. Relancer la collecte : le rangement remplit le portefeuille des ministères
-   déjà en base. La mesure retombe à 0 et l'alerte s'éteint.
+3. Relancer la collecte qui a apporté ce nom (`collecte.py` pour le fichier
+   CSV, `collecte_base_senat.py` pour la base du Sénat) : le rangement remplit
+   le portefeuille des ministères déjà en base. La mesure retombe à 0 et
+   l'alerte s'éteint. Pendant l'essai, c'est le script de reproduction qui a
+   rangé la question une seconde fois, avec la même fonction de rangement.
 4. Relancer l'entraînement : les questions du nouveau ministère reviennent
    dans les exemples.
 

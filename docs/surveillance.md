@@ -14,9 +14,9 @@ indiquée.
 | Mesure | Publiée par | Ce qu'elle dit | Alerte | Seuil et durée | Pourquoi ce seuil |
 |---|---|---|---|---|---|
 | `up` | Prometheus lui-même | 1 si le service répond, 0 sinon | `ServiceArrete` (critique) | `== 0` pendant 1 minute | Un service arrêté ne rend plus rien : une minute laisse passer un redémarrage normal. |
-| `http_requests_total{status="5xx"}` | les trois services | le nombre de réponses en erreur serveur | `ErreursServeur` (haute) | plus de 0 par seconde sur 5 minutes, pendant 2 minutes | Une erreur 5xx veut dire que le code a planté : aucune n'est normale. |
+| `http_requests_total{status="5xx"}` | les trois services | le nombre de réponses en erreur serveur | `ErreursServeur` (haute) | plus de 0 par seconde sur 5 minutes, pendant 2 minutes | Une erreur 5xx veut dire qu'un service ne peut pas répondre (plantage, base ou modèle indisponible) : aucune n'est normale. |
 | `parlia_confiance` (histogramme) | l'API du modèle | le score du premier ministère proposé | `ConfianceDuModeleBasse` (moyenne) | score moyen sur 1 heure `< 0,20` pendant 10 minutes | Mesuré sur le jeu de test : 0,438 avec le texte, 0,306 avec le titre seul. L'application accepte un titre seul, donc le seuil reste en dessous (`docs/executions/2026-12-08-base-senat-et-modele.md`). |
-| `parlia_ministeres_sans_perimetre` | l'API de données | le nombre de ministères de la base absents de `perimetres.csv` | `MinistereSansPortefeuille` (moyenne) | `> 0` pendant 1 minute | Un seul ministère sans portefeuille suffit à perdre ses questions à l'entraînement : c'est l'incident du remaniement (`docs/incidents/2026-12-remaniement.md`). |
+| `parlia_ministeres_sans_perimetre` | l'API de données | le nombre de ministères de la base sans portefeuille (`perimetre` vide) : leur nom manquait dans `perimetres.csv` à la dernière collecte | `MinistereSansPortefeuille` (moyenne) | `> 0` pendant 1 minute | Un seul ministère sans portefeuille suffit à perdre ses questions à l'entraînement : c'est l'incident du remaniement (`docs/incidents/2026-12-remaniement.md`). |
 
 Deux autres mesures servent au tableau de bord, sans alerte :
 
@@ -31,8 +31,10 @@ sont écrites dans le code (`bloc2_modele/api_modele.py`, `bloc1_donnees/api_don
 
 `parlia_ministeres_sans_perimetre` est lue dans la base à chaque passage de
 Prometheus (`Gauge.set_function`). Si la base ne répond pas, elle vaut NaN
-(« inconnue ») et `/metrics` répond quand même : l'alerte `ServiceArrete` ne
-sonne pas à tort, et le journal de l'API de données le dit.
+(« inconnue ») et `/metrics` répond quand même : la connexion abandonne après
+3 secondes (`commun/base_de_donnees.py`), avant que Prometheus ne renonce
+(10 secondes). L'alerte `ServiceArrete` ne sonne donc pas à tort pour l'API de
+données, et son journal dit que la base est injoignable.
 
 ## Pourquoi Prometheus et Grafana
 
@@ -41,8 +43,8 @@ sonne pas à tort, et le journal de l'API de données le dit.
   FastAPI a une bibliothèque toute faite pour publier les mesures HTTP.
 - **Grafana** affiche ces mesures en courbes, sans code, et lit Prometheus
   directement.
-- Les deux sont libres, gratuits, tournent dans Docker sur l'ordinateur, et
-  n'envoient aucune donnée au-dehors.
+- Les deux sont libres, gratuits, et tournent dans Docker sur l'ordinateur :
+  les mesures restent sur la machine.
 
 ## Installer
 
@@ -91,9 +93,10 @@ déclenchée dans un Prometheus jetable, la capture est dans
 
 ## Les journaux
 
-Les trois services et les scripts écrivent leur journal avec le module
-`logging` de Python, jamais avec `print`. `commun/journal.py` donne à tous le
-même format : l'heure, le niveau, le nom du service, le message.
+Les trois services et les scripts (collectes, entraînement, contrôles de la
+chaîne du modèle) écrivent leur journal avec le module `logging` de Python,
+jamais avec `print`. `commun/journal.py` donne à tous le même format :
+l'heure, le niveau, le nom du service ou du script, le message.
 
 ```
 2026-12-08 10:15:02,777 WARNING collecte 1 ministère(s) sans portefeuille, à ajouter dans perimetres.csv : Santé, solidarités et territoires
@@ -101,15 +104,17 @@ même format : l'heure, le niveau, le nom du service, le message.
 
 | Service | Nom dans le journal | Ce qu'il écrit |
 |---|---|---|
-| API de données | `api_donnees` | le démarrage ; une base injoignable (la route reçoit 503) |
+| API de données | `api_donnees` | le démarrage ; une base injoignable (la route reçoit 503) ; une base injoignable quand Prometheus lit `/metrics` (nombre de ministères sans portefeuille inconnu) |
 | API du modèle | `api_modele` | le modèle chargé ou absent ; chaque prédiction (ministère et score) ; une prédiction impossible |
 | Application | `application` | le démarrage ; une base injoignable (503) ; une API du modèle en erreur |
-| Sécurité, dans les trois | `securite` | une demande de jeton refusée |
+| Sécurité, dans les deux API | `securite` | une demande de jeton refusée |
 | Collecte | `collecte`, `collecte_base_senat` | chaque étape ; les ministères sans portefeuille ; une panne du réseau ou de la base |
 
 Ce que le journal n'écrit jamais : le titre ou le texte d'une question, une
-adresse e-mail, un nom d'utilisateur, un mot de passe ou un jeton. Des tests
-le vérifient (`tests/test_journaux.py`).
+adresse e-mail, un nom d'utilisateur, un mot de passe ou un jeton. Quand la
+base ne répond pas, il écrit le type de l'erreur, pas son message : le message
+de psycopg peut contenir un morceau de l'adresse de la base, donc du mot de
+passe. Des tests le vérifient (`tests/test_journaux.py`).
 
 Lire le journal d'un service lancé par Docker :
 

@@ -37,7 +37,12 @@ ligne = {
 print("questions rangées :", collecte.charger(pd.DataFrame([ligne])))
 ```
 
+Les commandes tournent avec l'adresse de la base de reproduction (mot de
+passe masqué) :
+
 ```
+$ export DATABASE_URL=postgresql://parlia:***@127.0.0.1:5441/parlia_csv
+
 $ PYTHONPATH=. uv run python reproduire.py
 questions rangées : 1
 
@@ -49,10 +54,18 @@ $ psql -d parlia_csv -c "SELECT q.reference, m.nom, m.perimetre FROM question q 
 
 $ uv run python -m bloc2_modele.entrainer
 2026-12-08 10:10:02,862 INFO 1979 exemples, 22 périmètres
+
+$ psql -d parlia_csv -c "SELECT count(*) FILTER (WHERE m.perimetre IS NOT NULL) AS exemples_gardes, count(*) FILTER (WHERE m.perimetre IS NULL) AS questions_ecartees FROM question q JOIN ministere m ON m.id = q.ministere_reponse_id WHERE q.nature = 'QE'"
+ exemples_gardes | questions_ecartees
+-----------------+--------------------
+            1983 |                  1
+(1 row)
 ```
 
-Aucune ligne de journal pendant la collecte. L'entraînement compte 1 979
-exemples, comme avant l'ajout : la question est écartée sans bruit.
+Aucune ligne de journal pendant la collecte. La requête de l'entraînement
+garde 1 983 questions écrites et écarte celle-ci ; l'entraînement retire
+ensuite les portefeuilles de moins de 10 questions et annonce 1 979 exemples.
+Son journal ne dit rien de la question écartée : elle disparaît sans bruit.
 
 ## 2. Les tests, avant et après le correctif
 
@@ -71,6 +84,9 @@ FAILED tests/test_remaniement.py::test_une_alerte_sonne_quand_un_ministere_n_a_p
 7 failed, 1 passed, 1 warning in 0.64s
 ```
 
+Après la relecture, le dernier test a été renommé `test_la_regle_d_alerte_existe` :
+il vérifie que la règle est écrite. Qu'elle sonne, c'est la partie 4.
+
 Le test qui passe déjà vérifie que la collecte se tait quand tous les noms
 sont connus : c'était déjà vrai.
 
@@ -85,6 +101,8 @@ Au commit `98478c1` (le correctif) :
 Le même script, sur la base `parlia` :
 
 ```
+$ export DATABASE_URL=postgresql://parlia:***@127.0.0.1:5441/parlia
+
 $ PYTHONPATH=. uv run python reproduire.py
 2026-12-08 10:15:02,777 WARNING collecte 1 ministère(s) sans portefeuille, à ajouter dans perimetres.csv : Santé, solidarités et territoires
 questions rangées : 1
@@ -105,7 +123,19 @@ $ docker run -d --name parlia-essai-prometheus -p 127.0.0.1:9095:9090 \
 ```
 
 `prometheus-essai.yml` reprend `monitoring/prometheus.yml` avec une seule
-cible, `host.docker.internal:8731`.
+cible, l'API lancée sur le poste :
+
+```yaml
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+rule_files:
+  - alertes.yml
+scrape_configs:
+  - job_name: api-donnees
+    static_configs:
+      - targets: ["host.docker.internal:8731"]
+```
 
 À 10 h 15, le journal de l'API :
 
@@ -121,7 +151,7 @@ $ curl -s localhost:8731/metrics | grep parlia_ministeres
 # TYPE parlia_ministeres_sans_perimetre gauge
 parlia_ministeres_sans_perimetre 1.0
 
-$ curl -s localhost:9095/api/v1/alerts
+$ curl -s localhost:9095/api/v1/alerts | python3 -m json.tool
 {
   "status": "success",
   "data": {
@@ -144,12 +174,17 @@ $ curl -s localhost:9095/api/v1/alerts
   }
 }
 
-$ curl -s 'localhost:9095/api/v1/rules?type=alert'   (nom, état, santé de chaque règle)
+$ curl -s 'localhost:9095/api/v1/rules?type=alert' | python3 -c "import sys, json; d = json.load(sys.stdin); [print(r['name'], r['state'], r.get('health')) for g in d['data']['groups'] for r in g['rules']]"
 ServiceArrete inactive ok
 ErreursServeur inactive ok
 ConfianceDuModeleBasse inactive ok
 MinistereSansPortefeuille firing ok
 ```
+
+`json.tool` écrit les accents en `\u00e8` ; ils sont rétablis ici pour la
+lecture. Après la relecture, le texte d'aide de la mesure est devenu « Nombre
+de ministères de la base sans portefeuille (perimetre vide) » ; la mesure et
+sa valeur n'ont pas changé.
 
 `activeAt` est en heure UTC : 09 h 15 UTC, soit 10 h 15 à Paris. L'alerte
 est passée à « firing » une minute plus tard, comme le veut `for: 1m`.
@@ -188,6 +223,7 @@ parlia_ministeres_sans_perimetre 0.0
 $ curl -s localhost:9095/api/v1/alerts
 {"status":"success","data":{"alerts":[]}}
 
+$ curl -s 'localhost:9095/api/v1/rules?type=alert' | python3 -c "import sys, json; d = json.load(sys.stdin); [print(r['name'], r['state'], r.get('health')) for g in d['data']['groups'] for r in g['rules']]"
 ServiceArrete inactive ok
 ErreursServeur inactive ok
 ConfianceDuModeleBasse inactive ok
