@@ -123,10 +123,21 @@ copié depuis le navigateur, il ne sert pas à appeler les API.
 **La surveillance** :
 
 - chaque service publie ses mesures sur `/metrics` ;
-- **Prometheus** les lit toutes les 15 secondes, et vérifie trois alertes
+- **Prometheus** les lit toutes les 15 secondes, et vérifie quatre alertes
   (`monitoring/alertes.yml`) : un service arrêté, des erreurs 5xx, un modèle
-  dont le score moyen baisse ;
-- **Grafana** les affiche dans le tableau de bord « ParlIA · surveillance ».
+  dont le score moyen baisse, un ministère sans portefeuille ;
+- **Grafana** les affiche dans le tableau de bord « ParlIA · surveillance » ;
+- chaque service écrit son **journal** (`logging`, même format partout, défini
+  dans `commun/journal.py`) : démarrage, base injoignable, prédiction, jeton
+  refusé. Jamais le titre d'une question, un e-mail ni un mot de passe.
+
+Chaque mesure, son seuil et son alerte, l'installation et l'usage :
+`docs/surveillance.md`.
+
+**Un incident corrigé** : après un remaniement, les questions d'un nouveau
+ministère étaient écartées de l'entraînement sans que rien ne le dise. La
+collecte prévient maintenant, et l'alerte `MinistereSansPortefeuille` sonne
+(ticket #4, `docs/incidents/2026-12-remaniement.md`).
 
 ## La sécurité, la même dans les trois blocs
 
@@ -265,7 +276,7 @@ code du modèle ou `perimetres.csv` change. Le détail : `docs/chaine-du-modele.
 - La formule d'ouverture n'est pas reconnue dans 1,4 % des textes : ils restent
   entiers.
 - Le découpage 80/20 est tiré au hasard, pas dans le temps.
-- Les alertes s'affichent dans Prometheus et Grafana, sans envoi de message.
+- Les alertes s'affichent dans Prometheus, sans envoi de message.
 - La connexion ne bloque pas un compte après plusieurs échecs.
 - Après un nouvel entraînement, l'API du modèle doit être redémarrée :
   `docker compose restart api-modele`.
