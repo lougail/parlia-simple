@@ -16,6 +16,7 @@ pour les API, « application » pour le cookie de l'application web. Un cookie
 copié depuis le navigateur ne peut donc pas servir à appeler les API.
 """
 
+import logging
 import os
 import secrets
 from datetime import UTC, datetime, timedelta
@@ -23,6 +24,8 @@ from datetime import UTC, datetime, timedelta
 import jwt
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
+
+log = logging.getLogger("securite")
 
 ALGORITHME = "HS256"
 DUREE_DU_JETON = timedelta(minutes=30)
@@ -90,6 +93,8 @@ def obtenir_un_jeton(formulaire: OAuth2PasswordRequestForm = Depends()) -> dict:
     bon_nom = memes_textes(formulaire.username, os.environ["API_UTILISATEUR"])
     bon_mot_de_passe = memes_textes(formulaire.password, os.environ["API_MOT_DE_PASSE"])
     if not (bon_nom and bon_mot_de_passe):
+        # Ni le nom essayé ni le mot de passe : seulement le fait qu'un essai a échoué.
+        log.warning("Demande de jeton refusée : nom ou mot de passe incorrect")
         raise HTTPException(status_code=401, detail="Nom ou mot de passe incorrect")
     # « bearer » est le type de jeton défini par OAuth2, pas un mot de passe.
     return {"access_token": creer_jeton(formulaire.username), "token_type": "bearer"}  # nosec B105

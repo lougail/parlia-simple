@@ -4,14 +4,24 @@ Lancement :  uv run --env-file .env uvicorn bloc1_donnees.api_donnees:app --port
 Documentation interactive : http://localhost:8000/docs
 
 Chaque route de données demande un jeton JWT (voir commun/securite.py).
+
+Le journal dit quand l'API démarre et quand la base ne répond pas.
 """
 
-from fastapi import Depends, FastAPI, HTTPException, Query
+import logging
+
+import psycopg
+from fastapi import Depends, FastAPI, HTTPException, Query, Request
+from fastapi.responses import JSONResponse
 from prometheus_fastapi_instrumentator import Instrumentator
 from psycopg.rows import dict_row
 
 from commun.base_de_donnees import connexion
+from commun.journal import configurer_le_journal
 from commun.securite import router, verifier_jeton
+
+configurer_le_journal()
+log = logging.getLogger("api_donnees")
 
 app = FastAPI(
     title="ParlIA · API de données",
@@ -19,6 +29,7 @@ app = FastAPI(
 )
 app.include_router(router)  # ajoute la route POST /token
 Instrumentator().instrument(app).expose(app)  # ajoute la route /metrics pour Prometheus
+log.info("API de données démarrée")
 
 REQUETE_QUESTIONS = """
     SELECT q.reference, q.titre, q.date_publication, m.nom AS ministere_reponse, m.perimetre
@@ -37,6 +48,13 @@ REQUETE_UNE_QUESTION = """
     LEFT JOIN ministere AS reponse ON reponse.id = q.ministere_reponse_id
     WHERE q.reference = %(reference)s
 """
+
+
+@app.exception_handler(psycopg.OperationalError)
+def base_injoignable(request: Request, erreur: psycopg.OperationalError) -> JSONResponse:
+    """La base ne répond pas : on le note dans le journal, et le client reçoit 503."""
+    log.error("Connexion à la base impossible sur %s : %s", request.url.path, erreur)
+    return JSONResponse(status_code=503, content={"detail": "La base ne répond pas"})
 
 
 def lire_questions(limite: int, perimetre: str | None) -> list[dict]:
