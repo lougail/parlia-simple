@@ -16,36 +16,34 @@ def test_retirer_la_formule_classique():
 
 def test_retirer_la_formule_avec_madame_et_un_titre_long():
     texte = (
-        "Mme Anne Martin-Durand appelle l'attention de Mme la ministre déléguée auprès "
+        "Mme Jeanne Exemple-Essai appelle l'attention de Mme la ministre déléguée auprès "
         "du ministre de l'économie, chargée des PME, au sujet du prix de l'énergie."
     )
     assert retirer_la_formule(texte) == "du prix de l'énergie."
 
 
 def test_retirer_la_formule_avec_si():
-    texte = (
-        "M. Paul Leroy demande à M. le ministre d'État, ministre de l'intérieur, si la loi change."
-    )
+    texte = "M. Jean Exemple demande à M. le ministre d'État, ministre de l'intérieur, si la loi change."
     assert retirer_la_formule(texte) == "la loi change."
 
 
 def test_retirer_la_formule_apres_une_phrase_d_introduction():
     texte = (
-        "Sa question écrite du 4 août 2016 n'ayant pas obtenu de réponse, M. Paul Leroy "
+        "Sa question écrite du 4 août 2016 n'ayant pas obtenu de réponse, M. Jean Exemple "
         "attire l'attention de M. le ministre de la culture sur les musées."
     )
     assert retirer_la_formule(texte) == "les musées."
 
 
 def test_le_ministre_ne_reste_pas_dans_le_texte():
-    texte = "Mme Anne Martin interroge Mme la ministre de la culture sur les bibliothèques."
+    texte = "Mme Jeanne Exemple interroge Mme la ministre de la culture sur les bibliothèques."
     assert "culture" not in retirer_la_formule(texte)
-    assert "Martin" not in retirer_la_formule(texte)
+    assert "Exemple" not in retirer_la_formule(texte)
 
 
 def test_retirer_la_formule_avec_que():
     texte = (
-        "M. Paul Leroy expose à M. le ministre de l'intérieur que les communes rurales "
+        "M. Jean Exemple expose à M. le ministre de l'intérieur que les communes rurales "
         "manquent de gendarmes."
     )
     assert retirer_la_formule(texte) == "les communes rurales manquent de gendarmes."
@@ -54,7 +52,7 @@ def test_retirer_la_formule_avec_que():
 def test_retirer_la_formule_avec_qu_apostrophe():
     for apostrophe in ["'", "’"]:
         texte = (
-            f"Mme Anne Martin rappelle à Mme la ministre de la culture qu{apostrophe}en vertu "
+            f"Mme Jeanne Exemple rappelle à Mme la ministre de la culture qu{apostrophe}en vertu "
             "du code du patrimoine, les églises sont protégées."
         )
         assert retirer_la_formule(texte).startswith("en vertu du code du patrimoine")
@@ -63,14 +61,14 @@ def test_retirer_la_formule_avec_qu_apostrophe():
 def test_que_coupe_avant_un_sur_place_dans_le_sujet():
     # Avant, la coupe tombait sur le « sur » du sujet, et en perdait le début.
     texte = (
-        "M. Paul Leroy expose à M. le ministre du travail que le code du travail "
+        "M. Jean Exemple expose à M. le ministre du travail que le code du travail "
         "reste muet sur les astreintes."
     )
     assert retirer_la_formule(texte) == "le code du travail reste muet sur les astreintes."
 
 
 def test_un_mot_qui_commence_par_que_n_ouvre_pas_le_sujet():
-    texte = "M. Paul Leroy interroge M. le ministre quelles mesures sur les gares."
+    texte = "M. Jean Exemple interroge M. le ministre quelles mesures sur les gares."
     assert retirer_la_formule(texte) == "les gares."
 
 
