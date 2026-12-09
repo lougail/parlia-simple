@@ -20,7 +20,8 @@ Sénat restauré, qu'on lit sans jamais le modifier).
 ```sql
 SELECT reference, titre, txtque AS texte, natquecod AS nature,
        datejodepot::date AS date_publication,
-       mindepotlib AS ministere_depot, minreplib1 AS ministere_reponse
+       mindepotlib AS ministere_depot, minreplib1 AS ministere_reponse,
+       refquerappelee AS reference_rappelee
 FROM questions.tam_questions
 WHERE natquecod = 'QE'
   AND datejodepot >= '2017-01-01'
@@ -28,10 +29,13 @@ WHERE natquecod = 'QE'
 ORDER BY datejodepot, reference;
 ```
 
-- **Sélection** : 7 colonnes sur 58. Le texte complet (`txtque`) est la raison
+- **Sélection** : 8 colonnes sur 58. Le texte complet (`txtque`) est la raison
   d'être de cette source. Chaque colonne prend le nom qu'elle a dans la table
   `question` de ParlIA (`AS`), pour que le script range les lignes sans les
   renommer. `::date` enlève l'heure, toujours à minuit dans le dump.
+  `refquerappelee` n'est remplie que pour une question de rappel : le
+  nettoyage écarte ces questions, puis la colonne
+  (`docs/collecte-et-nettoyage.md`, « Les questions de rappel »).
 - **Ce qui n'est pas sélectionné** : l'auteur (matricule, nom, prénom,
   circonscription…) et son groupe politique. Le projet n'en a pas besoin : il
   ne collecte pas ces colonnes (RGPD, minimisation). Un test

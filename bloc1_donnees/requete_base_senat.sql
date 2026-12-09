@@ -5,14 +5,17 @@
 -- Le dump range ses tables dans le schéma « questions » : on l'écrit devant
 -- le nom de la table, pour savoir où la requête cherche en la lisant.
 --
--- Sélection : 7 colonnes sur les 58 de la table tam_questions.
+-- Sélection : 8 colonnes sur les 58 de la table tam_questions.
 --   - reference, titre : la question et sa clé, la même que dans le fichier CSV ;
 --   - txtque : le texte complet de la question. C'est la raison d'être de cette
 --     source : le fichier CSV ne donne que le titre ;
 --   - natquecod : la nature (QE pour une question écrite) ;
 --   - datejodepot : la date de publication au Journal officiel ;
 --   - mindepotlib, minreplib1 : le ministère de dépôt et celui qui a répondu
---     en premier. C'est ce dernier que le modèle apprend.
+--     en premier. C'est ce dernier que le modèle apprend ;
+--   - refquerappelee : la référence de la question rappelée, remplie seulement
+--     pour une question de rappel. Le nettoyage écarte ces questions
+--     (collecte.py, nettoyer_les_lignes), comme pour le fichier CSV.
 -- Chaque colonne reçoit le nom qu'elle a dans la table « question » de ParlIA
 -- (AS ...) : le script range les lignes sans avoir à les renommer.
 --
@@ -49,7 +52,8 @@ SELECT
     natquecod AS nature,
     datejodepot::date AS date_publication,
     mindepotlib AS ministere_depot,
-    minreplib1 AS ministere_reponse
+    minreplib1 AS ministere_reponse,
+    refquerappelee AS reference_rappelee
 FROM questions.tam_questions
 WHERE natquecod = 'QE'
   AND datejodepot >= '2017-01-01'

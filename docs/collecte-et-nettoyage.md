@@ -161,14 +161,50 @@ sources »). Chaque commande peut se relancer.
 | Règle | Où | Pourquoi |
 |---|---|---|
 | Lire le fichier en Windows-1252, séparé par des points-virgules | `telecharger()` | C'est le format du Sénat. En UTF-8, les accents seraient faux |
-| Garder 7 colonnes sur 21 (fichier) ou sur 58 (base) | `COLONNES`, `requete_base_senat.sql` | On ne garde que ce qui sert. Jamais l'auteur ni son groupe politique (RGPD, minimisation) |
+| Lire 8 colonnes sur 21 (fichier) ou sur 58 (base), en ranger 7 | `COLONNES`, `requete_base_senat.sql` | On ne garde que ce qui sert. Jamais l'auteur ni son groupe politique (RGPD, minimisation). La huitième, la référence de la question rappelée, ne sert qu'à écarter les rappels |
 | Donner aux colonnes le nom de la base (`reference`, `titre`…) | `nettoyer()`, `AS` dans la requête | Les deux sources arrivent sous la même forme |
 | Enlever les espaces au début et à la fin | `nettoyer_les_lignes()` | La base du Sénat écrit parfois « Intérieur » avec une espace à la fin : sans cette règle, ce serait un autre ministère |
 | Une case vide ou faite d'espaces devient `None` | `nettoyer_les_lignes()` | PostgreSQL la range en `NULL`, la valeur « absente » |
 | Écarter une ligne sans référence ou sans titre | `nettoyer_les_lignes()` | Sans référence, pas de clé ; sans titre, rien à apprendre |
+| Écarter une question de rappel | `nettoyer_les_lignes()` | Elle reprend une question restée sans réponse (voir ci-dessous) |
 | Une référence en double ne garde que sa première ligne | `nettoyer_les_lignes()` | La référence est la clé primaire |
 | Les dates au format date, sans l'heure | `::date` dans la requête | L'heure est toujours minuit dans le dump |
 | Ranger chaque nom de ministère dans un périmètre | `perimetres.csv`, `id_du_ministere()` | Voir ci-dessous |
+
+### Les questions de rappel
+
+Quand une question écrite reste sans réponse, son auteur peut la redéposer :
+c'est une **question de rappel**. Elle a le même titre que la question
+d'origine, et son texte se contente de la citer (« … rappelle les termes de sa
+question n° … sous le titre … »). Les deux sources la reconnaissent de la
+même façon : la référence de la question rappelée est remplie
+(`refquerappelee` dans la base du Sénat, « Référence de la question
+rappelée » dans le fichier CSV). Le motif du texte, lui, ne suffit pas : il
+rate 29 rappels et en voit 5 de trop.
+
+Le 9 décembre 2026 : 5 950 des 53 505 questions écrites depuis 2017 de la base
+du Sénat sont des rappels, dont 3 799 ont une réponse ; 493 des 4 132
+questions écrites du fichier CSV.
+
+**Le choix : les écarter à la collecte.** On aurait pu les garder avec une
+colonne de plus et les écarter à l'entraînement. Les écarter dès le nettoyage
+est plus simple et pareil pour les deux sources : une seule règle, dans
+`nettoyer_les_lignes()`, et le modèle de données ne change pas. Ce qu'on perd
+ne sert à rien : un rappel n'apporte aucun mot nouveau au modèle, presque
+toujours la même réponse que la question d'origine (99,9 % des paires
+répondues ont le même périmètre), et, au tirage au hasard, il peut tomber dans
+le test pendant que sa question d'origine est dans l'apprentissage. L'API de
+données ne sert plus les rappels non plus : la question d'origine, avec le
+même titre, y est.
+
+Une base remplie avant le 9 décembre 2026 garde les rappels déjà rangés : la
+collecte ajoute et met à jour, elle n'efface jamais. Pour repartir d'une base
+propre, vider une fois les questions, puis relancer les deux collectes
+(`proposition_service_ia` d'abord, à cause de sa clé étrangère) :
+
+```bash
+docker compose exec -T db psql -U parlia -d parlia -c "DELETE FROM proposition_service_ia" -c "DELETE FROM question"
+```
 
 ### Les doublons entre sources
 

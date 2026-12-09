@@ -113,7 +113,8 @@ def fausse_base_du_senat():
             """
             CREATE TABLE questions.tam_questions (
                 reference TEXT, titre TEXT, txtque TEXT, natquecod TEXT,
-                datejodepot TIMESTAMP, mindepotlib TEXT, minreplib1 TEXT, nom TEXT
+                datejodepot TIMESTAMP, mindepotlib TEXT, minreplib1 TEXT, nom TEXT,
+                refquerappelee TEXT
             )
             """
         )
@@ -121,21 +122,24 @@ def fausse_base_du_senat():
             """
             INSERT INTO questions.tam_questions VALUES
             ('SEQTEST3', 'Gare fermée', 'M. X attire l''attention sur la gare.', 'QE',
-             '2099-01-03', 'Transports ', 'Transports ', 'Auteur inventé'),
+             '2099-01-03', 'Transports ', 'Transports ', 'Auteur inventé', NULL),
             ('SEQTEST4', 'Question orale', 'Un texte', 'QOSD',
-             '2099-01-03', 'Transports', 'Transports', 'Auteur inventé'),
+             '2099-01-03', 'Transports', 'Transports', 'Auteur inventé', NULL),
             ('SEQTEST5', 'Trop ancienne', 'Un texte', 'QE',
-             '2016-12-31', 'Transports', 'Transports', 'Auteur inventé')
+             '2016-12-31', 'Transports', 'Transports', 'Auteur inventé', NULL),
+            ('SEQTEST6', 'Gare fermée', 'M. X rappelle les termes de sa question', 'QE',
+             '2099-06-03', 'Transports', 'Transports', 'Auteur inventé', 'SEQTEST3')
             """
         )
     yield os.environ["DATABASE_URL"]
     with connexion() as conn:
         conn.execute("DROP SCHEMA questions CASCADE")
-        conn.execute("DELETE FROM question WHERE reference IN ('SEQTEST4', 'SEQTEST5')")
+        conn.execute("DELETE FROM question WHERE reference IN ('SEQTEST4', 'SEQTEST5', 'SEQTEST6')")
 
 
 def test_collecter_la_base_du_senat(base_propre, fausse_base_du_senat):
-    # Seule la question écrite depuis 2017 est gardée : ni l'orale, ni l'ancienne.
+    # Seule la question écrite depuis 2017 est gardée : ni l'orale, ni l'ancienne,
+    # ni la question de rappel.
     assert collecte_base_senat.collecter(fausse_base_du_senat) == 1
     une = api_donnees.lire_une_question("SEQTEST3")
     assert une["ministere_reponse"] == "Transports"  # l'espace en trop est parti

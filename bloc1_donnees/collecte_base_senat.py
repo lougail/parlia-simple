@@ -45,6 +45,7 @@ COLONNES = [
     "date_publication",
     "ministere_depot",
     "ministere_reponse",
+    "reference_rappelee",
 ]
 
 
