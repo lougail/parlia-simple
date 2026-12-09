@@ -1,15 +1,34 @@
 # Les API de ParlIA
 
-ParlIA a trois services qui répondent en HTTP (le protocole du web). Deux
-sont des API (Application Programming Interface : une interface que d'autres
-programmes appellent, ici en JSON, un format de texte pour des objets) ; le troisième est l'application web, qui
-répond en pages HTML (le langage des pages web). Ce document décrit chaque point d'entrée, ses
-paramètres et ses réponses, et les règles d'authentification.
+ParlIA a trois services qui répondent en HTTP, le protocole du web :
 
-Les trois sont écrits avec FastAPI, qui décrit chaque service au format
-OpenAPI 3.1, le standard de description des API REST (des API où chaque
-adresse est une ressource, lue ou changée par les verbes HTTP : GET, POST…). Ces descriptions sont
-gardées dans `docs/openapi/`, produites par le code (voir la dernière section).
+- deux API, qui répondent en JSON ;
+- l'application web, qui répond en pages HTML.
+
+Cette page décrit chaque point d'entrée, ses paramètres et ses réponses, puis
+les règles d'authentification.
+
+Les trois services sont écrits avec FastAPI. FastAPI décrit chaque service au
+format OpenAPI 3.1. Ces descriptions sont gardées dans `docs/openapi/`, et
+produites par le code (voir la dernière section).
+
+## Les mots utilisés dans cette page
+
+| Mot | Ce qu'il veut dire |
+|---|---|
+| API (Application Programming Interface) | Une interface que d'autres programmes appellent |
+| API REST | Une API où chaque adresse est une ressource, lue ou changée par les verbes HTTP : GET pour lire, POST pour envoyer |
+| JSON | Un format de texte pour décrire des objets, par exemple `{"statut": "ok"}` |
+| HTML | Le langage des pages web |
+| OpenAPI | Le standard qui décrit une API REST : ses routes, leurs paramètres et leurs réponses |
+| Route | Une adresse du service, avec son verbe, par exemple `GET /questions` |
+| Port | Le numéro qui distingue les services sur un même ordinateur |
+| Jeton JWT (JSON Web Token) | Un jeton signé. Il dit à qui il appartient et jusqu'à quand il vaut |
+| En-tête | Une information envoyée avec une requête HTTP, à côté de son contenu |
+| Cookie | Une petite donnée que le navigateur garde et renvoie au site à chaque page |
+| Empreinte bcrypt | Le résultat d'un calcul à sens unique sur le mot de passe. On ne peut pas retrouver le mot de passe à partir d'elle |
+| Code de réponse | Le nombre que rend le service : 200 tout va bien, 303 aller à une autre page, 401 non authentifié, 404 introuvable, 422 paramètre invalide, 429 trop d'essais, 503 service indisponible |
+| Prometheus | L'outil de surveillance qui lit les mesures des services |
 
 ## L'architecture
 
@@ -26,13 +45,14 @@ flowchart LR
 
 Le même schéma, en texte :
 
-1. un programme client appelle l'API de données avec un jeton ; elle lit les
+1. un programme client appelle l'API de données avec un jeton. Elle lit les
    questions dans PostgreSQL ;
-2. le navigateur parle à l'application avec un cookie de session ;
-   l'application lit les comptes et l'historique dans PostgreSQL ;
+2. le navigateur parle à l'application avec un cookie de session.
+   L'application lit les comptes et l'historique dans PostgreSQL ;
 3. pour proposer des ministères, l'application appelle l'API du modèle avec
-   un jeton, côté serveur ; le prototype Streamlit fait de même ;
-4. l'API du modèle lit le modèle entraîné dans le fichier `modele/modele.joblib`.
+   un jeton, côté serveur. Le prototype Streamlit fait de même ;
+4. l'API du modèle lit le modèle entraîné dans le fichier
+   `modele/modele.joblib`.
 
 | Service | Code | Port avec Docker Compose | Schéma OpenAPI |
 |---|---|---|---|
@@ -47,23 +67,22 @@ schéma sur `/openapi.json`.
 
 ### Les deux API : un jeton JWT
 
-Un JWT (JSON Web Token) est un jeton signé : il dit qui l'a demandé et
-jusqu'à quand il vaut. Le code est dans `commun/securite.py`, partagé par les
-deux API.
+Le code est dans `commun/securite.py`, partagé par les deux API.
 
 1. Le client envoie son nom et son mot de passe à `POST /token`, en
    formulaire (`username`, `password`). Ce sont ceux du compte de service,
    lus dans `API_UTILISATEUR` et `API_MOT_DE_PASSE`.
 2. Si les deux sont bons, l'API rend `{"access_token": "<jeton>", "token_type": "bearer"}`.
-   Sinon : 401, « Nom ou mot de passe incorrect », sans dire lequel est faux.
-   Après cinq échecs d'affilée pour un même nom, depuis une même adresse :
-   429 pendant 15 minutes (voir « Le blocage après cinq échecs »).
+   Sinon, elle rend 401, « Nom ou mot de passe incorrect », sans dire lequel
+   est faux. Après cinq échecs d'affilée pour un même nom, depuis une même
+   adresse, elle rend 429 pendant 15 minutes (voir « Le blocage après cinq
+   échecs »).
 3. Le client met le jeton dans l'en-tête de chaque appel :
    `Authorization: Bearer <jeton>`.
-4. L'API vérifie le jeton avant de répondre. Sinon : 401, « Jeton absent,
-   invalide ou expiré ».
+4. L'API vérifie le jeton avant de répondre. S'il n'est pas bon, elle rend
+   401, « Jeton absent, invalide ou expiré ».
 
-Les règles du jeton :
+**Les règles du jeton.**
 
 | Règle | Valeur | Où |
 |---|---|---|
@@ -72,36 +91,43 @@ Les règles du jeton :
 | Audience (`aud`) | `api` pour les deux API | lignes 50 et 67 |
 | Champs exigés | `sub` (à qui il appartient) et `exp` | ligne 68 |
 
-Le même jeton vaut pour les deux API, car elles partagent le secret. Les
-routes `/sante`, `/token`, `/metrics`, `/docs` et `/openapi.json` ne demandent
-pas de jeton.
+**Un jeton pour les deux API.** Le même jeton vaut pour les deux, car elles
+partagent le secret.
 
-Dans `/docs`, le bouton « Authorize » demande le nom et le mot de passe, puis
-ajoute le jeton à chaque essai.
+**Les routes sans jeton.** `/sante`, `/token`, `/metrics`, `/docs` et
+`/openapi.json` ne demandent pas de jeton.
+
+**Dans `/docs`.** Le bouton « Authorize » demande le nom et le mot de passe,
+puis ajoute le jeton à chaque essai.
 
 ### L'application : un cookie de session
 
 1. La personne envoie son email et son mot de passe à `POST /connexion`. Le
-   mot de passe est vérifié contre son empreinte bcrypt, dans la table `utilisateur`.
-2. Si c'est bon, l'application pose le cookie `session` : un jeton JWT
-   d'audience `application`, valable 30 minutes, `HttpOnly` et
-   `SameSite=Lax`, et `Secure` si `COOKIE_SECURISE=1`. Sinon : 401, « Email
-   ou mot de passe incorrect. », que l'email existe ou non. Après cinq échecs
-   d'affilée pour un même email, depuis une même adresse : 429 pendant 15
-   minutes.
-3. Chaque page lit ce cookie. Sans cookie valable : retour à `/connexion`.
+   mot de passe est vérifié contre son empreinte bcrypt, dans la table
+   `utilisateur`.
+2. Si c'est bon, l'application pose le cookie `session`. C'est un jeton JWT
+   d'audience `application`, valable 30 minutes. Il est `HttpOnly` (le
+   JavaScript de la page ne peut pas le lire) et `SameSite=Lax`, et `Secure`
+   si `COOKIE_SECURISE=1`. Sinon, l'application rend 401, « Email ou mot de
+   passe incorrect. », que l'email existe ou non. Après cinq échecs
+   d'affilée pour un même email, depuis une même adresse, elle rend 429
+   pendant 15 minutes.
+3. Chaque page lit ce cookie. Sans cookie valable, la personne revient à
+   `/connexion`.
 
-Un jeton d'audience `application` ne sert pas pour les API, et un jeton
-d'audience `api` ne sert pas de cookie : un cookie copié depuis le navigateur
-ne donne pas accès aux API.
+**Le cookie ne donne pas accès aux API.** Un jeton d'audience `application`
+ne sert pas pour les API. Un jeton d'audience `api` ne sert pas de cookie.
+Un cookie copié depuis le navigateur ne donne donc pas accès aux API.
 
-Les comptes se créent en ligne de commande, pas par le web :
+**Les comptes se créent en ligne de commande, pas par le web :**
 `uv run --env-file .env python -m bloc3_application.comptes <email>`.
 
 ### Le blocage après cinq échecs
 
-Sans lui, un programme pourrait essayer des mots de passe en série jusqu'à
-tomber sur le bon. Le code est dans `commun/blocage.py`, partagé par
+**Pourquoi.** Sans lui, un programme pourrait essayer des mots de passe en
+série jusqu'à tomber sur le bon.
+
+**Où.** Le code est dans `commun/blocage.py`. Il est partagé par
 `POST /token` des deux API et `POST /connexion` de l'application.
 
 | Règle | Valeur |
@@ -115,11 +141,14 @@ tomber sur le bon. Le code est dans `commun/blocage.py`, partagé par
 | La remise à zéro | Une connexion réussie du même couple avant le cinquième échec ; ou 15 minutes sans essai |
 | Un identifiant qui n'existe pas | Il se bloque de la même façon : la réponse ne dit pas si le compte existe |
 
-Un mot de passe juste remet le compteur à zéro : un client qui donne le bon
-mot de passe à chaque appel ne se bloque pas. C'est le cas de l'application,
-qui demande un jeton neuf à l'API du modèle à chaque question. Et comme elle
-appelle depuis sa propre adresse, les mots de passe faux d'un intrus ne la
-bloquent pas, et ses jetons ne remettent pas le compteur de l'intrus à zéro.
+**Un client honnête ne se bloque pas.** Un mot de passe juste remet le
+compteur à zéro. Un client qui donne le bon mot de passe à chaque appel ne
+se bloque donc pas. C'est le cas de l'application, qui demande un jeton neuf
+à l'API du modèle à chaque question.
+
+**Un intrus ne bloque pas l'application.** Elle appelle depuis sa propre
+adresse. Les mots de passe faux d'un intrus ne la bloquent donc pas, et ses
+jetons ne remettent pas le compteur de l'intrus à zéro.
 
 Exemple réel, le 9 décembre 2026, après cinq mots de passe faux
 (`docs/executions/2026-12-09-blocage-des-connexions.md`) :
@@ -134,21 +163,25 @@ retry-after: 900
 {"detail":"Trop d'échecs pour ce nom. Réessayez plus tard."}
 ```
 
-Les limites assumées : le compteur vit dans la mémoire de chaque service (il
-repart de zéro au redémarrage, et chaque service a le sien) ; derrière un
-serveur mandataire, tous les appelants ont la même adresse, et un intrus qui
-change d'adresse recommence à zéro ; plus de cinq demandes justes du même
-appelant au même instant, et la sixième est refusée à tort ; la mémoire suit
-10 000 couples au plus : pleine, elle oublie le plus ancien essai non
-bloqué, jamais un blocage en cours, et ne refuse un nouveau couple (429)
-que si elle ne tient que des blocages ; une attaque répartie sur beaucoup
-d'adresses n'est pas freinée. Le détail est dans `docs/securite-owasp.md`.
+**Les limites assumées.** Le détail est dans `docs/securite-owasp.md`.
+
+- Le compteur vit dans la mémoire de chaque service. Il repart de zéro au
+  redémarrage, et chaque service a le sien.
+- Derrière un serveur mandataire (un serveur qui reçoit les appels à la
+  place des services), tous les appelants ont la même adresse.
+- Un intrus qui change d'adresse recommence à zéro.
+- Si le même appelant envoie plus de cinq demandes justes au même instant,
+  la sixième est refusée à tort.
+- La mémoire suit 10 000 couples au plus. Pleine, elle oublie le plus ancien
+  essai non bloqué, jamais un blocage en cours. Elle ne refuse un nouveau
+  couple (429) que si elle ne tient que des blocages.
+- Une attaque répartie sur beaucoup d'adresses n'est pas freinée.
 
 ## L'API de données
 
-Elle sert les questions du Sénat rangées dans la base : les questions écrites
-(`QE`), mais aussi les questions orales (`QOSD`) et d'actualité au Gouvernement
-(`QG`) que le fichier CSV apporte.
+**Ce qu'elle sert.** Les questions du Sénat rangées dans la base : les
+questions écrites (`QE`), mais aussi les questions orales (`QOSD`) et
+d'actualité au Gouvernement (`QG`) que le fichier CSV apporte.
 
 | Méthode et route | Jeton | Paramètres | Réponses |
 |---|---|---|---|
@@ -158,16 +191,19 @@ Elle sert les questions du Sénat rangées dans la base : les questions écrites
 | `GET /questions/{reference}` | oui | `reference` dans l'adresse, par exemple `SEQ26111083G` | 200 une question ; 401 ; 404 « Question introuvable » ; 503 |
 | `GET /metrics` | non | aucun | 200 les mesures pour Prometheus, en texte |
 
-`GET /questions` rend les questions les plus récentes d'abord ; à date
-égale, dans l'ordre des références, pour qu'une page et la suivante ne se
-recouvrent jamais. Pour lire toute la base, page par page : `decalage=0`,
-puis `decalage=100`, `decalage=200`… avec `limite=100`, jusqu'à une liste
-vide. Chaque
-question a cinq champs : `reference`, `titre`, `date_publication`,
-`ministere_reponse` (le nom du ministère qui a répondu) et `perimetre` (son
-périmètre). `GET /questions/{reference}` en rend trois de plus : `nature`
-(QE pour une question écrite), `url` (la page du Sénat) et `ministere_depot`.
-Le texte de la question n'est rendu par aucune route.
+**L'ordre.** `GET /questions` rend les questions les plus récentes d'abord.
+À date égale, elles suivent l'ordre des références. Ainsi, une page et la
+suivante ne se recouvrent jamais.
+
+**Lire toute la base.** On lit page par page, avec `limite=100` :
+`decalage=0`, puis `decalage=100`, `decalage=200`… jusqu'à une liste vide.
+
+**Les champs rendus.** Chaque question de `GET /questions` a cinq champs :
+`reference`, `titre`, `date_publication`, `ministere_reponse` (le nom du
+ministère qui a répondu) et `perimetre` (son périmètre).
+`GET /questions/{reference}` en rend trois de plus : `nature` (QE pour une
+question écrite), `url` (la page du Sénat) et `ministere_depot`. Le texte de
+la question n'est rendu par aucune route.
 
 Exemple réel, le 8 décembre 2026, avant le paramètre `decalage`
 (`docs/executions/2026-12-08-exemples-api.md`) :
@@ -201,7 +237,8 @@ curl -s "http://localhost:8000/questions?limite=2&perimetre=Int%C3%A9rieur" -H "
 
 ## L'API du modèle
 
-Elle reçoit une question et rend les trois périmètres les plus probables.
+**Ce qu'elle fait.** Elle reçoit une question et rend les trois périmètres
+les plus probables.
 
 | Méthode et route | Jeton | Paramètres | Réponses |
 |---|---|---|---|
@@ -210,13 +247,15 @@ Elle reçoit une question et rend les trois périmètres les plus probables.
 | `POST /predire` | oui | JSON : `titre`, de 5 à 500 caractères, obligatoire ; `texte`, 10 000 caractères au plus, facultatif (`null` ou absent : le modèle lit le titre seul) | 200 trois propositions ; 401 ; 422 si le titre ou le texte sort des limites ; 503 si le modèle n'est pas chargé |
 | `GET /metrics` | non | aucun | 200 les mesures, dont `parlia_confiance` et `parlia_predictions_total` |
 
-La réponse de `POST /predire` : `{"propositions": [{"perimetre": "...", "score": 0.0}, ...]}`,
-trois propositions de la plus probable à la moins probable. Le score est une
-probabilité entre 0 et 1, arrondie à trois chiffres.
+**La réponse de `POST /predire`.**
+`{"propositions": [{"perimetre": "...", "score": 0.0}, ...]}`. Elle donne
+trois propositions, de la plus probable à la moins probable. Le score est
+une probabilité entre 0 et 1, arrondie à trois chiffres.
 
-Avant d'aller au modèle, le texte perd sa formule d'ouverture (« M. X attire
-l'attention de M. le ministre de Y sur… ») : c'est la même préparation qu'à
-l'entraînement (`bloc2_modele/preparer_texte.py`).
+**La préparation du texte.** Avant d'aller au modèle, le texte perd sa
+formule d'ouverture (« M. X attire l'attention de M. le ministre de Y
+sur… »). C'est la même préparation qu'à l'entraînement
+(`bloc2_modele/preparer_texte.py`).
 
 Exemple réel :
 
@@ -228,14 +267,14 @@ curl -s -X POST http://localhost:8001/predire -H "Authorization: Bearer <jeton>"
 {"propositions":[{"perimetre":"Éducation nationale","score":0.125},{"perimetre":"Intérieur","score":0.063},{"perimetre":"Industrie et énergie","score":0.059}]}
 ```
 
-Les scores sont bas parce que ce modèle d'essai n'avait appris que sur le
-fichier CSV (un an, le titre seul). Le modèle du projet apprend sur la base
-complète du Sénat.
+Les scores sont bas, car ce modèle d'essai n'avait appris que sur le fichier
+CSV (un an, le titre seul). Le modèle du projet apprend sur la base complète
+du Sénat.
 
 ## L'application
 
-Elle répond en pages HTML, pour un navigateur. Ses routes sont dans le même
-format OpenAPI que les deux API.
+**Ce qu'elle fait.** Elle répond en pages HTML, pour un navigateur. Ses
+routes sont décrites dans le même format OpenAPI que les deux API.
 
 | Méthode et route | Cookie | Paramètres | Réponses |
 |---|---|---|---|
@@ -248,9 +287,11 @@ format OpenAPI que les deux API.
 | `GET /static/style.css` | non | aucun | 200 la feuille de style |
 | `GET /metrics` | non | aucun | 200 les mesures |
 
-Après `POST /`, seul le titre est gardé dans l'historique, avec le premier
-périmètre proposé et son score. Si l'API du modèle ne répond pas, la page
-affiche « Le service de proposition est indisponible. Réessayez dans un instant. »
+**Ce qui est gardé.** Après `POST /`, seul le titre est gardé dans
+l'historique, avec le premier périmètre proposé et son score.
+
+**Si l'API du modèle ne répond pas.** La page affiche « Le service de
+proposition est indisponible. Réessayez dans un instant. »
 
 Exemple réel, la connexion :
 
@@ -266,9 +307,9 @@ set-cookie: session=<jeton>; HttpOnly; Max-Age=1800; Path=/; SameSite=lax
 
 ## Les schémas OpenAPI
 
-Les trois fichiers de `docs/openapi/` sont produits par FastAPI, avec
-`app.openapi()`, pas écrits à la main. Pour les refaire après un changement
-de route :
+**D'où ils viennent.** Les trois fichiers de `docs/openapi/` sont produits
+par FastAPI, avec `app.openapi()`. Ils ne sont pas écrits à la main. Pour les
+refaire après un changement de route :
 
 ```bash
 uv run python - <<'EOF'
@@ -285,12 +326,12 @@ for nom, app in [("api-donnees", api_donnees), ("api-modele", api_modele), ("app
 EOF
 ```
 
-`tests/test_openapi.py` compare chaque fichier à ce que le code produit : si
-une route change sans que le fichier suive, le test échoue, et la chaîne
-GitHub refuse la pull request.
+**Comment on sait qu'ils sont à jour.** `tests/test_openapi.py` compare
+chaque fichier à ce que le code produit. Si une route change sans que le
+fichier suive, le test échoue, et la chaîne GitHub refuse la pull request.
 
-Les fichiers s'ouvrent dans tout outil qui lit OpenAPI, par exemple
-l'éditeur en ligne Swagger Editor.
+**Comment les lire.** Les fichiers s'ouvrent dans tout outil qui lit
+OpenAPI, par exemple l'éditeur en ligne Swagger Editor.
 
 ## Accessibilité du document
 
