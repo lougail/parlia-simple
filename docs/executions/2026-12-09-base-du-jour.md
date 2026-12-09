@@ -18,25 +18,43 @@ lancées dans le conteneur, `docker compose exec -T db psql -U parlia -d <base> 
 ## 1. La mise à jour de la base du Sénat, en une commande
 
 ```
-$ uv run --env-file essai.env python -m bloc1_donnees.mettre_a_jour_base_senat
-INFO mettre_a_jour_base_senat Téléchargement de https://data.senat.fr/data/questions/questions.zip
-INFO mettre_a_jour_base_senat Archive téléchargée : 284 Mo
-INFO mettre_a_jour_base_senat Dump extrait : 998 Mo
-INFO mettre_a_jour_base_senat Dump restauré (2 erreur(s) de psql, 2 attendues sur le rôle postgres)
-INFO mettre_a_jour_base_senat 294837 questions dans la base du Sénat
-INFO collecte_base_senat 4666 questions rangées
-…
-INFO collecte_base_senat 47555 questions rangées
-INFO mettre_a_jour_base_senat Base senat_source effacée
-INFO mettre_a_jour_base_senat Fichiers téléchargés effacés
-INFO mettre_a_jour_base_senat Terminé : 47555 questions de la base du Sénat rangées dans ParlIA
+$ time uv run --env-file essai.env python -m bloc1_donnees.mettre_a_jour_base_senat
+13:49:22,724 INFO mettre_a_jour_base_senat Téléchargement de https://data.senat.fr/data/questions/questions.zip
+13:58:36,814 INFO mettre_a_jour_base_senat Archive téléchargée : 284 Mo
+13:58:38,001 INFO mettre_a_jour_base_senat Dump extrait : 998 Mo
+13:58:52,354 INFO mettre_a_jour_base_senat Dump restauré (2 erreur(s) de psql, 2 attendues sur le rôle postgres)
+13:58:52,413 INFO mettre_a_jour_base_senat 294837 questions dans la base du Sénat
+13:59:18,891 INFO mettre_a_jour_base_senat Base senat_source effacée
+13:59:18,892 INFO mettre_a_jour_base_senat Fichiers téléchargés effacés
+13:59:18,892 INFO mettre_a_jour_base_senat Terminé : 47555 questions de la base du Sénat rangées dans ParlIA
+(les lignes « N questions rangées » de la collecte, une par lot de 5 000, sont retirées)
 real 9:57
 ```
 
-(Les heures sont retirées des lignes du journal.) Le téléchargement a pris 9
-minutes 14 ; l'extraction 1 seconde ; la restauration 14 secondes ; la
-collecte 26 secondes. Les tailles sont en millions d'octets : 284 922 556
+Les durées se lisent dans les heures du journal : le téléchargement prend 9
+minutes 14 (de 13:49:22 à 13:58:36) ; l'extraction 1 seconde ; la
+restauration 14 secondes (jusqu'à 13:58:52) ; la collecte 26 secondes
+(jusqu'à 13:59:18). Les tailles sont en millions d'octets : 284 922 556
 octets pour l'archive.
+
+Un second passage a eu lieu à 14:30, après les corrections de la règle de la
+formule (section 6) : le même fichier du 9 décembre, servi par un petit
+serveur local (`python -m http.server 8765` dans le dossier du fichier,
+`URL_DUMP_SENAT=http://127.0.0.1:8765/questions.zip`), pour ne pas le
+télécharger une seconde fois :
+
+```
+$ time uv run --env-file essai.env python -m bloc1_donnees.mettre_a_jour_base_senat
+14:30:33,454 INFO mettre_a_jour_base_senat Téléchargement de http://127.0.0.1:8765/questions.zip
+14:30:33,680 INFO mettre_a_jour_base_senat Archive téléchargée : 284 Mo
+14:30:34,939 INFO mettre_a_jour_base_senat Dump extrait : 998 Mo
+14:30:51,893 INFO mettre_a_jour_base_senat Dump restauré (2 erreur(s) de psql, 2 attendues sur le rôle postgres)
+14:30:51,939 INFO mettre_a_jour_base_senat 294837 questions dans la base du Sénat
+14:31:12,218 INFO mettre_a_jour_base_senat Base senat_source effacée
+14:31:12,219 INFO mettre_a_jour_base_senat Fichiers téléchargés effacés
+14:31:12,219 INFO mettre_a_jour_base_senat Terminé : 47555 questions de la base du Sénat rangées dans ParlIA
+real 0:40
+```
 
 Après la commande, la copie n'existe plus, et le dossier temporaire non plus :
 
@@ -156,8 +174,9 @@ $ psql -d senat_source -c "SELECT t.sorquecod, s.sorquelib, count(*) AS question
 ```
 
 Sur 53 505 questions écrites depuis 2017 : 36 084 ont une réponse ; 17 421
-n'en ont pas, dont 12 321 caduques, 2 763 en cours (63 autres questions
-« en cours » ont déjà leur réponse) et 2 112 retirées. La colonne `dont_rappels` compte les rappels, que la
+n'en ont pas : 12 321 caduques, 2 763 en cours (63 autres questions
+« en cours » ont déjà leur réponse), 2 112 retirées et 225 transformées en
+question orale (12 321 + 2 763 + 2 112 + 225 = 17 421). La colonne `dont_rappels` compte les rappels, que la
 collecte écarte : 53 505 − 5 950 = 47 555, les questions écrites de la
 section 3 ; 36 084 − 3 799 = 32 285, les exemples du modèle.
 
@@ -173,6 +192,39 @@ Quatre entraînements : l'ancien `entrainer.py` (sans `ORDER BY`, pris sur
 `main`) et le nouveau, avant puis après un changement de l'ordre des lignes
 sur le disque. Le script : `UPDATE question SET titre = titre` sur 20 000
 lignes, que PostgreSQL réécrit en fin de table, sans changer aucune valeur.
+
+L'ancien `entrainer.py` est celui de `main` avant cette correction (commit
+`d41eb4d`) ; il ne diffère du nouveau que par le tri :
+
+```
+$ git show d41eb4d:bloc2_modele/entrainer.py > $ESSAI/ancien/entrainer_ancien.py
+$ git diff d41eb4d 7b04ba4 -- bloc2_modele/entrainer.py | grep "^[-+][^-+]"
++# ORDER BY : sans lui, PostgreSQL rend les lignes dans l'ordre où elles sont
++# rangées sur le disque, qui change après une collecte. Le tirage au hasard,
++# même avec random_state fixé, tomberait alors sur d'autres questions.
++    ORDER BY q.reference
+-        random_state=42,  # le même découpage à chaque lancement
++        random_state=42,  # avec l'ORDER BY de la requête : le même découpage à chaque lancement
+```
+
+Le script, `stabilite.sh` (`$ESSAI` : le dossier de l'essai, hors du dépôt,
+qui contient `essai.env`) :
+
+```bash
+#!/bin/bash
+# Deux entraînements avant et après un changement d'ordre des lignes sur le disque,
+# avec l'ancien entrainer.py (sans ORDER BY) et le nouveau.
+cd $ESSAI/parlia-simple && set -a && . $ESSAI/essai.env && set +a
+ancien() { (cd $ESSAI/ancien && PYTHONPATH=$ESSAI/parlia-simple uv run --project $ESSAI/parlia-simple --env-file $ESSAI/essai.env python entrainer_ancien.py 2>&1 | grep -o "Scores.*"); }
+nouveau() { uv run --env-file $ESSAI/essai.env python -m bloc2_modele.entrainer 2>&1 | grep -oE "[0-9]+ exemples.*|Scores.*"; }
+echo "== 1. l'ordre des lignes tel que la collecte l'a laissé"
+echo "-- ancien entrainer.py (sans ORDER BY)"; ancien
+echo "-- nouveau entrainer.py (ORDER BY q.reference)"; nouveau
+echo "== 2. on change l'ordre sur le disque : 20 000 lignes réécrites passent en fin de table"
+docker compose exec -T db psql -U parlia -d parlia -c "UPDATE question SET titre = titre WHERE reference IN (SELECT reference FROM question ORDER BY md5(reference) LIMIT 20000)"
+echo "-- ancien entrainer.py (sans ORDER BY)"; ancien
+echo "-- nouveau entrainer.py (ORDER BY q.reference)"; nouveau
+```
 
 ```
 $ bash stabilite.sh
@@ -194,92 +246,252 @@ Scores : {'exemples_appris': 25828, 'exemples_test': 6457, 'perimetres': 24, 'ex
 Avec l'ancien code, les mêmes données donnent 0,741 puis 0,734 au premier
 rang : le tirage au hasard tombe sur d'autres questions. Avec le nouveau, les
 deux entraînements donnent exactement les mêmes scores. Ce sont les scores du
-tirage au hasard sur la base du jour : 0,735 au premier rang, 0,945 dans les
-trois, 0,684 de F1 macro, sur 6 457 questions de test.
+tirage au hasard sur la base du jour, avec la règle de la formule du commit
+`797787f` : 0,735 au premier rang, 0,945 dans les trois, 0,684 de F1 macro,
+sur 6 457 questions de test.
 
-## 6. La formule d'ouverture, avant et après l'ajout de « que »
+Avec la règle retenue (section 6), le même entraînement, sur la base du
+second passage :
 
 ```
-$ uv run --env-file essai.env python formule_base.py
-avant (sans « que ») : 47555 textes, formule restée (texte entier) 727 (1.53%), un ministre dans les 80 premiers caractères 738 (1.55%)
-après (avec « que », « qu' ») : 47555 textes, formule restée (texte entier) 353 (0.74%), un ministre dans les 80 premiers caractères 408 (0.86%)
-Textes coupés autrement : 623, dont 374 qui restaient entiers et 249 coupés plus tôt (avant : sur un « sur » plus loin)
-Textes où un ministre arrive en tête à cause du changement : 3
+$ time uv run --env-file essai.env python -m bloc2_modele.entrainer
+14:33:45,176 INFO entrainer 32285 exemples, 24 périmètres
+14:34:27,544 INFO entrainer Scores : {'exemples_appris': 25828, 'exemples_test': 6457, 'perimetres': 24, 'exactitude': 0.734, 'exactitude_top_3': 0.946, 'f1_macro': 0.683, 'confiance_moyenne': 0.44}
+real 0:46
+```
+
+0,734 au premier rang, 0,946 dans les trois, 0,683 de F1 macro : à un
+millième près, les mêmes scores. L'entraînement prend 46 secondes.
+
+## 6. La formule d'ouverture : sans « que », avec « que », et la règle retenue
+
+Trois versions de `retirer_la_formule()` comparées sur les 47 555 textes :
+celle de `main` (sans « que »), celle du commit `797787f` (avec « que » et
+« qu' »), et la règle retenue, où « alors que », « ainsi que » et « tandis
+que » n'ouvrent pas le sujet. Le script, `formule_base.py` :
+
+```python
+"""La formule d'ouverture sur les questions écrites de la base, avec trois versions de la règle.
+
+Lancement, depuis le dépôt, la base du projet remplie :
+    git show main:bloc2_modele/preparer_texte.py > preparer_ancien.py
+    git show 797787f:bloc2_modele/preparer_texte.py > preparer_avec_que.py
+    uv run --env-file .env python formule_base.py
+"""
+
+import collections
+import os
+import random
+import re
+import sys
+
+sys.path[:0] = [".", os.environ["ESSAI"] + "/ancien"]
+import preparer_ancien as sans_que
+import preparer_avec_que as avec_que
+
+from bloc2_modele import preparer_texte as retenue
+from commun.base_de_donnees import connexion
+
+with connexion() as conn:
+    textes = [
+        t.strip()
+        for (t,) in conn.execute(
+            "SELECT texte FROM question WHERE nature = 'QE' AND texte IS NOT NULL ORDER BY reference"
+        )
+    ]
+MINISTRE = re.compile(r"\b(ministre|secrétaire d'[ÉE]tat|garde des sceaux)\b", re.I)
+versions = {
+    "sans « que » (main)": [sans_que.retirer_la_formule(t) for t in textes],
+    "avec « que » (797787f)": [avec_que.retirer_la_formule(t) for t in textes],
+    "avec « que », sauf alors, ainsi, tandis que": [retenue.retirer_la_formule(t) for t in textes],
+}
+for nom, coupes in versions.items():
+    entiers = sum(c == t for c, t in zip(coupes, textes))
+    ministre = sum(bool(MINISTRE.search(c[:80])) for c in coupes)
+    print(
+        f"{nom} : {len(textes)} textes, formule restée (texte entier) {entiers} "
+        f"({entiers / len(textes):.2%}), un ministre dans les 80 premiers caractères "
+        f"{ministre} ({ministre / len(textes):.2%})"
+    )
+
+# Les textes que « que » coupe autrement : le mot juste avant le « que » qui coupe.
+a, b, c = versions.values()
+change = [i for i in range(len(textes)) if a[i] != b[i]]
+mot_avant = collections.Counter()
+for i in change:
+    avant_coupe = textes[i][: len(textes[i]) - len(b[i])].rstrip()
+    m = re.search(r"(\S+)\s+(?:que|qu'|qu’)\S*$", avant_coupe)
+    mot_avant[m.group(1).lower().strip(",;") if m else "?"] += 1
+# Noms suivis d'un « que » relatif, relevés à la main dans la liste complète.
+NOMS = [
+    "difficultés",
+    "mesures",
+    "inquiétudes",
+    "dispositions",
+    "l'importance",
+    "situation",
+    "moyens",
+    "formalités",
+    "problèmes",
+    "informations",
+    "sanctions",
+    "discriminations",
+    "document",
+    "réponse",
+]
+print(f"\nTextes que « que » coupe autrement qu'avant : {len(change)}")
+for mot in ["alors", "ainsi", "tandis"]:
+    print(f"  « {mot} que » : {mot_avant[mot]}")
+print(f"  un « que » relatif après un nom (relevé à la main) : {sum(mot_avant[n] for n in NOMS)}")
+devenus = [i for i in change if not MINISTRE.search(a[i][:80]) and MINISTRE.search(b[i][:80])]
+print(f"  un ministre arrive en tête à cause de « que » : {len(devenus)}")
+
+change = [i for i in range(len(textes)) if a[i] != c[i]]
+plus_tot = [i for i in change if a[i] != textes[i]]
+devenus = [i for i in change if not MINISTRE.search(a[i][:80]) and MINISTRE.search(c[i][:80])]
+print(
+    f"\nRègle retenue, comparée à main : {len(change)} textes coupés autrement, dont "
+    f"{len(change) - len(plus_tot)} qui restaient entiers et {len(plus_tot)} coupés plus tôt ; "
+    f"un ministre arrive en tête dans {len(devenus)}"
+)
+print(
+    "\nVingt textes changés, tirés au hasard (graine 0) : les 70 premiers caractères après la coupe,"
+)
+print("les mots à majuscule remplacés par X (aucun nom de personne) :")
+
+
+def masque(s: str) -> str:
+    return re.sub(r"\b[A-ZÀ-Ý][\w'’-]+", "X", s[:70]).replace("\n", " ")
+
+
+for i in sorted(random.Random(0).sample(change, 20)):
+    print(f"  avant : {masque(a[i])}\n  après : {masque(c[i])}\n")
+```
+
+```
+$ git show main:bloc2_modele/preparer_texte.py > $ESSAI/ancien/preparer_ancien.py
+$ git show 797787f:bloc2_modele/preparer_texte.py > $ESSAI/ancien/preparer_avec_que.py
+$ ESSAI=$ESSAI uv run --env-file essai.env python formule_base.py
+sans « que » (main) : 47555 textes, formule restée (texte entier) 727 (1.53%), un ministre dans les 80 premiers caractères 738 (1.55%)
+avec « que » (797787f) : 47555 textes, formule restée (texte entier) 353 (0.74%), un ministre dans les 80 premiers caractères 408 (0.86%)
+avec « que », sauf alors, ainsi, tandis que : 47555 textes, formule restée (texte entier) 370 (0.78%), un ministre dans les 80 premiers caractères 424 (0.89%)
+
+Textes que « que » coupe autrement qu'avant : 623
+  « alors que » : 16
+  « ainsi que » : 17
+  « tandis que » : 0
+  un « que » relatif après un nom (relevé à la main) : 28
+  un ministre arrive en tête à cause de « que » : 3
+
+Règle retenue, comparée à main : 601 textes coupés autrement, dont 357 qui restaient entiers et 244 coupés plus tôt ; un ministre arrive en tête dans 3
 
 Vingt textes changés, tirés au hasard (graine 0) : les 70 premiers caractères après la coupe,
 les mots à majuscule remplacés par X (aucun nom de personne) :
-  avant : X question écrite du 27 avril 2017 n'ayant pas obtenu de réponse sous
-  après : selon certains cahiers des charges de concession de plages naturelles 
+  avant : M. X X expose à M. le X ministre que les pays membre
+  après : les pays membres des X unies se sont engagés à consacrer 0,7 %  
 
-  avant : X X X expose à M. le ministre de l'X et des affaires
-  après : une importante partie du plan de réforme « justice 21 » concerne les r
+  avant : une propriété privée jouxtant une voie communale, avaient leurs racine
+  après : des arbres anciens plantés sur une propriété privée jouxtant une voie 
 
-  avant : M. X X expose à X la secrétaire d'X, auprès du X
-  après : dans un récent rapport, le X conseil à l'égalité (X), appelle à «
+  avant : le dispositif peut s'appliquer sans différence à des titulaires ou à d
+  après : certains employés travaillent régulièrement le dimanche. X lui dema
 
-  avant : X question écrite n° 14303 du 25 décembre 2014 n'ayant pas obtenu de 
-  après : rencontrent les écoles de musique agréées suite au renforcement des di
+  avant : X X X expose à M. le ministre d'X, ministre de l'int
+  après : il est victime d'une mutation interne illégale. X lui demande comme
 
-  avant : X X X expose à X la ministre de la cohésion des terri
-  après : elle a été édifiée, cette maison est affectée à la location touristiqu
+  avant : le territoire national des cimetières privés. X lui demande si la c
+  après : il existe sur le territoire national des cimetières privés. X lui d
 
-  avant : ce principe peut s'appliquer à une commune dont le territoire est trav
-  après : la jurisprudence (X X, 17NT01379) admet régulièrement qu'une co
+  avant : M. X X X expose à X la garde des sceaux, ministre de la 
+  après : les maires établissent souvent des certificats administratifs rapporta
 
-  avant : l'enseignement en classes de lycée de la langue portugaise, la réforme
-  après : fait peser, sur l'enseignement en classes de lycée de la langue portug
+  avant : une propriété privée menace de s'abattre sur une propriété riveraine. 
+  après : un arbre planté sur une propriété privée menace de s'abattre sur une p
 
-  avant : M. X X expose à M. le ministre d'X, ministre de la tran
-  après : près de trois ans après l'entrée en vigueur de la loi n° 2015-992 du 1
+  avant : X X X expose à X la ministre des solidarités et de la s
+  après : lorsqu'un retraité utilise le portail national : https://www.lassuranc
+
+  avant : la commune peut provoquer la saisine du comité médical ou du médecin d
+  après : il serait inapte physiquement. X lui demande si la commune peut pro
+
+  avant : M. X X appelle l'attention de M. le ministre de l'i
+  après : aux candidats des communes de plus de 9 000 habitants. X, c
 
   avant : M. X X X expose à M. le ministre de l'intérieur le fait qu
-  après : certaines communes rurales fournissent des prestations de service au b
+  après : certaines communes rencontrent des difficultés pour maintenir l'entret
 
-  avant : X X X demande à M. le ministre délégué auprès de la mini
+  avant : X X X expose à M. le ministre de l'intérieur le fait qu
+  après : l'ordonnance n°2013-1184 du 19 décembre 2013 relative à l'amélioration
+
+  avant : M. X X X expose à M. le ministre de la cohésion des territ
+  après : la notion de zones d'activités touristiques n'a pas fait l'objet, de l
+
+  avant : X X X demande à M. le ministre délégué auprès du ministr
   après : ce service autotrain était un service ferroviaire de transport d'autom
 
-  avant : X X X demande à M. le ministre de l'intérieur, d'interdi
-  après : la profession d'artisan fleuriste a été reconnue comme essentielle ave
+  avant : le fait qu'un terrain militaire occupe 1 672 hectares sur le ban commu
+  après : elle était ainsi rédigée : « X question écrite du 13 juillet 2017 n'a
 
-  avant : M. X X X expose à X la ministre de la cohésion des terri
-  après : quelques jours avant l'échéance du délai de trois mois en permettant l
+  avant : M. X X rappelle à M. le ministre de la transition écologique
+  après : , par une décision du 1er juillet 2021, le X d'X a reconnu le
 
-  avant : M. X X demande à M. le ministre de l'économie, des f
-  après : la loi n° 2018-515 du 27 juin 2018 pour un nouveau pacte ferroviaire p
+  avant : M. X X souligne à M. le ministre de l'agriculture et de la s
+  après : la mise en œuvre, dès ce 1er janvier 2023, de la certification haute v
 
-  avant : un terrain militaire, pour lequel le ministère de la défense a consent
-  après : elle était ainsi rédigée : « X question écrite du 2 novembre 2017 n'a
+  avant : le service public peut procéder d'office à l'exécution des travaux de 
+  après : un administré déversait les eaux pluviales de son immeuble dans le rés
 
-  avant : X question écrite du 21 mai 2020 n'ayant pas obtenu de réponse sous l
-  après : dans les communes de moins de 3 500 habitants, l'article 432-12 du cod
+  avant : M. X X X expose à M. le ministre de l'intérieur et des out
+  après : le lancement du chantier nécessite la levée de l'arrêté de péril, il l
 
-  avant : M. X X expose à M. le ministre de la santé et de l
-  après : entre 2012 et 2015, une convention avait été signée entre la caisse de
-
-  avant : M. X X rappelle à M. le ministre de la santé et de la préven
-  après : , bien qu'étant reconnue par l'organisation mondiale de la santé (X)
-
-  avant : pour ce motif, le maire peut prendre un arrêté d'interdiction de fonct
-  après : un chantier voisin de mise en oeuvre d'un permis de construire générai
-
-  avant : les 273 suicides et tentatives de suicides recensés chez les pompiers 
-  après : à l'occasion de la conférence nationale des services d'incendie et de 
-
-  avant : à l'émergence possible de méthaniseurs en milieu agricole, et ce, sans
-  après : , devant la complexité des réglementations applicables, à la croisée d
+  avant : X X X appelle l'attention de X la ministre de la 
+  après : les examens médicaux et analyses soient plus fréquents pour que la mal
 ```
 
-Le script compare l'ancienne fonction (prise sur `main`) et la nouvelle sur
-les 47 555 textes de la base. La formule reste entière dans 1,53 % des textes
-avant, 0,74 % après. Un ministre reste dans les 80 premiers caractères du
-texte préparé dans 1,55 % des textes avant, 0,86 % après. 249 textes déjà
-coupés le sont plus tôt : l'ancienne coupe tombait sur un « sur » du sujet
-et en perdait le début (sur les vingt exemples, « avant » commence au milieu
-d'une phrase, « après » au début du sujet). Trois textes seulement ont un
-ministre en tête à cause du changement, quand la formule cite une question
-précédente (« elle était ainsi rédigée : « M. X demande à M. le ministre… »).
+Ce que disent ces mesures :
+
+- sans « que », la formule reste entière dans 1,53 % des textes ; avec
+  « que », dans 0,74 % ; avec la règle retenue, dans 0,78 % ;
+- parmi les 623 textes que « que » coupe autrement, 16 le sont sur « alors
+  que » et 17 sur « ainsi que » (aucun sur « tandis que ») : 33 textes, plus
+  qu'une vingtaine. Couper là perd le sujet (« … la situation des AESH, alors
+  que la rentrée approche ») ou garde un ministre en tête (« … ainsi que de
+  M. le ministre de l'intérieur… ») : la règle retenue les exclut ;
+- la limite qui reste : un « que » relatif placé après un nom (« le nombre de
+  réservistes que compte… »), quand rien n'ouvre le sujet avant lui. Le mot
+  qui précède le « que » de la coupe a été relevé à la main dans la liste
+  complète des 623 textes : 28 fois un nom (« difficultés » 8, « mesures »
+  3, « inquiétudes » 3, « dispositions » 2…). C'est une estimation ; la
+  coupe y tombe trop loin et perd le début du sujet ;
+- comparée à `main`, la règle retenue coupe autrement 601 textes, dont 357
+  qui restaient entiers. Les scores du modèle ne bougent qu'au millième
+  (section 5).
 
 ## 7. Les requêtes, avec et sans leur index (trois essais chacun)
+
+Le script, `mesure_index.sh`, lancé quand la copie `senat_source` est
+restaurée (elle est effacée après) :
+
+```bash
+#!/bin/bash
+# Mesure la requête de la collecte et celle de l'API, avec puis sans leur index (trois essais).
+cd $ESSAI/parlia-simple
+P() { docker compose exec -T db psql -U parlia -d "$1" -At -c "$2"; }
+REQ=$(grep -v '^--' bloc1_donnees/requete_base_senat.sql | tr '\n' ' ')
+temps() { P "$1" "EXPLAIN (ANALYZE, FORMAT JSON) $2" | python3 -I -c "import json,sys; d=json.load(sys.stdin)[0]; print(d['Plan']['Node Type'], '|', round(d['Execution Time'],1), 'ms')"; }
+echo "== requete_base_senat.sql, avec l'index ixi_datejodepot"
+for i in 1 2 3; do temps senat_source "$REQ"; done
+P senat_source "DROP INDEX questions.ixi_datejodepot"
+echo "== requete_base_senat.sql, sans l'index"
+for i in 1 2 3; do temps senat_source "$REQ"; done
+API="SELECT q.reference, q.titre, q.date_publication, m.nom, m.perimetre FROM question AS q LEFT JOIN ministere AS m ON m.id = q.ministere_reponse_id WHERE NULL::text IS NULL OR m.perimetre = NULL ORDER BY q.date_publication DESC NULLS LAST, q.reference LIMIT 100 OFFSET 0"
+echo "== GET /questions (limite 100), avec l'index question_date_idx"
+for i in 1 2 3; do temps parlia "$API"; done
+P parlia "DROP INDEX question_date_idx"
+echo "== GET /questions (limite 100), sans l'index"
+for i in 1 2 3; do temps parlia "$API"; done
+P parlia "CREATE INDEX question_date_idx ON question (date_publication DESC NULLS LAST)"
+```
 
 ```
 $ bash mesure_index.sh
@@ -327,39 +539,96 @@ Les deux notebooks lisent la base du projet, et une copie de la base du Sénat
 
 ```
 $ uv run --env-file essai.env jupyter nbconvert --to notebook --execute --inplace notebooks/01-explorer-les-donnees.ipynb
-[NbConvertApp] Writing 198058 bytes to notebooks/01-explorer-les-donnees.ipynb
-real 7,8 s
+[NbConvertApp] Writing 209566 bytes to notebooks/01-explorer-les-donnees.ipynb
+real 8,1 s
 $ uv run --env-file essai.env jupyter nbconvert --to notebook --execute --inplace --ExecutePreprocessor.timeout=-1 notebooks/02-entrainer-et-comparer.ipynb
-[NbConvertApp] Writing 205255 bytes to notebooks/02-entrainer-et-comparer.ipynb
-real 6 min 37 s
+[NbConvertApp] Writing 208402 bytes to notebooks/02-entrainer-et-comparer.ipynb
+real 7 min 2 s
 ```
+
+Ces exécutions sont celles du second passage (section 1), avec la règle de
+la formule retenue (section 6).
 
 Les sorties sont gardées dans les notebooks ; les plus utiles, recopiées :
 
 ### Notebook 01, section 11 : pourquoi un autre périmètre a répondu
+
+Chaque question écrite avec réponse est rangée dans un seul de quatre cas :
+le périmètre du dépôt a répondu ; sinon, transmise un jour de transmission
+en masse (au moins 100 transmissions ce jour-là, toutes natures, depuis
+2017) ; sinon, déposée au périmètre « Premier ministre » ; sinon, réadressée
+un jour ordinaire. Le délai est `delaijoursrep1`, calculé par le Sénat. Le
+code est dans le notebook.
 
 ```
 Questions écrites avec réponse : 32285
 Ministère de réponse différent : 9641 (29.9%)
 Périmètre de réponse différent : 6051 (18.7%)
 
-         jour  transmissions
-0  2017-06-23           4348
-1  2020-07-07           3669
-2  2022-05-23           5927
-3  2024-09-24           3699
-4  2024-12-24           1469
-5  2025-10-13           1738
+               jours
+tranche             
+moins de 30     1792
+30 à 99           21
+100 à 299          7
+300 à 999          3
+1 000 et plus      6
 
-Questions répondues par un autre périmètre : 6051
-                                  questions   part
-transmise et réattribuée               5932  0.980
-un jour de transmission en masse        780  0.129
-déposée au Premier ministre             419  0.069
-aucune des trois                         84  0.014
+          jour  transmissions
+0   2017-06-23           4348
+1   2018-09-05            160
+2   2018-10-18            733
+3   2018-11-13            180
+4   2019-07-19            143
+5   2020-07-07           3669
+6   2022-05-21            225
+7   2022-05-23           5927
+8   2022-11-29            187
+9   2023-07-21            541
+10  2024-01-12            446
+11  2024-09-23            237
+12  2024-09-24           3699
+13  2024-12-24           1469
+14  2025-10-13           1738
+15  2026-02-27            295
+
+Questions écrites avec réponse : 32285
+
+                                    questions   part  delai_median  \
+cas                                                                  
+1. le périmètre du dépôt a répondu      26234  0.813         112.0   
+2. transmise après un remaniement        1280  0.040         223.0   
+3. déposée au Premier ministre            340  0.011         111.0   
+4. réadressée un jour ordinaire          4431  0.137         118.0   
+
+                                    en_60_jours_ou_moins  
+cas                                                       
+1. le périmètre du dépôt a répondu                 0.228  
+2. transmise après un remaniement                  0.012  
+3. déposée au Premier ministre                     0.224  
+4. réadressée un jour ordinaire                    0.186
+
+Jours entre le dépôt et la transmission, médiane : 8
+annee      2017  2018  2019  2020  2021  2022  2023  2024  2025  2026
+questions   310   559   605   386   431   654   413   322   489   262
+
+                                                                     questions
+perimetre_depot                   perimetre_reponse                           
+Intérieur                         Territoires et décentralisation          432
+Économie, finances et entreprises Comptes publics                          360
+Comptes publics                   Économie, finances et entreprises        244
+Économie, finances et entreprises Industrie et énergie                     164
+Travail et solidarités            Santé, familles et autonomie             157
+Transition écologique             Transports                               103
+                                  Logement et ville                        102
+                                  Territoires et décentralisation           99
 ```
 
-Les trois raisons se recoupent : leurs parts ne s'additionnent pas.
+Le cas « Premier ministre » prend les quatre noms rangés dans ce périmètre
+par `perimetres.csv` (« Premier ministre » 343 questions, « Première
+ministre » 71, et deux noms des relations avec le Parlement, 5), moins
+celles transmises un jour de transmission en masse : 340. Compter le seul
+nom « Premier ministre » rendrait le cas 3 plus petit, et le cas 4 plus
+grand d'autant.
 
 ### Notebook 02, sections 4 et 6 : les deux découpages
 
@@ -371,44 +640,42 @@ Questions sans texte dans le test du hasard : 0.0%
 Questions sans texte dans le test des douze mois : 0.0%
 
                                        modèle  questions apprises  questions de test  premier rang  dans les trois  F1 macro  secondes
-0     régression logistique, tirage au hasard               25828               6457         0.735           0.945     0.684      53.8
-1  régression logistique, douze derniers mois               30481               1804         0.708           0.940     0.648      66.4
+0     régression logistique, tirage au hasard               25828               6457         0.734           0.946     0.683      42.7
+1  régression logistique, douze derniers mois               30481               1804         0.708           0.940     0.648      70.7
 ```
 
 Le tirage au hasard du notebook donne les mêmes scores qu'`entrainer.py`
-(section 5) : 0,735, 0,945 et 0,684.
+(section 5, règle retenue) : 0,734, 0,946 et 0,683.
 
 ### Notebook 02, section 14 : le modèle face au choix du sénateur
 
 ```
                                               règle  premier rang  dans les trois
 0                             le périmètre du dépôt         0.795             NaN
-1                                         le modèle         0.708            0.94
-2  le dépôt, puis les deux premiers choix du modèle           NaN            0.97
+1                                         le modèle         0.708           0.940
+2  le dépôt, puis les deux premiers choix du modèle           NaN           0.971
 
 Questions de test : 1804
 Mal adressées : 370 (20.5%)
-Le modèle, premier rang : 0.486
-Le modèle, dans les trois : 0.884
-Le modèle recopie le dépôt : 0.300
-Le dépôt, puis deux choix du modèle : 0.854
+Le modèle, premier rang : 0.489
+Le modèle, dans les trois : 0.886
+Le modèle recopie le dépôt : 0.295
+Le dépôt, puis deux choix du modèle : 0.857
 ```
 
 Sur les douze derniers mois, le périmètre du dépôt est le bon 79,5 fois sur
 100, le premier choix du modèle 70,8 fois (marge du test : 2,1 points). Sur
 les 370 questions mal adressées, le modèle trouve le bon périmètre dans ses
-trois propositions 88,4 fois sur 100. Le script du relecteur
-(`relecture-modele/scripts/`) a servi de point de départ ; ces chiffres sont
-ceux du notebook, sur la base du jour.
+trois propositions 88,6 fois sur 100.
 
 ## 9. Les tests
 
 ```
 $ uv run --env-file essai.env pytest --cov -q
-TOTAL                                        1153     33    97%
-351 passed, 2 warnings in 20.79s
+TOTAL                                        1161     33    97%
+364 passed, 2 warnings in 21.69s
 $ uv run --env-file essai.env pytest -m integration -q
-17 passed, 334 deselected, 1 warning in 6.34s
+18 passed, 346 deselected, 1 warning in 6.36s
 $ uv run ruff check . && uv run ruff format --check .
 Ruff: No issues found
 Ruff format: All files formatted correctly
