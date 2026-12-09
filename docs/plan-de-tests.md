@@ -66,6 +66,11 @@ si `DATABASE_URL` est donnée. Sans elle, pytest les saute.
 | `tests/test_preparer_texte.py` | La préparation du texte | Le retrait de la formule d'ouverture | Unitaire | 19 |
 | `tests/test_remaniement.py` | L'incident du remaniement | Un ministère inconnu signalé, la mesure pour Prometheus, l'alerte | Simulé | 8 |
 | `tests/test_securite.py` | Les jetons JWT | Création, lecture, refus (expiré, abîmé, autre secret, autre audience, champ manquant), `/token` et son blocage après cinq échecs | Unitaire et simulé | 23 |
+| `tests/test_service_ia.py` | Le service d'IA : sa configuration et son client | Les réglages, le message envoyé, la réponse lue, les erreurs du service | Simulé : `requests.post` est remplacé, la clé est une valeur d'essai | 57 |
+| `tests/test_service_ia_acces.py` | La vérification de l'accès au service d'IA | La clé, la liste des modèles, les refus | Simulé : `requests.get` est remplacé | 15 |
+| `tests/test_service_ia_base.py` | Le service d'IA sur une vraie base | Étiqueter, puis valider | Intégration : le service est simulé, la base est vraie | 3 |
+| `tests/test_service_ia_etiquetage.py` | L'étiquetage et la validation | Les propositions rangées, validées ou refusées | Simulé : la base et le service sont remplacés | 10 |
+| `tests/test_service_ia_mesure.py` | La mesure du service d'IA | La mesure de bout en bout, contre une API simulée | Simulé : la base est remplacée par de petites tables inventées | 13 |
 | `tests/test_tri_des_donnees.py` | Le tri RGPD | Les requêtes, les arguments, le journal sans email, la base en panne | Simulé : la connexion est remplacée | 13 |
 
 `tests/conftest.py` prépare chaque test. Il lui donne un secret et un compte
@@ -335,7 +340,7 @@ uv run pytest tests/test_modele.py
 
 **Ce que mesure la couverture.** Elle est réglée dans `pyproject.toml`
 (`[tool.coverage.run]`). Elle mesure `commun`, `bloc1_donnees`,
-`bloc2_modele` et `bloc3_application`. Elle laisse de côté le prototype
+`bloc2_modele`, `bloc2_service_ia` et `bloc3_application`. Elle laisse de côté le prototype
 Streamlit, une page d'essai sans logique propre.
 
 **Les deux options.** `--cov-report=term-missing` ajoute la liste des lignes

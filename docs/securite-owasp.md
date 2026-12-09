@@ -154,7 +154,7 @@ un client change un champ qu'il ne devrait pas pouvoir changer.
 `/predire`.
 
 **Ce qui est fait.** Les requêtes SQL nomment chaque colonne rendue
-(`bloc1_donnees/api_donnees.py`, lignes 37 à 53). Le texte de la question
+(`bloc1_donnees/api_donnees.py`, lignes 40 à 56). Le texte de la question
 n'y est pas, parce qu'il commence par le nom de son auteur. L'entrée de
 `/predire` est décrite par une classe Pydantic, une description des champs
 attendus, qui n'accepte que `titre` et `texte` (`bloc2_modele/api_modele.py`,
@@ -172,7 +172,7 @@ trop souvent.
 **Concerné.** Oui.
 
 **Ce qui est fait.** `limite` va de 1 à 100 questions (`api_donnees.py`, ligne
-114). Le titre fait de 5 à 500 caractères, le texte 10 000 au plus
+122). Le titre fait de 5 à 500 caractères, le texte 10 000 au plus
 (`api_modele.py`, lignes 74 et 75). L'application vérifie la même chose avant
 d'appeler le modèle (`app.py`, lignes 199 à 202). Un appel à l'API du modèle
 abandonne après 10 secondes (`commun/client_api_modele.py`, ligne 12). Une
@@ -212,9 +212,10 @@ l'appeler en masse, ce qui relève de la limite d'API4.
 
 **Le risque.** Le client donne une adresse, et le serveur va la chercher à sa
 place.
-**Concerné.** Non. Les quatre appels HTTP du code vont vers des adresses
-fixées par le code ou par l'environnement (`URL_API_MODELE`). Le client ne
-les choisit jamais.
+**Concerné.** Non. Les sept appels HTTP du code vont vers des adresses
+fixées par le code ou par l'environnement (`URL_API_MODELE`,
+`URL_DUMP_SENAT`). Une seule vient d'ailleurs : celle du fichier du Sénat,
+donnée par l'API de data.gouv.fr. Le client n'en choisit jamais aucune.
 
 **La preuve.** La liste des appels `requests.get` et `requests.post` du code
 (section API7).
@@ -226,14 +227,14 @@ public, un secret dans le code, une erreur trop bavarde.
 **Concerné.** Oui.
 
 **Ce qui est fait.** Chaque port n'est ouvert qu'à l'ordinateur lui-même,
-`127.0.0.1` (`docker-compose.yml`, lignes 20, 42, 58, 69, 85). Les secrets
+`127.0.0.1` (`docker-compose.yml`, lignes 20, 44, 62, 73, 91, 105 et 117). Les secrets
 sont lus dans l'environnement, jamais écrits dans le code. `.env` est exclu de
 Git (`.gitignore`). Aucune règle CORS n'est ouverte. Un autre site ne peut
 donc pas lire les réponses depuis un navigateur. Une base injoignable donne
-une réponse 503 courte, sans trace technique (`api_donnees.py`, lignes 84 à
-89, et `app.py`, lignes 51 à 56). Le conteneur ne tourne pas en administrateur
+une réponse 503 courte, sans trace technique (`api_donnees.py`, lignes 87 à
+92, et `app.py`, lignes 51 à 56). Le conteneur ne tourne pas en administrateur
 (`Dockerfile`, lignes 26 et 27). Le dossier du modèle lui est prêté en lecture
-seule (`docker-compose.yml`, ligne 56).
+seule (`docker-compose.yml`, ligne 60).
 
 **La preuve.** Aucun en-tête `Access-Control-Allow-Origin`. Une référence
 inconnue répond `{"detail":"Question introuvable"}` (section API8).
@@ -266,8 +267,11 @@ ou plante quand elle tombe.
 collecte appelle l'API de data.gouv.fr, puis le site du Sénat.
 
 **Ce qui est fait.** Chaque appel a un délai (`client_api_modele.py`, ligne
-12, et `bloc1_donnees/collecte.py`, lignes 51 et 65). Il vérifie le code de réponse
-(`raise_for_status`). Si l'API du modèle tombe, l'application rattrape
+12, et `bloc1_donnees/collecte.py`, lignes 53 et 67). Il vérifie le code de
+réponse (`raise_for_status`). Le téléchargement de la base du Sénat a aussi
+son délai (`bloc1_donnees/mettre_a_jour_base_senat.py`, ligne 66), comme les
+appels au service d'IA (`DELAI_MAX_EN_SECONDES`, dans
+`bloc2_service_ia/configuration.py`). Si l'API du modèle tombe, l'application rattrape
 l'erreur et affiche un message (`app.py`, lignes 207 à 210). Le fichier du
 Sénat est lu comme du texte, nettoyé, puis rangé avec des requêtes à
 paramètres.
@@ -278,7 +282,7 @@ paramètres.
 `test_trouver_url_quand_l_api_repond_404`.
 
 **La limite.** L'adresse du fichier donnée par data.gouv.fr n'est vérifiée
-que par son nom de fichier (`collecte.py`, ligne 54), pas par son site.
+que par son nom de fichier (`collecte.py`, ligne 56), pas par son site.
 
 ## Deuxième partie · L'application web (OWASP Top 10, 2025)
 
@@ -483,8 +487,8 @@ lui fait montrer des détails internes.
 
 **Ce qui est fait.** Une base injoignable donne 503, et une ligne de journal
 qui ne dit que le type d'erreur. Le message de l'erreur n'est pas écrit, parce
-qu'il pourrait contenir l'adresse de la base (`api_donnees.py`, lignes 84 à
-89, et `app.py`, lignes 51 à 56). Un modèle absent donne 503 (`api_modele.py`,
+qu'il pourrait contenir l'adresse de la base (`api_donnees.py`, lignes 87 à
+92, et `app.py`, lignes 51 à 56). Un modèle absent donne 503 (`api_modele.py`,
 lignes 100 à 102). Une API du modèle en panne donne un message à la personne
 (`app.py`, lignes 207 à 210). Une entrée invalide donne 422.
 
