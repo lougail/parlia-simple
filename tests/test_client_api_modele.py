@@ -76,31 +76,32 @@ def test_mauvais_mot_de_passe_du_service(monkeypatch):
         client_api_modele.proposer_des_ministeres("Un titre")
 
 
-def test_l_application_ne_se_bloque_pas_elle_meme(monkeypatch):
+def test_un_intrus_n_enferme_pas_l_application(monkeypatch):
     """Le client demande un jeton neuf à chaque appel, à la vraie route /token.
 
-    Avec le bon mot de passe, vingt appels de suite passent : le blocage ne
-    compte que les échecs. Et quatre essais faux d'un intrus, entre deux
-    appels, sont effacés par l'appel réussi qui suit : c'est la règle (un
-    succès remet le compteur à zéro), et c'est aussi une limite connue,
-    écrite dans docs/securite-owasp.md.
+    Entre deux appels de l'application, un intrus essaie quatre mots de passe
+    faux avec le nom du compte de service, depuis une autre adresse. Il se
+    bloque lui-même au cinquième ; l'application, elle, reçoit ses vingt
+    jetons, et ses succès ne remettent pas le compteur de l'intrus à zéro.
     """
     api = TestClient(api_modele.app)
-    statuts = []
+    intrus = TestClient(api_modele.app, client=("192.0.2.66", 50000))
+    codes_de_l_application, codes_de_l_intrus = [], []
 
     def post_vers_l_api(url, **kwargs):
-        kwargs.pop("timeout")
-        reponse = api.post(url.removeprefix("http://api"), **kwargs)
-        statuts.append(reponse.status_code)
         if url.endswith("/predire"):  # le modèle n'est pas le sujet de ce test
             return FausseReponse({"propositions": []})
+        kwargs.pop("timeout")
+        reponse = api.post(url.removeprefix("http://api"), **kwargs)
+        codes_de_l_application.append(reponse.status_code)
         return reponse
 
     monkeypatch.setenv("URL_API_MODELE", "http://api")
     monkeypatch.setattr(client_api_modele.requests, "post", post_vers_l_api)
     for _ in range(20):
         for _ in range(4):
-            api.post("/token", data={"username": "testeur", "password": "faux"})
+            faux = {"username": "testeur", "password": "faux"}
+            codes_de_l_intrus.append(intrus.post("/token", data=faux).status_code)
         client_api_modele.proposer_des_ministeres("Fermeture de la gare")
-    assert 429 not in statuts
-    assert statuts.count(200) >= 20  # les vingt jetons ont été donnés
+    assert codes_de_l_application == [200] * 20  # les vingt jetons ont été donnés
+    assert codes_de_l_intrus == [401] * 5 + [429] * 75

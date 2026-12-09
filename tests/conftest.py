@@ -21,8 +21,8 @@ def variables_d_essai(monkeypatch):
 
 @pytest.fixture(autouse=True)
 def aucun_echec_de_connexion():
-    """Vide le compteur d'échecs avant chaque test : aucun test ne bloque le suivant."""
-    blocage.echecs.clear()
+    """Vide le compteur d'essais avant chaque test : aucun test ne bloque le suivant."""
+    blocage.essais.clear()
 
 
 class FausseHorloge:

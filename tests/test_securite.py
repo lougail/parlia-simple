@@ -1,14 +1,18 @@
 """Tests de la sécurité commune aux API : les jetons JWT."""
 
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 
 import jwt
 from fastapi.testclient import TestClient
 
 from bloc1_donnees.api_donnees import app
+from commun import blocage, securite
 from commun.securite import creer_jeton, lire_jeton, memes_textes
 
 client = TestClient(app)
+# Un second client, qui appelle depuis une autre adresse (réservée aux exemples).
+intrus = TestClient(app, client=("192.0.2.66", 50000))
 
 
 def test_un_jeton_cree_se_relit():
@@ -107,6 +111,40 @@ def test_deux_noms_sont_bloques_independamment():
         client.post("/token", data={"username": "intrus", "password": "faux"})
     assert client.post("/token", data={"username": "intrus", "password": "faux"}).status_code == 429
     assert client.post("/token", data=BON).status_code == 200
+
+
+def test_un_intrus_ne_bloque_pas_les_appels_d_une_autre_adresse(horloge):
+    for _ in range(5):
+        assert intrus.post("/token", data=FAUX).status_code == 401
+    assert intrus.post("/token", data=BON).status_code == 429
+    assert client.post("/token", data=BON).status_code == 200
+
+
+def test_un_jeton_donne_a_une_autre_adresse_ne_remet_pas_le_compteur_de_l_intrus(horloge):
+    for _ in range(4):
+        assert intrus.post("/token", data=FAUX).status_code == 401
+    assert client.post("/token", data=BON).status_code == 200
+    assert intrus.post("/token", data=FAUX).status_code == 401  # son cinquième échec
+    assert intrus.post("/token", data=BON).status_code == 429
+
+
+def test_l_essai_est_compte_avant_la_verification_du_mot_de_passe(monkeypatch):
+    comptes_au_moment_de_verifier = []
+
+    def verification_espionnee(a, b):
+        comptes_au_moment_de_verifier.append(sum(n for n, _ in blocage.essais.values()))
+        return memes_textes(a, b)
+
+    monkeypatch.setattr(securite, "memes_textes", verification_espionnee)
+    assert client.post("/token", data=FAUX).status_code == 401
+    assert comptes_au_moment_de_verifier == [1, 1]  # le nom, puis le mot de passe
+
+
+def test_vingt_essais_faux_en_meme_temps_ne_donnent_que_cinq_verifications():
+    with ThreadPoolExecutor(max_workers=20) as fils:
+        codes = list(fils.map(lambda _: client.post("/token", data=FAUX).status_code, range(20)))
+    assert codes.count(401) == 5
+    assert codes.count(429) == 15
 
 
 def test_le_blocage_ne_dit_pas_si_le_nom_existe(horloge):

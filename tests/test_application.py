@@ -1,5 +1,7 @@
 """Tests de l'application web et des comptes (bloc 3). La base et l'API du modèle sont simulées."""
 
+from concurrent.futures import ThreadPoolExecutor
+
 import psycopg
 import pytest
 import requests
@@ -7,9 +9,12 @@ from fastapi.testclient import TestClient
 
 from bloc3_application import app as application
 from bloc3_application import comptes
+from commun import blocage
 from commun.securite import creer_jeton
 
 client = TestClient(application.app)
+# Un second navigateur, qui appelle depuis une autre adresse (réservée aux exemples).
+intrus = TestClient(application.app, client=("192.0.2.66", 50000))
 EMPREINTE = comptes.hacher("un-mot-de-passe-solide")
 
 
@@ -154,14 +159,43 @@ def test_les_majuscules_de_l_email_ne_contournent_pas_le_blocage(base_simulee):
     assert client.post("/connexion", data=BON, follow_redirects=False).status_code == 429
 
 
-def test_un_email_bloque_ne_fait_plus_lire_la_base(monkeypatch):
-    lectures = []
-    monkeypatch.setattr(
-        application, "trouver_un_compte", lambda email: lectures.append(email) or (1, EMPREINTE)
-    )
-    for _ in range(7):
-        client.post("/connexion", data=FAUX)
-    assert len(lectures) == 5  # les deux essais refusés par le blocage ne lisent pas la base
+def test_un_intrus_ne_bloque_pas_la_personne_qui_se_connecte_d_ailleurs(base_simulee, horloge):
+    client.cookies.clear()
+    for _ in range(5):
+        assert intrus.post("/connexion", data=FAUX).status_code == 401
+    assert intrus.post("/connexion", data=BON, follow_redirects=False).status_code == 429
+    assert client.post("/connexion", data=BON, follow_redirects=False).status_code == 303
+
+
+def test_la_connexion_de_la_personne_ne_remet_pas_le_compteur_de_l_intrus(base_simulee, horloge):
+    client.cookies.clear()
+    for _ in range(4):
+        assert intrus.post("/connexion", data=FAUX).status_code == 401
+    assert client.post("/connexion", data=BON, follow_redirects=False).status_code == 303
+    assert intrus.post("/connexion", data=FAUX).status_code == 401  # son cinquième échec
+    assert intrus.post("/connexion", data=BON, follow_redirects=False).status_code == 429
+
+
+def test_l_essai_est_compte_avant_la_verification_par_bcrypt(base_simulee, monkeypatch):
+    comptes_au_moment_de_verifier = []
+
+    def verification_espionnee(mot_de_passe, empreinte):
+        comptes_au_moment_de_verifier.append(sum(n for n, _ in blocage.essais.values()))
+        return False
+
+    monkeypatch.setattr(application, "mot_de_passe_correct", verification_espionnee)
+    assert client.post("/connexion", data=FAUX).status_code == 401
+    assert comptes_au_moment_de_verifier == [1]
+
+
+def test_douze_essais_faux_en_meme_temps_ne_donnent_que_cinq_verifications(base_simulee):
+    # bcrypt est lent : sans le comptage avant la vérification, les douze passeraient.
+    with ThreadPoolExecutor(max_workers=12) as fils:
+        codes = list(
+            fils.map(lambda _: client.post("/connexion", data=FAUX).status_code, range(12))
+        )
+    assert codes.count(401) == 5
+    assert codes.count(429) == 7
 
 
 def test_une_base_en_panne_ne_compte_pas_comme_un_echec(monkeypatch):

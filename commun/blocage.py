@@ -5,26 +5,31 @@ sur POST /token (les deux API) ou sur POST /connexion (l'application), jusqu'à
 tomber sur le bon. L'OWASP demande de limiter ces essais
 (docs/securite-owasp.md, API2 et A07).
 
-La règle, pour un identifiant (le nom du compte de service, ou l'email) :
-1. chaque échec est compté ;
-2. au cinquième échec d'affilée, l'identifiant est bloqué 15 minutes : tout
-   essai est refusé, même avec le bon mot de passe ;
-3. une connexion réussie avant le cinquième échec remet le compteur à zéro ;
-4. 15 minutes après le dernier échec, il ne compte plus.
+Ce qui est compté : les essais d'un couple, l'adresse de l'appelant et
+l'identifiant qu'il essaie (le nom du compte de service, ou l'email). Avec
+l'adresse dans le couple, un intrus ne bloque que lui-même : ses mots de passe
+faux n'empêchent ni la vraie personne ni l'application, qui appellent depuis
+une autre adresse, de se connecter.
 
-Seuls les échecs comptent. Un client qui donne le bon mot de passe à chaque
-appel, comme l'application quand elle demande un jeton à l'API du modèle, ne
-peut donc pas se bloquer lui-même. Le revers : chacun de ses succès remet le
-compteur du compte de service à zéro (docs/securite-owasp.md, les limites).
+La règle, pour un couple :
+1. chaque essai est compté avant que le mot de passe soit vérifié ;
+2. un mot de passe juste remet le compteur à zéro ;
+3. après cinq essais faux d'affilée, le couple est bloqué 15 minutes : tout
+   essai est refusé sans être vérifié, même avec le bon mot de passe ;
+4. 15 minutes après le dernier essai compté, tout est oublié.
+
+Pourquoi compter avant de vérifier : vérifier un mot de passe prend du temps
+(bcrypt). Si on comptait après, cent essais envoyés au même instant
+passeraient tous le contrôle avant que le premier échec soit compté.
 
 Le compteur vit dans la mémoire du service : pas de table, pas de dépendance
 en plus, et l'API du modèle n'a pas besoin de l'adresse de la base. La limite
 assumée : il repart de zéro quand le service redémarre, et chaque service a
 le sien.
 
-La mémoire ne garde pas l'identifiant, mais son empreinte SHA-256 : aucun
-email n'y reste, et un identifiant très long n'y prend pas plus de place.
-Une empreinte de plus de 15 minutes quitte la mémoire à l'échec suivant.
+La mémoire ne garde ni l'adresse ni l'identifiant, mais l'empreinte SHA-256
+du couple : aucun email n'y reste, et un identifiant très long n'y prend pas
+plus de place. Elle garde 10 000 couples au plus.
 """
 
 import hashlib
@@ -37,9 +42,10 @@ log = logging.getLogger("blocage")
 
 ECHECS_AVANT_BLOCAGE = 5
 DUREE_DU_BLOCAGE = timedelta(minutes=15)
+COUPLES_AU_PLUS = 10_000
 
-# Pour chaque empreinte d'identifiant : le nombre d'échecs d'affilée, et l'heure du dernier.
-echecs: dict[str, tuple[int, datetime]] = {}
+# Pour chaque empreinte de couple : le nombre d'essais comptés, et l'heure du dernier.
+essais: dict[str, tuple[int, datetime]] = {}
 
 # FastAPI sert plusieurs requêtes en même temps, chacune dans son fil d'exécution.
 # Le verrou n'en laisse passer qu'une à la fois dans le compteur.
@@ -51,37 +57,47 @@ def maintenant() -> datetime:
     return datetime.now(UTC)
 
 
-def empreinte(identifiant: str) -> str:
-    """Transforme l'identifiant en 64 caractères, d'où on ne peut pas le relire."""
-    return hashlib.sha256(identifiant.encode()).hexdigest()
+def empreinte(adresse: str, identifiant: str) -> str:
+    """Transforme le couple en 64 caractères, d'où on ne peut relire ni l'adresse ni l'identifiant."""
+    # Une adresse ne contient pas de retour à la ligne : deux couples ne se confondent pas.
+    return hashlib.sha256(f"{adresse}\n{identifiant}".encode()).hexdigest()
 
 
-def secondes_a_attendre(identifiant: str) -> int:
-    """Rend 0 si l'identifiant peut essayer, sinon le nombre de secondes de blocage qui restent."""
+def compter_un_essai(adresse: str, identifiant: str) -> int:
+    """Compte un essai de plus pour ce couple, avant la vérification du mot de passe.
+
+    Rend 0 quand l'essai peut continuer. Quand le couple est bloqué, l'essai
+    n'est pas compté, et la fonction rend le nombre de secondes à attendre.
+    Le contrôle et le comptage se font sous le même verrou : entre les deux,
+    aucune autre requête ne peut passer.
+    """
+    cle = empreinte(adresse, identifiant)
     with verrou:
-        suivi = echecs.get(empreinte(identifiant))
-    if suivi is None:
-        return 0
-    nombre, dernier_echec = suivi
-    reste = (dernier_echec + DUREE_DU_BLOCAGE - maintenant()).total_seconds()
-    if nombre < ECHECS_AVANT_BLOCAGE or reste <= 0:
-        return 0
-    return math.ceil(reste)  # arrondi à la seconde du dessus : jamais 0 pendant le blocage
+        heure = maintenant()
+        # D'abord, oublier les essais de plus de 15 minutes.
+        for cle_connue, (_, essai_connu) in list(essais.items()):
+            if heure - essai_connu >= DUREE_DU_BLOCAGE:
+                del essais[cle_connue]
+        nombre, dernier_essai = essais.get(cle, (0, heure))
+        if nombre >= ECHECS_AVANT_BLOCAGE:
+            reste = (dernier_essai + DUREE_DU_BLOCAGE - heure).total_seconds()
+            return math.ceil(reste)  # arrondi à la seconde du dessus : jamais 0 pendant le blocage
+        if cle not in essais and len(essais) >= COUPLES_AU_PLUS:
+            # La mémoire est pleine : le couple entré le premier laisse sa place.
+            del essais[next(iter(essais))]
+        essais[cle] = (nombre + 1, heure)
+    return 0
 
 
-def noter_un_echec(identifiant: str) -> None:
-    """Compte un échec de plus. Au cinquième, le journal dit que l'identifiant est bloqué."""
-    heure = maintenant()
-    cle = empreinte(identifiant)
+def noter_un_echec(adresse: str, identifiant: str) -> None:
+    """Après un mot de passe faux : au cinquième essai, le journal dit que le blocage commence.
+
+    Des essais vérifiés au même instant peuvent écrire cette ligne chacun.
+    """
     with verrou:
-        # D'abord, oublier les échecs de plus de 15 minutes : la mémoire ne grossit pas sans fin.
-        for cle_connue, (_, dernier_echec) in list(echecs.items()):
-            if heure - dernier_echec >= DUREE_DU_BLOCAGE:
-                del echecs[cle_connue]
-        nombre = echecs.get(cle, (0, heure))[0] + 1
-        echecs[cle] = (nombre, heure)
+        nombre = essais.get(empreinte(adresse, identifiant), (0, None))[0]
     if nombre == ECHECS_AVANT_BLOCAGE:
-        # Ni l'identifiant ni son empreinte : seulement le fait qu'un blocage commence.
+        # Ni l'adresse, ni l'identifiant, ni leur empreinte : seulement le fait qu'un blocage commence.
         log.warning(
             "Identifiant bloqué pour %s minutes après %s échecs d'affilée",
             int(DUREE_DU_BLOCAGE.total_seconds() // 60),
@@ -89,7 +105,7 @@ def noter_un_echec(identifiant: str) -> None:
         )
 
 
-def noter_un_succes(identifiant: str) -> None:
-    """Remet le compteur de l'identifiant à zéro."""
+def noter_un_succes(adresse: str, identifiant: str) -> None:
+    """Après un mot de passe juste : remet le compteur de ce couple, et de lui seul, à zéro."""
     with verrou:
-        echecs.pop(empreinte(identifiant), None)
+        essais.pop(empreinte(adresse, identifiant), None)

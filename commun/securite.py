@@ -11,8 +11,9 @@ Sans jeton valable, l'API répond 401. Le secret qui signe les jetons est lu
 dans la variable JWT_SECRET : celui qui ne le connaît pas ne peut pas
 fabriquer un faux jeton.
 
-Après cinq mots de passe faux d'affilée pour un même nom, POST /token répond
-429 pendant 15 minutes, même avec le bon mot de passe (commun/blocage.py).
+Après cinq mots de passe faux d'affilée pour un même nom, depuis une même
+adresse, POST /token répond 429 pendant 15 minutes, même avec le bon mot de
+passe (commun/blocage.py).
 
 Chaque jeton dit aussi à qui il est destiné (« aud », l'audience) : « api »
 pour les API, « application » pour le cookie de l'application web. Un cookie
@@ -25,10 +26,10 @@ import secrets
 from datetime import UTC, datetime, timedelta
 
 import jwt
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
 
-from commun.blocage import noter_un_echec, noter_un_succes, secondes_a_attendre
+from commun.blocage import compter_un_essai, noter_un_echec, noter_un_succes
 
 log = logging.getLogger("securite")
 
@@ -96,13 +97,16 @@ def memes_textes(a: str, b: str) -> bool:
     "/token",
     responses={429: {"description": "Cinq échecs d'affilée pour ce nom : bloqué 15 minutes"}},
 )
-def obtenir_un_jeton(formulaire: OAuth2PasswordRequestForm = Depends()) -> dict:
+def obtenir_un_jeton(request: Request, formulaire: OAuth2PasswordRequestForm = Depends()) -> dict:
     """Échange le nom et le mot de passe du client contre un jeton.
 
-    Après cinq échecs d'affilée pour un même nom, la réponse est 429 pendant
-    15 minutes, même avec le bon mot de passe.
+    Après cinq échecs d'affilée pour un même nom, depuis une même adresse, la
+    réponse est 429 pendant 15 minutes, même avec le bon mot de passe.
     """
-    attente = secondes_a_attendre(formulaire.username)
+    adresse = request.client.host if request.client else "inconnue"
+    # L'essai est compté avant la vérification : des essais envoyés en même temps
+    # ne passent pas tous le contrôle.
+    attente = compter_un_essai(adresse, formulaire.username)
     if attente > 0:
         log.warning("Demande de jeton refusée : nom bloqué après trop d'échecs")
         raise HTTPException(
@@ -115,8 +119,8 @@ def obtenir_un_jeton(formulaire: OAuth2PasswordRequestForm = Depends()) -> dict:
     if not (bon_nom and bon_mot_de_passe):
         # Ni le nom essayé ni le mot de passe : seulement le fait qu'un essai a échoué.
         log.warning("Demande de jeton refusée : nom ou mot de passe incorrect")
-        noter_un_echec(formulaire.username)
+        noter_un_echec(adresse, formulaire.username)
         raise HTTPException(status_code=401, detail="Nom ou mot de passe incorrect")
-    noter_un_succes(formulaire.username)
+    noter_un_succes(adresse, formulaire.username)
     # « bearer » est le type de jeton défini par OAuth2, pas un mot de passe.
     return {"access_token": creer_jeton(formulaire.username), "token_type": "bearer"}  # nosec B105

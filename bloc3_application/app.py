@@ -7,8 +7,8 @@ Les pages HTML sont dans templates/, le style dans static/style.css.
 Après la connexion, le navigateur garde un jeton JWT dans un cookie « session ».
 L'application ne contient pas le modèle : elle appelle l'API du modèle (bloc 2).
 
-Après cinq mots de passe faux d'affilée pour un même email, la connexion est
-refusée pendant 15 minutes (commun/blocage.py).
+Après cinq mots de passe faux d'affilée pour un même email, depuis une même
+adresse, la connexion est refusée pendant 15 minutes (commun/blocage.py).
 
 Le journal dit quand l'application démarre, quand une connexion est refusée,
 quand l'API du modèle est en erreur, et quand la base ne répond pas. Jamais
@@ -30,7 +30,7 @@ from prometheus_fastapi_instrumentator import Instrumentator
 
 from bloc3_application.comptes import EMPREINTE_FACTICE, mot_de_passe_correct, trouver_un_compte
 from commun.base_de_donnees import connexion
-from commun.blocage import noter_un_echec, noter_un_succes, secondes_a_attendre
+from commun.blocage import compter_un_essai, noter_un_echec, noter_un_succes
 from commun.client_api_modele import proposer_des_ministeres
 from commun.journal import configurer_le_journal
 from commun.securite import creer_jeton, lire_jeton
@@ -109,11 +109,16 @@ def page_de_connexion(request: Request):
 def se_connecter(request: Request, email: str = Form(...), mot_de_passe: str = Form(...)):
     """Vérifie l'email et le mot de passe, puis pose le cookie de session.
 
-    Après cinq échecs d'affilée pour un même email, la réponse est 429 pendant
-    15 minutes, même avec le bon mot de passe.
+    Après cinq échecs d'affilée pour un même email, depuis une même adresse,
+    la réponse est 429 pendant 15 minutes, même avec le bon mot de passe.
     """
+    # La base est lue en premier : si elle est en panne (503), aucun essai n'est compté.
+    compte = trouver_un_compte(email)
+    adresse = request.client.host if request.client else "inconnue"
     identifiant = email.lower()  # le même compte, avec ou sans majuscules
-    attente = secondes_a_attendre(identifiant)
+    # L'essai est compté avant la vérification : bcrypt est lent, et des essais
+    # envoyés en même temps ne doivent pas tous passer le contrôle.
+    attente = compter_un_essai(adresse, identifiant)
     if attente > 0:
         log.warning("Connexion refusée : email bloqué après trop d'échecs")
         minutes = math.ceil(attente / 60)
@@ -128,23 +133,22 @@ def se_connecter(request: Request, email: str = Form(...), mot_de_passe: str = F
             status_code=429,
             headers={"Retry-After": str(attente)},  # le nombre de secondes à attendre
         )
-    compte = trouver_un_compte(email)
     empreinte = compte[1] if compte else EMPREINTE_FACTICE
     # bcrypt tourne dans les deux cas : le temps de réponse ne dit pas si l'email existe.
     if not mot_de_passe_correct(mot_de_passe, empreinte) or compte is None:
         # Ni l'email essayé ni le mot de passe : seulement le fait qu'un essai a échoué.
         log.warning("Connexion refusée : email ou mot de passe incorrect")
-        noter_un_echec(identifiant)
+        noter_un_echec(adresse, identifiant)
         # Le même message dans les deux cas : on ne dit pas si l'email existe.
         erreur = "Email ou mot de passe incorrect."
         return pages.TemplateResponse(
             request, "connexion.html", {"erreur": erreur}, status_code=401
         )
-    noter_un_succes(identifiant)
+    noter_un_succes(adresse, identifiant)
     reponse = RedirectResponse("/", status_code=303)
     reponse.set_cookie(
         NOM_DU_COOKIE,
-        creer_jeton(email.lower(), audience="application"),
+        creer_jeton(identifiant, audience="application"),
         httponly=True,  # le JavaScript de la page ne peut pas lire le cookie
         samesite="lax",  # un autre site ne peut pas envoyer de formulaire avec ce cookie
         secure=os.environ.get("COOKIE_SECURISE", "0") == "1",  # « 1 » en HTTPS

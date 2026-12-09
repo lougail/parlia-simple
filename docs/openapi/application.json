@@ -63,7 +63,7 @@
       },
       "post": {
         "summary": "Se Connecter",
-        "description": "Vérifie l'email et le mot de passe, puis pose le cookie de session.\n\nAprès cinq échecs d'affilée pour un même email, la réponse est 429 pendant\n15 minutes, même avec le bon mot de passe.",
+        "description": "Vérifie l'email et le mot de passe, puis pose le cookie de session.\n\nAprès cinq échecs d'affilée pour un même email, depuis une même adresse,\nla réponse est 429 pendant 15 minutes, même avec le bon mot de passe.",
         "operationId": "se_connecter_connexion_post",
         "requestBody": {
           "content": {
