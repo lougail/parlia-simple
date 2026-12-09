@@ -4,8 +4,8 @@ Une seule fonction sert aux commandes : proposer_un_perimetre(titre, texte).
 Elle prépare la question, l'envoie avec la clé, et rend une Reponse.
 
 Ce qui part chez Mistral : le titre et le texte de la question, publics, sans la
-formule d'ouverture ni le nom de l'auteur (D17). Jamais l'auteur, jamais la clé
-dans un journal.
+formule d'ouverture ni le nom de l'auteur : le périmètre dépend de ce que dit la
+question, pas de qui la pose. Jamais l'auteur, jamais la clé dans un journal.
 
 La clé est lue dans la variable d'environnement MISTRAL_API_KEY, jamais écrite
 dans le code (C8.1 : le service est accessible, avec authentification).
@@ -66,7 +66,7 @@ class Reponse:
 
     statut: str
     perimetre: str | None
-    brut: str  # le texte rendu par le service, tel quel, gardé pour la mesure (D32)
+    brut: str  # le texte rendu par le service, tel quel, gardé pour la mesure
     jetons_entree: int
     jetons_sortie: int
     duree: float  # en secondes

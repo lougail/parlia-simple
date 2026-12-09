@@ -20,7 +20,7 @@ Une réponse hors liste, un refus ou une erreur comptent comme une erreur dans
 l'exactitude : on ne les range jamais comme une étiquette.
 
 Ce qui est écrit, dans resultats/ (ignoré par Git) :
-- mesure-<date>.jsonl : la réponse brute du service pour chaque question (D32) ;
+- mesure-<date>.jsonl : la réponse brute du service pour chaque question ;
 - mesure-<date>.md : le résumé chiffré, à recopier dans docs/executions/.
 """
 
@@ -203,7 +203,7 @@ def resume_en_markdown(resume: dict) -> str:
 
 
 def confusions_frequentes(attendus: list[str], proposes: list[str | None]) -> list:
-    """Entre quels périmètres le service se trompe le plus (D25) : les cinq paires les plus vues.
+    """Entre quels périmètres le service se trompe le plus : les cinq paires les plus vues.
 
     Un refus, une réponse hors liste ou une erreur n'est pas une confusion : ils sont comptés à part.
     """
