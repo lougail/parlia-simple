@@ -113,6 +113,11 @@ def test_lire_les_exemples_prepare_le_titre_et_le_texte(monkeypatch):
     assert list(exemples["perimetre"]) == ["Transports", "Intérieur"]
 
 
+def test_les_exemples_sont_lus_dans_un_ordre_fixe():
+    # Sans ordre fixe, le tirage au hasard change quand l'ordre des lignes sur le disque change.
+    assert "ORDER BY q.reference" in entrainer.REQUETE_EXEMPLES
+
+
 def test_predire_compte_dans_metrics(petit_modele):
     client.post("/predire", json={"titre": "musée et patrimoine"}, headers=entete())
     texte = client.get("/metrics").text

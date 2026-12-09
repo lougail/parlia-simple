@@ -14,7 +14,7 @@ import pytest
 from psycopg import conninfo
 
 from bloc1_donnees import api_donnees, collecte, collecte_base_senat, mettre_a_jour_base_senat
-from bloc2_modele import verifier_les_donnees
+from bloc2_modele import entrainer, verifier_les_donnees
 from bloc3_application import app as application
 from bloc3_application import comptes, tri_des_donnees
 from commun.base_de_donnees import connexion
@@ -83,6 +83,25 @@ def test_charger_puis_relire(base_propre):
     recentes = api_donnees.lire_questions(limite=2, perimetre="Transports")
     assert recentes[0]["reference"] == "SEQTEST1"
     assert recentes[0]["perimetre"] == "Transports"
+
+
+def test_les_exemples_ne_dependent_pas_de_l_ordre_des_lignes_sur_le_disque(base_propre):
+    def une_question(reference: str, titre: str) -> dict:
+        return {
+            "reference": reference,
+            "titre": titre,
+            "nature": "QE",
+            "date_publication": "2099-01-02",
+            "ministere_depot": "Transports",
+            "ministere_reponse": "Transports",
+            "url": None,
+        }
+
+    # Rangées à l'envers : SEQTEST2 arrive sur le disque avant SEQTEST1.
+    collecte.charger(pd.DataFrame([une_question("SEQTEST2", "Deuxième gare")]))
+    collecte.charger(pd.DataFrame([une_question("SEQTEST1", "Première gare")]))
+    documents = list(entrainer.lire_les_exemples()["document"])
+    assert documents.index("Première gare") < documents.index("Deuxième gare")
 
 
 def test_le_perimetre_se_remplit_quand_on_relance_la_collecte(base_propre):

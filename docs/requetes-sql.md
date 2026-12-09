@@ -158,6 +158,7 @@ SELECT q.titre, q.texte, m.perimetre
 FROM question AS q
 JOIN ministere AS m ON m.id = q.ministere_reponse_id
 WHERE q.nature = 'QE' AND m.perimetre IS NOT NULL
+ORDER BY q.reference
 ```
 
 - **Jointure** : `JOIN` (interne), cette fois : une question sans réponse n'a
@@ -166,8 +167,16 @@ WHERE q.nature = 'QE' AND m.perimetre IS NOT NULL
   venues du fichier CSV, ont un autre circuit. Un ministère sans périmètre
   (absent de `perimetres.csv`) n'a pas d'étiquette stable ; ses questions sont
   écartées.
-- **Pas de tri ni de limite** : l'entraînement lit tous les exemples, une fois.
-  Le découpage en 80 % / 20 % est fait ensuite, en Python.
+- **Un tri, pas de limite** : l'entraînement lit tous les exemples, une fois,
+  triés par référence. Le découpage en 80 % / 20 % est fait ensuite, en
+  Python, par un tirage au hasard réglé (`random_state=42`). Ce tirage choisit
+  des positions dans la liste : sans `ORDER BY`, PostgreSQL rend les lignes
+  dans l'ordre où elles sont sur le disque, qui change quand une collecte met
+  des lignes à jour, et le même réglage tirait d'autres questions (0,737 le
+  8 décembre, 0,731 le 9, sur la même base). Le tri rend le découpage stable ;
+  la preuve, deux entraînements avant et après un changement d'ordre sur le
+  disque : `docs/executions/2026-12-09-base-du-jour.md`. Un test sur une vraie
+  base le vérifie (`tests/test_base.py`).
 
 ## 4. L'application — `bloc3_application/`
 

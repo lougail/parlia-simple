@@ -39,11 +39,15 @@ MINIMUM_PAR_PERIMETRE = 10  # en dessous, trop peu d'exemples pour apprendre
 # périmètre du ministère qui a répondu. La jointure ne garde que les questions
 # qui ont une réponse. Les questions orales, venues du fichier CSV, ont un autre
 # circuit : l'outil ne sert qu'aux questions écrites.
+# ORDER BY : sans lui, PostgreSQL rend les lignes dans l'ordre où elles sont
+# rangées sur le disque, qui change après une collecte. Le tirage au hasard,
+# même avec random_state fixé, tomberait alors sur d'autres questions.
 REQUETE_EXEMPLES = """
     SELECT q.titre, q.texte, m.perimetre
     FROM question AS q
     JOIN ministere AS m ON m.id = q.ministere_reponse_id
     WHERE q.nature = 'QE' AND m.perimetre IS NOT NULL
+    ORDER BY q.reference
 """
 
 
@@ -81,7 +85,7 @@ def entrainer_et_evaluer(exemples: pd.DataFrame) -> tuple[Pipeline, dict]:
         exemples["document"],
         exemples["perimetre"],
         test_size=0.2,
-        random_state=42,  # le même découpage à chaque lancement
+        random_state=42,  # avec l'ORDER BY de la requête : le même découpage à chaque lancement
         stratify=exemples["perimetre"],  # chaque périmètre présent dans les deux parts
     )
     modele = creer_le_modele()
