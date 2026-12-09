@@ -1013,6 +1013,7 @@ $ ls ../essai-installation.env ../petit-modele.env ../compte-essai.txt
 usage : python poser.py <debut> <fin> [repetitions]
 Le mot de passe du compte d'essai est lu dans un fichier, jamais affiché.
 """
+
 import json, re, sys, html
 from pathlib import Path
 import requests
@@ -1023,8 +1024,14 @@ debut, fin = int(sys.argv[1]), int(sys.argv[2])
 repetitions = int(sys.argv[3]) if len(sys.argv) > 3 else 1
 muet = repetitions > 1
 s = requests.Session()
-r = s.post("http://localhost:8002/connexion", data={"email": "essai@exemple.fr",
-           "mot_de_passe": (ICI.parent / "compte-essai.txt").read_text().strip()}, allow_redirects=False)
+r = s.post(
+    "http://localhost:8002/connexion",
+    data={
+        "email": "essai@exemple.fr",
+        "mot_de_passe": (ICI.parent / "compte-essai.txt").read_text().strip(),
+    },
+    allow_redirects=False,
+)
 print("connexion : code", r.status_code)
 n = 0
 for _ in range(repetitions):
@@ -1033,8 +1040,14 @@ for _ in range(repetitions):
         n += 1
         if muet:
             continue
-        props = re.findall(r'<span class="perimetre">(.*?)</span>\s*<span class="score">(.*?)</span>', r.text, re.S)
-        print(f"\n{q['titre']}" + ("  (avec texte)" if q["texte"] else "  (titre seul)") + f" -> code {r.status_code}")
+        props = re.findall(
+            r'<span class="perimetre">(.*?)</span>\s*<span class="score">(.*?)</span>', r.text, re.S
+        )
+        print(
+            f"\n{q['titre']}"
+            + ("  (avec texte)" if q["texte"] else "  (titre seul)")
+            + f" -> code {r.status_code}"
+        )
         for p, sc in props:
             print(f"   {sc.strip():>5}  {html.unescape(p.strip())}")
 print(f"\n{n} questions posées")
