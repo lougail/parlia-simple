@@ -154,18 +154,23 @@ Elle sert les questions du Sénat rangées dans la base : les questions écrites
 |---|---|---|---|
 | `GET /sante` | non | aucun | 200 `{"statut": "ok"}` |
 | `POST /token` | non | formulaire `username`, `password` | 200 le jeton ; 401 ; 429 après cinq échecs d'affilée, avec `Retry-After` ; 422 si un champ manque |
-| `GET /questions` | oui | `limite` : de 1 à 100, 20 par défaut ; `perimetre` : un périmètre, par exemple `Intérieur`, facultatif | 200 une liste de questions ; 401 ; 422 si `limite` sort de 1 à 100 ; 503 si la base ne répond pas |
+| `GET /questions` | oui | `limite` : de 1 à 100, 20 par défaut ; `perimetre` : un périmètre, par exemple `Intérieur`, facultatif ; `decalage` : le nombre de questions à sauter, 0 par défaut | 200 une liste de questions, vide au-delà de la fin ; 401 ; 422 si `limite` sort de 1 à 100, ou si `decalage` est négatif ou n'est pas un nombre ; 503 si la base ne répond pas |
 | `GET /questions/{reference}` | oui | `reference` dans l'adresse, par exemple `SEQ26111083G` | 200 une question ; 401 ; 404 « Question introuvable » ; 503 |
 | `GET /metrics` | non | aucun | 200 les mesures pour Prometheus, en texte |
 
-`GET /questions` rend les questions les plus récentes d'abord. Chaque
+`GET /questions` rend les questions les plus récentes d'abord ; à date
+égale, dans l'ordre des références, pour qu'une page et la suivante ne se
+recouvrent jamais. Pour lire toute la base, page par page : `decalage=0`,
+puis `decalage=100`, `decalage=200`… avec `limite=100`, jusqu'à une liste
+vide. Chaque
 question a cinq champs : `reference`, `titre`, `date_publication`,
 `ministere_reponse` (le nom du ministère qui a répondu) et `perimetre` (son
 périmètre). `GET /questions/{reference}` en rend trois de plus : `nature`
 (QE pour une question écrite), `url` (la page du Sénat) et `ministere_depot`.
 Le texte de la question n'est rendu par aucune route.
 
-Exemple réel, le 8 décembre 2026 (`docs/executions/2026-12-08-exemples-api.md`) :
+Exemple réel, le 8 décembre 2026, avant le paramètre `decalage`
+(`docs/executions/2026-12-08-exemples-api.md`) :
 
 ```bash
 curl -s -X POST http://localhost:8000/token -d "username=$API_UTILISATEUR" --data-urlencode "password=$API_MOT_DE_PASSE"

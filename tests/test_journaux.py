@@ -55,7 +55,7 @@ def test_une_prediction_sans_modele_est_journalisee(monkeypatch, caplog):
 
 
 def test_l_api_de_donnees_sans_base_repond_503_et_le_journalise(monkeypatch, caplog):
-    def panne(limite, perimetre):
+    def panne(limite, perimetre, decalage):
         raise psycopg.OperationalError("connection refused")
 
     monkeypatch.setattr(api_donnees, "lire_questions", panne)

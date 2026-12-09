@@ -84,6 +84,14 @@ def test_charger_puis_relire(base_propre):
     assert recentes[0]["reference"] == "SEQTEST1"
     assert recentes[0]["perimetre"] == "Transports"
 
+    # La suite, page par page : SEQTEST1 (2099-01-02) puis SEQTEST2 (2099-01-01),
+    # les deux plus récentes de la base ; les pages ne se recouvrent pas.
+    premiere = api_donnees.lire_questions(limite=1, perimetre=None, decalage=0)
+    seconde = api_donnees.lire_questions(limite=1, perimetre=None, decalage=1)
+    assert [premiere[0]["reference"], seconde[0]["reference"]] == ["SEQTEST1", "SEQTEST2"]
+    au_dela = api_donnees.lire_questions(limite=100, perimetre=None, decalage=avant + 2)
+    assert au_dela == []
+
 
 def test_les_exemples_ne_dependent_pas_de_l_ordre_des_lignes_sur_le_disque(base_propre):
     def une_question(reference: str, titre: str) -> dict:

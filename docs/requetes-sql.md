@@ -118,8 +118,8 @@ SELECT q.reference, q.titre, q.date_publication, m.nom AS ministere_reponse, m.p
 FROM question AS q
 LEFT JOIN ministere AS m ON m.id = q.ministere_reponse_id
 WHERE %(perimetre)s::text IS NULL OR m.perimetre = %(perimetre)s
-ORDER BY q.date_publication DESC NULLS LAST
-LIMIT %(limite)s
+ORDER BY q.date_publication DESC NULLS LAST, q.reference
+LIMIT %(limite)s OFFSET %(decalage)s
 ```
 
 - **Jointure** : `LEFT JOIN`, et pas `JOIN`, pour garder les questions qui
@@ -127,8 +127,12 @@ LIMIT %(limite)s
 - **Filtre facultatif** : sans périmètre demandé, la première condition est
   vraie et toutes les questions passent ; avec un périmètre, seules les
   siennes. Une seule requête pour les deux cas.
-- **Tri et limite** : les plus récentes d'abord, les dates vides à la fin ;
-  20 par défaut, 100 au plus (contrôlé par FastAPI avant la requête).
+- **Tri, limite et décalage** : les plus récentes d'abord, les dates vides à
+  la fin ; 20 par défaut, 100 au plus (contrôlé par FastAPI avant la
+  requête). Des centaines de questions partagent la même date : la
+  référence départage, sinon deux pages pourraient rendre la même question.
+  `OFFSET` saute les `decalage` premières lignes, pour lire la suite ; au-delà
+  de la fin, la liste est vide.
 - **Optimisation** : l'index `question_date_idx` (dans `schema.sql`) est
   rangé exactement dans l'ordre du tri (`date_publication DESC NULLS LAST`).
   PostgreSQL lit les 20 premières lignes de l'index et s'arrête : 0,06 ms sur
