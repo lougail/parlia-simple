@@ -64,7 +64,7 @@ Il tourne à chaque déclenchement. Une base PostgreSQL 18 démarre à côté (l
 2. installer uv (`astral-sh/setup-uv`) ;
 3. installer les dépendances aux versions verrouillées : `uv sync --frozen` ;
 4. le style : `uv run ruff check .` puis `uv run ruff format --check .` ;
-5. la sécurité du code : `uv run bandit -q -r commun bloc1_donnees bloc2_modele bloc3_application` ;
+5. la sécurité du code : `uv run bandit -q -r commun bloc1_donnees bloc2_modele bloc2_service_ia bloc3_application` ;
 6. les tests avec la couverture : `uv run pytest --cov --cov-fail-under=80`.
 
 Si une étape échoue, le job s'arrête, et les jobs suivants ne tournent pas.
@@ -94,7 +94,9 @@ si un test échoue.
 
 **Deux fusions rapprochées** ne publient pas en même temps. Le réglage
 `concurrency` fait attendre la seconde publication, pour que `latest` désigne
-bien le dernier commit.
+bien le dernier commit. Une seule publication peut attendre : si une
+troisième fusion arrive, sa publication remplace celle qui attendait. Le
+commit du milieu n'a alors pas d'image, mais la dernière image est la bonne.
 
 ## Les permissions, au plus juste
 
@@ -146,7 +148,7 @@ uv run ruff check . && uv run ruff format --check .
 ```
 
 ```bash
-uv run bandit -q -r commun bloc1_donnees bloc2_modele bloc3_application
+uv run bandit -q -r commun bloc1_donnees bloc2_modele bloc2_service_ia bloc3_application
 ```
 
 ```bash
@@ -213,7 +215,8 @@ docker pull ghcr.io/lougail/parlia-simple:<numéro-du-commit>
 - Sur la pull request #6, `verifier` et `image` passent, et le job `publier`
   est sauté (« skipping »). La capture est dans
   `docs/executions/2026-12-08-ci-cd.md`.
-- Le job `publier` ne peut tourner qu'après une fusion sur `main`. Son premier
-  passage, la création du paquet et sa visibilité sont donc à observer après
-  la fusion de cette pull request.
+- Le job `publier` ne tourne qu'après une fusion sur `main`. Son premier
+  passage date du 8 décembre 2026, au commit `c91af00` : l'image a été
+  publiée avec ses deux étiquettes (lancement 48091130766 de GitHub Actions).
+  Depuis, chaque fusion publie la sienne.
 - La chaîne livre une image. Elle ne la déploie sur aucun serveur.

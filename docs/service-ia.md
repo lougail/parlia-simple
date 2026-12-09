@@ -126,8 +126,8 @@ requêtes qui échoueraient toutes de la même façon.
 ## La gestion des accès
 
 **Ce qui protège l'accès.** L'accès au service passe par une clé d'API, créée
-par Louis dans la console de Mistral. La clé n'est jamais dans le code, ni
-dans Git, ni dans un journal.
+dans la console de Mistral. La clé n'est jamais dans le code, ni dans Git, ni
+dans un journal.
 
 1. **Créer la clé.** Dans Mistral Studio, menu du profil, « API Keys »
    ([la page des clés dans la console de Mistral](https://console.mistral.ai/api-keys)),
@@ -249,7 +249,7 @@ Ils couvrent :
 `tests/test_service_ia_base.py` essaie l'étiquetage et la validation sur une
 vraie base.
 
-**La mesure réelle**, lancée par Louis avec sa clé :
+**La mesure réelle**, à lancer avec sa propre clé :
 
 ```bash
 uv run --env-file .env python -m bloc2_service_ia.mesurer
