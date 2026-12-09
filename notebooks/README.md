@@ -5,8 +5,8 @@ on peut les lire sur GitHub sans rien lancer.
 
 | Notebook | La question | Durée |
 |---|---|---|
-| `01-explorer-les-donnees.ipynb` | Sur quelles questions le modèle apprend-il ? Les trois sources, volumes par année et par nature, part des questions avec réponse, exemples par périmètre, longueur des titres et des textes, formule d'ouverture, valeurs vides, ministères non rattachés, questions transmises | quelques secondes |
-| `02-entrainer-et-comparer.ipynb` | Quel modèle choisir, et comment le mesurer ? Tirage au hasard contre douze derniers mois, référence naïve, marge d'erreur, trois algorithmes, équilibrage des classes, titre seul contre titre et texte, année de départ, confusions, mots qui pèsent | environ sept minutes |
+| `01-explorer-les-donnees.ipynb` | Sur quelles questions le modèle apprend-il ? Les trois sources, volumes par année et par nature, part des questions avec réponse, exemples par périmètre, longueur des titres et des textes, formule d'ouverture, valeurs vides, ministères non rattachés, questions transmises et pourquoi | quelques secondes |
+| `02-entrainer-et-comparer.ipynb` | Quel modèle choisir, et comment le mesurer ? Tirage au hasard contre douze derniers mois, référence naïve, marge d'erreur, trois algorithmes, équilibrage des classes, titre seul contre titre et texte, année de départ, confusions, mots qui pèsent, le modèle face au choix du sénateur | environ sept minutes |
 
 Avant chaque cellule de code, une cellule de texte dit ce qu'on cherche. Après
 chaque résultat, une autre dit ce qu'on voit et ce qu'on en conclut.
@@ -18,13 +18,17 @@ n'est affiché : le texte commence par le nom de son auteur.
 
 ## Lancer les notebooks
 
-Il faut la base de ParlIA remplie par les trois collectes, et la base du Sénat
-restaurée (README principal, « Installer, collecter, entraîner »). Les
+Il faut la base de ParlIA remplie par les trois collectes (README principal,
+« Installer, collecter, entraîner »), et une copie de la base du Sénat
+restaurée à la main : la commande de mise à jour efface la sienne à la fin.
+Les commandes sont dans `docs/collecte-et-nettoyage.md`, étape 4, avec
+l'effacement à faire après les notebooks (procédure de tri n° 4). Les
 notebooks lisent deux variables du fichier `.env` :
 
 - `DATABASE_URL`, la base de ParlIA (les deux notebooks) ;
-- `SENAT_SOURCE_URL`, la base du Sénat (le notebook 02 seulement, pour les
-  questions de 2012 à 2016).
+- `SENAT_SOURCE_URL`, la copie de la base du Sénat : le notebook 01 pour la
+  transmission des questions (section 11), le notebook 02 pour les questions
+  de 2012 à 2016 (section 11). Les deux la lisent en lecture seule.
 
 Les commandes se lancent depuis la racine du dépôt, là où se trouve `.env` :
 
