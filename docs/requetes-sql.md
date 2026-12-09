@@ -54,11 +54,16 @@ ORDER BY datejodepot, reference;
 - **Tri** : par date puis référence, un ordre stable d'une collecte à l'autre.
 - **Optimisation** :
   - la base du Sénat a un index sur `datejodepot` (`ixi_datejodepot`).
-    PostgreSQL s'en sert pour ne lire que les questions depuis 2017, au lieu des
-    293 520 lignes de la table : 0,2 seconde pour 52 462 lignes ;
-  - le même index rend les lignes déjà rangées par date : PostgreSQL n'a plus
-    qu'à trier par référence à l'intérieur d'une même date (« Incremental
-    Sort ») ;
+    PostgreSQL s'en sert : il lit les questions depuis 2017 dans l'ordre de
+    l'index, et n'a plus qu'à trier par référence à l'intérieur d'une même
+    date (« Incremental Sort »). **Mesuré, l'index ne fait pas gagner de
+    temps** : trois essais avec, 70 à 197 ms ; trois sans, 70 à 117 ms (le
+    premier essai de chaque série est le plus lent, le cache se remplit). La
+    requête rend 53 505 lignes sur 294 837, presque une sur cinq : sans
+    l'index, PostgreSQL lit toute la table en parallèle, aussi vite. Le temps
+    de la collecte (26 secondes le 9 décembre 2026) est dans l'écriture des
+    questions une par une, pas dans cette requête
+    (`docs/executions/2026-12-09-base-du-jour.md`, section 7) ;
   - le script lit le résultat avec un **curseur nommé**, par lots de 5 000 :
     le résultat reste dans PostgreSQL, et la mémoire du script ne garde qu'un
     lot à la fois.
@@ -135,8 +140,11 @@ LIMIT %(limite)s OFFSET %(decalage)s
   de la fin, la liste est vide.
 - **Optimisation** : l'index `question_date_idx` (dans `schema.sql`) est
   rangé exactement dans l'ordre du tri (`date_publication DESC NULLS LAST`).
-  PostgreSQL lit les 20 premières lignes de l'index et s'arrête : 0,06 ms sur
-  54 603 questions, sans trier toute la table.
+  PostgreSQL lit les premières lignes de l'index et s'arrête, sans trier
+  toute la table ; la référence ne départage que les questions d'une même
+  date. Mesuré le 9 décembre 2026 sur 48 653 questions, 100 questions
+  demandées, trois essais : 0,3 ms avec l'index, 20 à 27 ms sans
+  (`docs/executions/2026-12-09-base-du-jour.md`, section 7).
 
 ### Une question par sa référence — `REQUETE_UNE_QUESTION`
 
@@ -176,8 +184,9 @@ ORDER BY q.reference
   Python, par un tirage au hasard réglé (`random_state=42`). Ce tirage choisit
   des positions dans la liste : sans `ORDER BY`, PostgreSQL rend les lignes
   dans l'ordre où elles sont sur le disque, qui change quand une collecte met
-  des lignes à jour, et le même réglage tirait d'autres questions (0,737 le
-  8 décembre, 0,731 le 9, sur la même base). Le tri rend le découpage stable ;
+  des lignes à jour, et le même réglage tirait d'autres questions (le 9
+  décembre, 0,741 puis 0,734 au premier rang sur les mêmes données, après
+  20 000 lignes réécrites). Le tri rend le découpage stable ;
   la preuve, deux entraînements avant et après un changement d'ordre sur le
   disque : `docs/executions/2026-12-09-base-du-jour.md`. Un test sur une vraie
   base le vérifie (`tests/test_base.py`).
@@ -221,7 +230,7 @@ ses dix dernières questions.
 
 | Index | Table | Défini par | Sert à |
 |---|---|---|---|
-| `ixi_datejodepot` | `questions.tam_questions` (Sénat) | le dump du Sénat | lire les questions depuis 2017 sans parcourir la table |
+| `ixi_datejodepot` | `questions.tam_questions` (Sénat) | le dump du Sénat | lire les questions depuis 2017 dans l'ordre des dates ; mesuré, aucun gain de temps (une ligne sur cinq est lue) |
 | `question_pkey` | `question` | la clé primaire | `/questions/{reference}`, et `ON CONFLICT (reference)` |
 | `question_date_idx` | `question` | `schema.sql` | `/questions`, les plus récentes d'abord |
 | `ministere_nom_key` | `ministere` | `UNIQUE` sur `nom` | `ON CONFLICT (nom)` à la collecte |

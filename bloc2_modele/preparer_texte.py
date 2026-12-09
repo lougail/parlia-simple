@@ -12,11 +12,10 @@ Elle nomme deux choses que le modèle ne doit pas lire :
 
 La règle, simple : on cherche la civilité de l'auteur (« M. », « Mme »…) dans
 le début du texte, puis le premier mot qui ouvre le sujet (« sur », « au
-sujet », « si »…), et on retire tout ce qui est avant. Sur les 52 462
-questions écrites depuis 2017, elle raccourcit 98,6 % des textes ; sur 20
-textes tirés au hasard, 19 sont coupés juste après la formule, et un, dont la
-formule n'est pas reconnue, reste entier
-(docs/executions/2026-12-08-base-senat-et-modele.md).
+sujet », « si », « que »…), et on retire tout ce qui est avant. Sur les
+47 555 questions écrites depuis 2017 de la base du 9 décembre 2026, elle
+raccourcit 99,3 % des textes, et la formule reste entière dans 0,74 %
+(docs/executions/2026-12-09-base-du-jour.md).
 
 La base, elle, garde le texte tel que le Sénat l'a publié.
 

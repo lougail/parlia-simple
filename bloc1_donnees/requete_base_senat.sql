@@ -40,9 +40,10 @@
 -- des ministères à un périmètre se fait ensuite, dans la base de ParlIA,
 -- avec perimetres.csv.
 --
--- Optimisation : la base du Sénat a déjà un index sur datejodepot
--- (ixi_datejodepot). PostgreSQL l'utilise pour ne lire que les questions
--- depuis 2017 au lieu des 293 520 lignes (vérifié avec EXPLAIN, voir
+-- Index : la base du Sénat a déjà un index sur datejodepot (ixi_datejodepot).
+-- PostgreSQL s'en sert pour lire les questions dans l'ordre des dates. Mesuré
+-- le 9 décembre 2026, il ne fait pas gagner de temps : la requête rend une
+-- ligne sur cinq des 294 837, et lire toute la table va aussi vite (voir
 -- docs/requetes-sql.md).
 
 SELECT

@@ -292,8 +292,8 @@ Source : [Usage and rate limits sur docs.mistral.ai](https://docs.mistral.ai/adm
 | la consigne et la liste des 24 périmètres | la référence de la question, sa date, le ministère qui a répondu |
 
 Les questions écrites sont publiques : le Sénat les publie sous Licence Ouverte.
-La formule d'ouverture est reconnue dans 98,6 % des textes (`preparer_texte.py`) ;
-sinon, le texte part entier, avec la formule. Le nom de l'auteur est lu dans la
+La formule d'ouverture est retirée de 99,3 % des textes, et reste entière dans
+0,74 % (`preparer_texte.py`, mesuré le 9 décembre 2026) ; sinon, le texte part entier, avec la formule. Le nom de l'auteur est lu dans la
 formule : s'il est reconnu, il est retiré partout, même quand le texte le redit
 plus loin (« Dès lors, M. X… »). D'autres personnes citées dans le texte restent.
 

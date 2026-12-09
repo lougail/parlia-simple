@@ -10,7 +10,7 @@ nettoyage.
 |---|---|---|---|
 | L'API de data.gouv.fr | un service web (API REST) | l'adresse à jour du fichier du Sénat | `bloc1_donnees/collecte.py`, étape 1 |
 | Le fichier CSV du Sénat | un fichier de données | les questions de l'année écoulée, mis à jour chaque jour | `bloc1_donnees/collecte.py`, étapes 2 à 4 |
-| La base complète du Sénat | une base de données PostgreSQL | le texte complet de chaque question, et les années depuis 2017 | `bloc1_donnees/collecte_base_senat.py` |
+| La base complète du Sénat | une base de données PostgreSQL | le texte complet de chaque question, et les années depuis 2017 | `bloc1_donnees/mettre_a_jour_base_senat.py`, puis `bloc1_donnees/collecte_base_senat.py` |
 
 Les trois finissent dans la même table `question` de la base de ParlIA, avec
 les mêmes règles de nettoyage : c'est l'agrégation.
@@ -191,8 +191,8 @@ colonne de plus et les écarter à l'entraînement. Les écarter dès le nettoya
 est plus simple et pareil pour les deux sources : une seule règle, dans
 `nettoyer_les_lignes()`, et le modèle de données ne change pas. Ce qu'on perd
 ne sert à rien : un rappel n'apporte aucun mot nouveau au modèle, presque
-toujours la même réponse que la question d'origine (99,9 % des paires
-répondues ont le même périmètre), et, au tirage au hasard, il peut tomber dans
+toujours la même réponse que la question d'origine (3 793 des 3 797 paires
+répondues ont le même ministère de réponse), et, au tirage au hasard, il peut tomber dans
 le test pendant que sa question d'origine est dans l'apprentissage. L'API de
 données ne sert plus les rappels non plus : la question d'origine, avec le
 même titre, y est.
@@ -269,7 +269,10 @@ La base garde le texte tel que le Sénat l'a publié. Le modèle, lui, ne lit pa
 la formule d'ouverture (« M. X attire l'attention de M. le ministre de Y
 sur… ») : elle nomme l'auteur et le ministre choisi au dépôt.
 `bloc2_modele/preparer_texte.py` la retire, à l'entraînement comme à la
-prédiction. Elle raccourcit 98,6 % des textes ; sur 20 textes tirés au
+prédiction. Le 9 décembre 2026, elle laisse la formule entière dans 0,74 %
+des 47 555 textes (1,53 % avant l'ajout de « que » et « qu' » aux mots qui
+ouvrent le sujet, `docs/executions/2026-12-09-base-du-jour.md`). Le 8 décembre,
+elle raccourcissait 98,6 % des textes ; sur 20 textes tirés au
 hasard, 19 sont coupés juste après la formule et un reste entier
 (`docs/executions/2026-12-08-base-senat-et-modele.md`).
 
@@ -278,8 +281,38 @@ publique, celle d'un élu dans sa fonction, publiée sous Licence Ouverte ; on
 ne la recopie dans aucune autre colonne, l'API de données ne rend pas le
 texte, et le modèle ne lit pas la formule qui la contient.
 
+## Le rythme des collectes
+
+| Quoi | Quand | Commande |
+|---|---|---|
+| Le fichier CSV | Chaque semaine, le vendredi à 7 h (une ligne dans `crontab -e`, README) | `uv run --env-file .env python -m bloc1_donnees.collecte` |
+| La base complète du Sénat, puis le fichier CSV | Une fois par mois, et avant le jury | `uv run --env-file .env python -m bloc1_donnees.mettre_a_jour_base_senat`, puis la commande du fichier |
+| Le vrai modèle | Juste après chaque base complète, et quand une alerte de la surveillance sonne | `uv run --env-file .env python -m bloc2_modele.entrainer`, puis `docker compose restart api-modele` |
+
+Pourquoi deux rythmes : le fichier CSV pèse 1,7 Mo et se collecte en
+quelques secondes ; il apporte les questions et les réponses de l'année. La
+base complète pèse 285 Mo et prend une dizaine de minutes, le téléchargement
+surtout (9 minutes le 9 décembre 2026) ; elle seule apporte le texte. Le
+Sénat la met à jour chaque jour, mais un mois de questions sans texte ne
+pèse presque rien sur 32 000 exemples : une fois par mois suffit. Avant le
+jury, une mise à jour donne des chiffres du jour.
+
+Le modèle se refait après la base complète, et pas après le fichier seul :
+le fichier n'apporte que des titres. Les alertes qui demandent de le refaire
+sont `ConfianceDuModeleBasse` (le score moyen du premier choix baisse) et
+`MinistereSansPerimetre`, une fois le nouveau nom rangé dans
+`perimetres.csv` et la collecte relancée (`docs/surveillance.md`).
+
 ## Le résultat
 
-Le 8 décembre 2026, sur une base jetable : 54 603 questions, dont 52 462 avec
-leur texte. 36 902 ont un ministère de réponse rattaché à un des 24
-périmètres, dont 35 987 questions écrites : ce sont les exemples du modèle. Aucun nom de ministère sans périmètre.
+Le 9 décembre 2026, sur une base jetable, après la mise à jour de la base du
+Sénat puis le fichier CSV : 48 653 questions. Les 47 555 questions écrites ont
+toutes leur texte ; les 1 098 questions sans texte sont les questions orales
+et d'actualité du fichier CSV. 32 285 questions écrites ont une réponse
+rattachée à un des 24 périmètres : ce sont les exemples du modèle. Aucun nom
+de ministère sans périmètre (195 sur 195). Les sorties et les commandes :
+`docs/executions/2026-12-09-base-du-jour.md`.
+
+Le 8 décembre, sur la copie de septembre et avec les questions de rappel, il
+y en avait 54 603, dont 52 462 avec texte et 35 987 exemples
+(`docs/executions/2026-12-08-base-senat-et-modele.md`).

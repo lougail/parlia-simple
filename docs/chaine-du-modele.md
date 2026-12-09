@@ -50,12 +50,35 @@ telle quelle dans le journal de GitHub.
 ### Les données de la chaîne
 
 La chaîne collecte le fichier CSV public du Sénat : un an de questions, avec
-leur titre seulement. La base complète du Sénat (un dump de 270 Mo à
-télécharger, 940 Mo une fois décompressé, à restaurer) est trop lourde pour une machine qui repart de zéro
+leur titre seulement. La base complète du Sénat (un dump de 285 Mo à
+télécharger, près d'1 Go une fois décompressé, à restaurer : une dizaine de
+minutes le 9 décembre 2026) est trop lourde pour une machine qui repart de zéro
 à chaque lancement. Le modèle complet, sur le titre et le texte depuis 2017,
 s'entraîne sur le poste (README, « Lancer le projet »). La chaîne vérifie donc
 que tout le chemin marche et que le modèle reste au-dessus du seuil ; elle ne
 remplace pas le modèle complet.
+
+Le modèle complet se refait sur le poste à deux moments : juste après chaque
+mise à jour de la base complète du Sénat (une fois par mois, et avant le
+jury), et quand une alerte de la surveillance sonne (`ConfianceDuModeleBasse`,
+ou `MinistereSansPerimetre` une fois le nouveau nom rangé dans
+`perimetres.csv`). Les commandes :
+
+```bash
+uv run --env-file .env python -m bloc1_donnees.mettre_a_jour_base_senat
+```
+
+```bash
+uv run --env-file .env python -m bloc1_donnees.collecte
+```
+
+```bash
+uv run --env-file .env python -m bloc2_modele.entrainer
+```
+
+```bash
+docker compose restart api-modele
+```
 
 ### Le contrôle des données (étape 4)
 
