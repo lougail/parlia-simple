@@ -12,7 +12,7 @@
           "sécurité"
         ],
         "summary": "Obtenir Un Jeton",
-        "description": "Échange le nom et le mot de passe du client contre un jeton.",
+        "description": "Échange le nom et le mot de passe du client contre un jeton.\n\nAprès cinq échecs d'affilée pour un même nom, la réponse est 429 pendant\n15 minutes, même avec le bon mot de passe.",
         "operationId": "obtenir_un_jeton_token_post",
         "requestBody": {
           "content": {
@@ -36,6 +36,9 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "Cinq échecs d'affilée pour ce nom : bloqué 15 minutes"
           },
           "422": {
             "description": "Validation Error",

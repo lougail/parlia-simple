@@ -146,3 +146,13 @@ def test_token_de_l_api_du_modele():
     assert lire_jeton(reponse.json()["access_token"]) == "testeur"
     faux = {"username": "testeur", "password": "faux"}
     assert client.post("/token", data=faux).status_code == 401
+
+
+def test_token_de_l_api_du_modele_bloque_apres_cinq_echecs():
+    faux = {"username": "testeur", "password": "faux"}
+    for _ in range(5):
+        assert client.post("/token", data=faux).status_code == 401
+    bon = {"username": "testeur", "password": "mot-de-passe-de-test"}
+    reponse = client.post("/token", data=bon)
+    assert reponse.status_code == 429
+    assert int(reponse.headers["retry-after"]) > 0

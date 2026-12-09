@@ -77,6 +77,18 @@ def test_un_jeton_refuse_est_journalise_sans_le_nom_essaye(caplog):
     assert "mauvais" not in caplog.text
 
 
+def test_un_nom_bloque_est_journalise_sans_le_nom_ni_le_mot_de_passe(caplog):
+    client = TestClient(api_donnees.app)
+    with caplog.at_level("WARNING"):
+        for _ in range(6):
+            client.post("/token", data={"username": "intrus-secret", "password": "mauvais"})
+    assert caplog.text.count("Demande de jeton refusée : nom ou mot de passe incorrect") == 5
+    assert caplog.text.count("Identifiant bloqué pour 15 minutes après 5 échecs d'affilée") == 1
+    assert caplog.text.count("Demande de jeton refusée : nom bloqué après trop d'échecs") == 1
+    assert "intrus-secret" not in caplog.text
+    assert "mauvais" not in caplog.text
+
+
 def test_l_application_journalise_l_api_du_modele_en_erreur(monkeypatch, caplog):
     def panne(titre, texte):
         raise requests.ConnectionError("http://api-modele:8001/predire injoignable")
