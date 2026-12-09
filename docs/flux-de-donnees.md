@@ -82,7 +82,7 @@ tables des questions d'un côté, celles de l'application de l'autre.
    Windows-1252, séparé par des points-virgules. Il contient le nom de
    l'auteur ; la collecte ne le garde pas.
 3. **La base complète du Sénat vers la collecte.** Une fois par mois, et
-   avant le jury, `mettre_a_jour_base_senat.py` télécharge le dump
+   avant une démonstration, `mettre_a_jour_base_senat.py` télécharge le dump
    (`questions.zip`, 285 Mo) dans un dossier temporaire et le restaure dans
    une base à part, `senat_source`, par `psql` dans le conteneur `db`.
    `collecte_base_senat.py` y lit les questions écrites depuis 2017 avec leur

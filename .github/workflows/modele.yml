@@ -5,7 +5,7 @@
 # tournent pas : un modèle n'est gardé que si les données et ses scores sont bons.
 #
 # Les données : le fichier CSV public du Sénat (un an de questions, titre seul).
-# La base complète du Sénat (270 Mo à télécharger, 940 Mo à restaurer) est trop lourde
+# La base complète du Sénat (285 Mo à télécharger, environ 1 Go à restaurer) est trop lourde
 # pour cette chaîne : le modèle complet s'entraîne sur le poste (voir le README).
 #
 # Documentation : docs/chaine-du-modele.md

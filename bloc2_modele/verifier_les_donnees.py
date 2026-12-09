@@ -26,7 +26,7 @@ from commun.journal import configurer_le_journal
 log = logging.getLogger("verifier_les_donnees")
 
 # Le fichier CSV d'un an donne environ 2 000 exemples (1 983 le 8 décembre 2026),
-# la base complète du Sénat environ 36 000. Sous 1 000, la collecte a mal tourné.
+# la base complète du Sénat 32 285 (9 décembre 2026). Sous 1 000, la collecte a mal tourné.
 MINIMUM_EXEMPLES = 1000
 # Avec le fichier CSV d'un an, 22 périmètres sur 24 ont au moins
 # MINIMUM_PAR_PERIMETRE exemples ; avec la base complète, les 24.

@@ -336,7 +336,7 @@ n'ont pas le même rythme.
 | Quoi | Quand | Pourquoi |
 |---|---|---|
 | Le fichier CSV (`bloc1_donnees.collecte`) | Chaque semaine, le vendredi à 7 h | 1,7 Mo, quelques secondes : il apporte les questions et les réponses de la semaine |
-| La base complète du Sénat (`bloc1_donnees.mettre_a_jour_base_senat`), puis le fichier CSV | Une fois par mois, et avant le jury | 285 Mo, une dizaine de minutes : elle apporte le texte des questions récentes, et les réponses arrivées sur les années passées |
+| La base complète du Sénat (`bloc1_donnees.mettre_a_jour_base_senat`), puis le fichier CSV | Une fois par mois, et avant une démonstration | 285 Mo, une dizaine de minutes : elle apporte le texte des questions récentes, et les réponses arrivées sur les années passées |
 | Le vrai modèle (`bloc2_modele.entrainer`, puis `docker compose restart api-modele`) | Juste après chaque base complète, et quand une alerte de la surveillance sonne (`ConfianceDuModeleBasse`, ou `MinistereSansPerimetre` une fois `perimetres.csv` complété) | Il apprend sur le titre et le texte : refait après le fichier seul, il ne gagnerait que des titres |
 
 La chaîne GitHub du modèle, elle, tourne chaque lundi sur le fichier CSV seul
