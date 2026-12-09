@@ -35,9 +35,12 @@ DEBUT_MAX_DE_LA_CIVILITE = 300
 
 # Le mot qui ferme la formule et ouvre le sujet, cherché dans les 400 caractères
 # après la civilité (la formule en fait une centaine, d'après la mesure).
+# « que » et « qu' » : « M. X expose à M. le ministre de Y que les communes… ».
+# Sans eux, la formule restait dans 1,5 % des textes, ou la coupe tombait sur un
+# « sur » plus loin, au milieu du sujet (docs/executions/2026-12-09-base-du-jour.md).
 OUVERTURE_DU_SUJET = re.compile(
     r"\s(?:sur|au sujet|à propos|concernant|quant|s'agissant|si|s'il|s’il|"
-    r"les termes|suite à|à la suite)\b"
+    r"les termes|suite à|à la suite|que|qu'|qu’)\b"
 )
 LONGUEUR_MAX_DE_LA_FORMULE = 400
 

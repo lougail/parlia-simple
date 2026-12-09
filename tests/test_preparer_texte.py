@@ -43,6 +43,37 @@ def test_le_ministre_ne_reste_pas_dans_le_texte():
     assert "Martin" not in retirer_la_formule(texte)
 
 
+def test_retirer_la_formule_avec_que():
+    texte = (
+        "M. Paul Leroy expose à M. le ministre de l'intérieur que les communes rurales "
+        "manquent de gendarmes."
+    )
+    assert retirer_la_formule(texte) == "les communes rurales manquent de gendarmes."
+
+
+def test_retirer_la_formule_avec_qu_apostrophe():
+    for apostrophe in ["'", "’"]:
+        texte = (
+            f"Mme Anne Martin rappelle à Mme la ministre de la culture qu{apostrophe}en vertu "
+            "du code du patrimoine, les églises sont protégées."
+        )
+        assert retirer_la_formule(texte).startswith("en vertu du code du patrimoine")
+
+
+def test_que_coupe_avant_un_sur_place_dans_le_sujet():
+    # Avant, la coupe tombait sur le « sur » du sujet, et en perdait le début.
+    texte = (
+        "M. Paul Leroy expose à M. le ministre du travail que le code du travail "
+        "reste muet sur les astreintes."
+    )
+    assert retirer_la_formule(texte) == "le code du travail reste muet sur les astreintes."
+
+
+def test_un_mot_qui_commence_par_que_n_ouvre_pas_le_sujet():
+    texte = "M. Paul Leroy interroge M. le ministre quelles mesures sur les gares."
+    assert retirer_la_formule(texte) == "les gares."
+
+
 def test_un_texte_sans_formule_reste_entier():
     assert retirer_la_formule("Les maires des communes rurales s'inquiètent.") == (
         "Les maires des communes rurales s'inquiètent."
