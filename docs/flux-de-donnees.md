@@ -77,14 +77,19 @@ tables des questions d'un côté, celles de l'application de l'autre.
 1. **data.gouv.fr vers la collecte.** `collecte.py` demande à l'API de
    data.gouv.fr la liste des fichiers du jeu de données des questions du
    Sénat, et y trouve l'adresse du fichier CSV. Format : JSON.
-2. **Le fichier CSV vers la collecte.** `collecte.py` télécharge le fichier
-   des questions de l'année écoulée, en mémoire. Format : CSV en
+2. **Le fichier CSV vers la collecte.** Chaque semaine, `collecte.py`
+   télécharge le fichier des questions de l'année écoulée, en mémoire. Format : CSV en
    Windows-1252, séparé par des points-virgules. Il contient le nom de
    l'auteur ; la collecte ne le garde pas.
-3. **La base complète du Sénat vers la collecte.** Le dump est restauré dans
-   une base à part, `senat_source`. `collecte_base_senat.py` y lit les
-   questions écrites depuis 2017 avec leur texte, par lots de 5 000, sans les
-   colonnes de l'auteur (`requete_base_senat.sql`).
+3. **La base complète du Sénat vers la collecte.** Une fois par mois, et
+   avant une démonstration, `mettre_a_jour_base_senat.py` télécharge le dump
+   (`questions.zip`, 285 Mo) dans un dossier temporaire et le restaure dans
+   une base à part, `senat_source`, par `psql` dans le conteneur `db`.
+   `collecte_base_senat.py` y lit les questions écrites depuis 2017 avec leur
+   texte, sans les questions de rappel, par lots de 5 000, sans les colonnes
+   de l'auteur (`requete_base_senat.sql`). Puis la copie et les fichiers
+   sont effacés : ils contiennent le nom et le groupe politique des
+   sénateurs. Format : un dump SQL de PostgreSQL, dans une archive zip.
 4. **La collecte vers la base.** Les deux scripts nettoient les questions
    avec les mêmes règles, puis les rangent dans les tables `ministere` et
    `question`. Une question déjà là est mise à jour, jamais copiée deux fois.
@@ -130,7 +135,7 @@ tables des questions d'un côté, celles de l'application de l'autre.
 
 | Flux | Donnée personnelle | Ce qu'on en fait |
 |---|---|---|
-| 2 et 3 | Le nom de l'auteur, son groupe politique | Non gardés (`docs/rgpd.md`) |
+| 2 et 3 | Le nom de l'auteur, son groupe politique | Non gardés ; la copie de la base du Sénat et ses fichiers sont effacés à la fin de chaque mise à jour (`docs/rgpd.md`, procédure 4) |
 | 3 à 5 | Le nom de l'auteur, au début du texte | Gardé en base tel que publié ; retiré avant le modèle |
 | 10 et 11 | L'email, le mot de passe, le titre | Email gardé ; mot de passe haché ; titre gardé 12 mois |
 | 12 | Le titre et le texte | Envoyés à l'API du modèle, jamais écrits dans un journal |

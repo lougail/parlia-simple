@@ -20,7 +20,8 @@ Sénat restauré, qu'on lit sans jamais le modifier).
 ```sql
 SELECT reference, titre, txtque AS texte, natquecod AS nature,
        datejodepot::date AS date_publication,
-       mindepotlib AS ministere_depot, minreplib1 AS ministere_reponse
+       mindepotlib AS ministere_depot, minreplib1 AS ministere_reponse,
+       refquerappelee AS reference_rappelee
 FROM questions.tam_questions
 WHERE natquecod = 'QE'
   AND datejodepot >= '2017-01-01'
@@ -28,10 +29,13 @@ WHERE natquecod = 'QE'
 ORDER BY datejodepot, reference;
 ```
 
-- **Sélection** : 7 colonnes sur 58. Le texte complet (`txtque`) est la raison
+- **Sélection** : 8 colonnes sur 58. Le texte complet (`txtque`) est la raison
   d'être de cette source. Chaque colonne prend le nom qu'elle a dans la table
   `question` de ParlIA (`AS`), pour que le script range les lignes sans les
   renommer. `::date` enlève l'heure, toujours à minuit dans le dump.
+  `refquerappelee` n'est remplie que pour une question de rappel : le
+  nettoyage écarte ces questions, puis la colonne
+  (`docs/collecte-et-nettoyage.md`, « Les questions de rappel »).
 - **Ce qui n'est pas sélectionné** : l'auteur (matricule, nom, prénom,
   circonscription…) et son groupe politique. Le projet n'en a pas besoin : il
   ne collecte pas ces colonnes (RGPD, minimisation). Un test
@@ -50,11 +54,16 @@ ORDER BY datejodepot, reference;
 - **Tri** : par date puis référence, un ordre stable d'une collecte à l'autre.
 - **Optimisation** :
   - la base du Sénat a un index sur `datejodepot` (`ixi_datejodepot`).
-    PostgreSQL s'en sert pour ne lire que les questions depuis 2017, au lieu des
-    293 520 lignes de la table : 0,2 seconde pour 52 462 lignes ;
-  - le même index rend les lignes déjà rangées par date : PostgreSQL n'a plus
-    qu'à trier par référence à l'intérieur d'une même date (« Incremental
-    Sort ») ;
+    PostgreSQL s'en sert : il lit les questions depuis 2017 dans l'ordre de
+    l'index, et n'a plus qu'à trier par référence à l'intérieur d'une même
+    date (« Incremental Sort »). **Mesuré, l'index ne fait pas gagner de
+    temps** : trois essais avec, 70 à 197 ms ; trois sans, 70 à 117 ms (le
+    premier essai de chaque série est le plus lent, le cache se remplit). La
+    requête rend 53 505 lignes sur 294 837, presque une sur cinq : sans
+    l'index, PostgreSQL lit toute la table en parallèle, aussi vite. Le temps
+    de la collecte (26 secondes le 9 décembre 2026) est dans l'écriture des
+    questions une par une, pas dans cette requête
+    (`docs/executions/2026-12-09-base-du-jour.md`, section 7) ;
   - le script lit le résultat avec un **curseur nommé**, par lots de 5 000 :
     le résultat reste dans PostgreSQL, et la mémoire du script ne garde qu'un
     lot à la fois.
@@ -114,8 +123,8 @@ SELECT q.reference, q.titre, q.date_publication, m.nom AS ministere_reponse, m.p
 FROM question AS q
 LEFT JOIN ministere AS m ON m.id = q.ministere_reponse_id
 WHERE %(perimetre)s::text IS NULL OR m.perimetre = %(perimetre)s
-ORDER BY q.date_publication DESC NULLS LAST
-LIMIT %(limite)s
+ORDER BY q.date_publication DESC NULLS LAST, q.reference
+LIMIT %(limite)s OFFSET %(decalage)s
 ```
 
 - **Jointure** : `LEFT JOIN`, et pas `JOIN`, pour garder les questions qui
@@ -123,12 +132,19 @@ LIMIT %(limite)s
 - **Filtre facultatif** : sans périmètre demandé, la première condition est
   vraie et toutes les questions passent ; avec un périmètre, seules les
   siennes. Une seule requête pour les deux cas.
-- **Tri et limite** : les plus récentes d'abord, les dates vides à la fin ;
-  20 par défaut, 100 au plus (contrôlé par FastAPI avant la requête).
+- **Tri, limite et décalage** : les plus récentes d'abord, les dates vides à
+  la fin ; 20 par défaut, 100 au plus (contrôlé par FastAPI avant la
+  requête). Des centaines de questions partagent la même date : la
+  référence départage, sinon deux pages pourraient rendre la même question.
+  `OFFSET` saute les `decalage` premières lignes, pour lire la suite ; au-delà
+  de la fin, la liste est vide.
 - **Optimisation** : l'index `question_date_idx` (dans `schema.sql`) est
   rangé exactement dans l'ordre du tri (`date_publication DESC NULLS LAST`).
-  PostgreSQL lit les 20 premières lignes de l'index et s'arrête : 0,06 ms sur
-  54 603 questions, sans trier toute la table.
+  PostgreSQL lit les premières lignes de l'index et s'arrête, sans trier
+  toute la table ; la référence ne départage que les questions d'une même
+  date. Mesuré le 9 décembre 2026 sur 48 653 questions, 100 questions
+  demandées, trois essais : 0,3 ms avec l'index, 20 à 27 ms sans
+  (`docs/executions/2026-12-09-base-du-jour.md`, section 7).
 
 ### Une question par sa référence — `REQUETE_UNE_QUESTION`
 
@@ -154,6 +170,7 @@ SELECT q.titre, q.texte, m.perimetre
 FROM question AS q
 JOIN ministere AS m ON m.id = q.ministere_reponse_id
 WHERE q.nature = 'QE' AND m.perimetre IS NOT NULL
+ORDER BY q.reference
 ```
 
 - **Jointure** : `JOIN` (interne), cette fois : une question sans réponse n'a
@@ -162,8 +179,17 @@ WHERE q.nature = 'QE' AND m.perimetre IS NOT NULL
   venues du fichier CSV, ont un autre circuit. Un ministère sans périmètre
   (absent de `perimetres.csv`) n'a pas d'étiquette stable ; ses questions sont
   écartées.
-- **Pas de tri ni de limite** : l'entraînement lit tous les exemples, une fois.
-  Le découpage en 80 % / 20 % est fait ensuite, en Python.
+- **Un tri, pas de limite** : l'entraînement lit tous les exemples, une fois,
+  triés par référence. Le découpage en 80 % / 20 % est fait ensuite, en
+  Python, par un tirage au hasard réglé (`random_state=42`). Ce tirage choisit
+  des positions dans la liste : sans `ORDER BY`, PostgreSQL rend les lignes
+  dans l'ordre où elles sont sur le disque, qui change quand une collecte met
+  des lignes à jour, et le même réglage tirait d'autres questions (le 9
+  décembre, 0,741 puis 0,734 au premier rang sur les mêmes données, après
+  20 000 lignes réécrites). Le tri rend le découpage stable ;
+  la preuve, deux entraînements avant et après un changement d'ordre sur le
+  disque : `docs/executions/2026-12-09-base-du-jour.md`. Un test sur une vraie
+  base le vérifie (`tests/test_base.py`).
 
 ## 4. L'application — `bloc3_application/`
 
@@ -204,7 +230,7 @@ ses dix dernières questions.
 
 | Index | Table | Défini par | Sert à |
 |---|---|---|---|
-| `ixi_datejodepot` | `questions.tam_questions` (Sénat) | le dump du Sénat | lire les questions depuis 2017 sans parcourir la table |
+| `ixi_datejodepot` | `questions.tam_questions` (Sénat) | le dump du Sénat | lire les questions depuis 2017 dans l'ordre des dates ; mesuré, aucun gain de temps (une ligne sur cinq est lue) |
 | `question_pkey` | `question` | la clé primaire | `/questions/{reference}`, et `ON CONFLICT (reference)` |
 | `question_date_idx` | `question` | `schema.sql` | `/questions`, les plus récentes d'abord |
 | `ministere_nom_key` | `ministere` | `UNIQUE` sur `nom` | `ON CONFLICT (nom)` à la collecte |

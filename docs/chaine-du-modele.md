@@ -23,7 +23,7 @@ son journal, étape par étape, dans l'onglet « Actions » du dépôt.
 | Déclencheur | Quand | Pourquoi |
 |---|---|---|
 | `workflow_dispatch` | À la main, depuis l'onglet « Actions » ou avec `gh workflow run modele.yml` | Réentraîner quand on le décide, ou essayer un refus avec un seuil forcé |
-| `schedule` | Chaque lundi à 6 h (UTC), `cron: "0 6 * * 1"` | Le fichier du Sénat change chaque jour : le modèle suit les nouvelles questions |
+| `schedule` | Chaque lundi à 6 h (UTC), `cron: "0 6 * * 1"` | Le fichier du Sénat change chaque jour : la chaîne vérifie chaque semaine que tout le chemin marche sur le fichier du moment. Elle ne remplace pas le vrai modèle, réentraîné sur le poste après chaque base complète (README, « Tenir les données à jour ») |
 | `push` | Quand un envoi touche `bloc2_modele/**`, `bloc1_donnees/perimetres.csv` ou le fichier de la chaîne | Un changement du modèle ou du rattachement des ministères doit être vérifié tout de suite |
 
 GitHub ne propose le lancement à la main et le lancement du lundi qu'une fois
@@ -50,12 +50,35 @@ telle quelle dans le journal de GitHub.
 ### Les données de la chaîne
 
 La chaîne collecte le fichier CSV public du Sénat : un an de questions, avec
-leur titre seulement. La base complète du Sénat (un dump de 270 Mo à
-télécharger, 940 Mo une fois décompressé, à restaurer) est trop lourde pour une machine qui repart de zéro
+leur titre seulement. La base complète du Sénat (un dump de 285 Mo à
+télécharger, près d'1 Go une fois décompressé, à restaurer : une dizaine de
+minutes le 9 décembre 2026) est trop lourde pour une machine qui repart de zéro
 à chaque lancement. Le modèle complet, sur le titre et le texte depuis 2017,
 s'entraîne sur le poste (README, « Lancer le projet »). La chaîne vérifie donc
 que tout le chemin marche et que le modèle reste au-dessus du seuil ; elle ne
 remplace pas le modèle complet.
+
+Le modèle complet se refait sur le poste à deux moments : juste après chaque
+mise à jour de la base complète du Sénat (une fois par mois, et avant une
+démonstration), et quand une alerte de la surveillance sonne (`ConfianceDuModeleBasse`,
+ou `MinistereSansPerimetre` une fois le nouveau nom rangé dans
+`perimetres.csv`). Les commandes :
+
+```bash
+uv run --env-file .env python -m bloc1_donnees.mettre_a_jour_base_senat
+```
+
+```bash
+uv run --env-file .env python -m bloc1_donnees.collecte
+```
+
+```bash
+uv run --env-file .env python -m bloc2_modele.entrainer
+```
+
+```bash
+docker compose restart api-modele
+```
 
 ### Le contrôle des données (étape 4)
 
@@ -64,7 +87,7 @@ Quatre contrôles, avec leur seuil et son origine, écrits dans
 
 | Contrôle | Seuil | Origine |
 |---|---|---|
-| Assez d'exemples (questions écrites avec une réponse rattachée) | 1 000 au moins | Le fichier d'un an en donne environ 2 000 (1 983 le 8 décembre 2026), la base complète 36 000 |
+| Assez d'exemples (questions écrites avec une réponse rattachée) | 1 000 au moins | Le fichier d'un an en donne environ 2 000 (1 983 le 8 décembre 2026), la base complète 32 285 (9 décembre 2026) |
 | Aucun titre vide | 0 | Une question sans titre n'a rien à apprendre au modèle |
 | Chaque ministère a un périmètre | 0 ministère sans | Un nom absent de `perimetres.csv` fait disparaître ses questions de l'entraînement |
 | Assez de périmètres ont au moins 10 exemples | 20 au moins | Le fichier d'un an en donne 22 sur 24, la base complète 24 |

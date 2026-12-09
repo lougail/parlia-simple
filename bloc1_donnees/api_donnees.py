@@ -42,8 +42,8 @@ REQUETE_QUESTIONS = """
     FROM question AS q
     LEFT JOIN ministere AS m ON m.id = q.ministere_reponse_id
     WHERE %(perimetre)s::text IS NULL OR m.perimetre = %(perimetre)s
-    ORDER BY q.date_publication DESC NULLS LAST
-    LIMIT %(limite)s
+    ORDER BY q.date_publication DESC NULLS LAST, q.reference
+    LIMIT %(limite)s OFFSET %(decalage)s
 """
 
 REQUETE_UNE_QUESTION = """
@@ -92,10 +92,15 @@ def base_injoignable(request: Request, erreur: psycopg.OperationalError) -> JSON
     return JSONResponse(status_code=503, content={"detail": "La base ne répond pas"})
 
 
-def lire_questions(limite: int, perimetre: str | None) -> list[dict]:
-    """Lit les questions les plus récentes, d'un seul périmètre si on le demande."""
+def lire_questions(limite: int, perimetre: str | None, decalage: int = 0) -> list[dict]:
+    """Lit les questions les plus récentes, d'un seul périmètre si on le demande.
+
+    `decalage` saute les premières questions : avec limite=100, decalage=0 rend
+    les 100 plus récentes, decalage=100 les 100 suivantes, et ainsi de suite.
+    """
     with connexion() as conn, conn.cursor(row_factory=dict_row) as curseur:
-        curseur.execute(REQUETE_QUESTIONS, {"limite": limite, "perimetre": perimetre})
+        parametres = {"limite": limite, "perimetre": perimetre, "decalage": decalage}
+        curseur.execute(REQUETE_QUESTIONS, parametres)
         return curseur.fetchall()
 
 
@@ -116,10 +121,16 @@ def sante() -> dict:
 def questions(
     limite: int = Query(20, ge=1, le=100, description="Nombre de questions, de 1 à 100"),
     perimetre: str | None = Query(None, description="Par exemple : Intérieur"),
+    decalage: int = Query(
+        0,
+        ge=0,
+        le=1_000_000,  # bien au-delà de la base (48 653 questions) : un nombre absurde est refusé
+        description="Nombre de questions à sauter, de 0 à 1 000 000 : 0, puis 100, 200… pour lire la suite",
+    ),
     utilisateur: str = Depends(verifier_jeton),
 ) -> list[dict]:
-    """Les questions les plus récentes."""
-    return lire_questions(limite, perimetre)
+    """Les questions les plus récentes, page par page. Une liste vide : la fin est atteinte."""
+    return lire_questions(limite, perimetre, decalage)
 
 
 @app.get("/questions/{reference}")

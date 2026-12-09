@@ -28,15 +28,42 @@ def test_questions_avec_un_faux_jeton_renvoie_401():
 def test_questions_avec_jeton(monkeypatch):
     appels = []
 
-    def fausse_lecture(limite, perimetre):
-        appels.append((limite, perimetre))
+    def fausse_lecture(limite, perimetre, decalage):
+        appels.append((limite, perimetre, decalage))
         return [{"reference": "SEQ1", "titre": "Un titre"}]
 
     monkeypatch.setattr(api_donnees, "lire_questions", fausse_lecture)
     reponse = client.get("/questions?limite=5&perimetre=Culture", headers=entete())
     assert reponse.status_code == 200
     assert reponse.json() == [{"reference": "SEQ1", "titre": "Un titre"}]
-    assert appels == [(5, "Culture")]
+    assert appels == [(5, "Culture", 0)]  # sans décalage : les plus récentes
+
+
+def test_questions_avec_un_decalage(monkeypatch):
+    appels = []
+    monkeypatch.setattr(api_donnees, "lire_questions", lambda *args: appels.append(args) or [])
+    reponse = client.get("/questions?limite=100&decalage=200", headers=entete())
+    assert reponse.status_code == 200
+    assert appels == [(100, None, 200)]
+
+
+def test_questions_avec_un_decalage_negatif_renvoie_422():
+    assert client.get("/questions?decalage=-1", headers=entete()).status_code == 422
+
+
+def test_questions_avec_un_decalage_qui_n_est_pas_un_nombre_renvoie_422():
+    assert client.get("/questions?decalage=dix", headers=entete()).status_code == 422
+
+
+def test_questions_avec_un_decalage_trop_grand_renvoie_422():
+    assert client.get("/questions?decalage=1000001", headers=entete()).status_code == 422
+
+
+def test_questions_au_dela_de_la_fin_rend_une_liste_vide(monkeypatch):
+    monkeypatch.setattr(api_donnees, "lire_questions", lambda *args: [])
+    reponse = client.get("/questions?decalage=1000000", headers=entete())
+    assert reponse.status_code == 200
+    assert reponse.json() == []
 
 
 def test_questions_limite_trop_grande_renvoie_422():

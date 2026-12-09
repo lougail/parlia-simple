@@ -94,7 +94,7 @@
     "/questions": {
       "get": {
         "summary": "Questions",
-        "description": "Les questions les plus récentes.",
+        "description": "Les questions les plus récentes, page par page. Une liste vide : la fin est atteinte.",
         "operationId": "questions_questions_get",
         "security": [
           {
@@ -133,6 +133,20 @@
               "title": "Perimetre"
             },
             "description": "Par exemple : Intérieur"
+          },
+          {
+            "name": "decalage",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000000,
+              "minimum": 0,
+              "description": "Nombre de questions à sauter, de 0 à 1 000 000 : 0, puis 100, 200… pour lire la suite",
+              "default": 0,
+              "title": "Decalage"
+            },
+            "description": "Nombre de questions à sauter, de 0 à 1 000 000 : 0, puis 100, 200… pour lire la suite"
           }
         ],
         "responses": {

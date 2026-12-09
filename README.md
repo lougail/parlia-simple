@@ -67,23 +67,27 @@ sont dans `docs/executions/`, datées.
 |---|---|---|---|
 | data.gouv.fr | une API REST | l'adresse à jour du fichier du Sénat | `collecte.py` |
 | Le fichier CSV du Sénat | un fichier de données | les questions de l'année écoulée | `collecte.py` |
-| La base complète du Sénat | une base de données PostgreSQL | le texte de chaque question, et les années depuis 2017 | `collecte_base_senat.py` |
+| La base complète du Sénat | une base de données PostgreSQL | le texte de chaque question, et les années depuis 2017 | `mettre_a_jour_base_senat.py`, qui lance `collecte_base_senat.py` |
 
 `collecte.py` fait quatre étapes :
 
 1. elle demande à l'API de data.gouv.fr l'adresse du fichier des questions ;
 2. elle télécharge ce fichier CSV sur le site du Sénat ;
-3. elle le nettoie avec pandas : sept colonnes gardées, sans le nom du sénateur ;
+3. elle le nettoie avec pandas : sept colonnes gardées, sans le nom du sénateur,
+   et sans les questions de rappel ;
 4. elle range chaque question dans PostgreSQL.
 
 Le fichier est en Windows-1252, avec des points-virgules : c'est écrit dans le code.
 
-`collecte_base_senat.py` lit le dump publié par le Sénat, restauré dans une base
-à part (`senat_source`). Une requête SQL commentée (`requete_base_senat.sql`)
+`mettre_a_jour_base_senat.py` télécharge le dump publié par le Sénat, le
+restaure dans une base à part (`senat_source`), lance la collecte, puis
+efface la copie. `collecte_base_senat.py` y lit les questions : une requête SQL commentée (`requete_base_senat.sql`)
 choisit les questions écrites depuis 2017, sans l'auteur. Le script les lit par
 lots de 5 000, et les nettoie et les range avec les fonctions de `collecte.py` :
 une seule règle pour les deux sources. Une question présente dans les deux
-sources n'est rangée qu'une fois.
+sources n'est rangée qu'une fois. Une question de rappel (un sénateur
+redépose une question restée sans réponse, sous le même titre) n'est pas
+rangée : 5 950 des 53 505 questions écrites depuis 2017 le 9 décembre 2026.
 
 Le détail : `docs/collecte-et-nettoyage.md` (les commandes, l'enchaînement, le
 nettoyage) et `docs/requetes-sql.md` (chaque requête et ses index).
@@ -140,29 +144,37 @@ Le modèle tient en deux pièces :
 2. **une régression logistique** donne une probabilité par périmètre.
 
 Il apprend sur 80 % des exemples et se mesure sur les 20 % restants, tirés au
-hasard. Les scores sont écrits dans `modele/scores.json`. Le 8 décembre 2026,
-sur 35 987 questions écrites depuis 2017 et 24 périmètres :
+hasard. Les scores sont écrits dans `modele/scores.json`. Le 9 décembre 2026,
+sur la base du Sénat du jour, 32 285 questions écrites depuis 2017 (sans les
+questions de rappel) et 24 périmètres (un score de 0,734 : la bonne réponse
+73,4 fois sur 100) :
 
 | Test tiré au hasard | Premier rang | Dans les trois propositions | F1 macro |
 |---|---:|---:|---:|
-| Titre et texte | 74 sur 100 | 94 sur 100 | 0,71 |
-| Le même modèle, avec le titre seul | 64 sur 100 | 86 sur 100 | — |
-| Avant (7 décembre) : titre seul, un an, 2 864 questions | 47 sur 100 | 65 sur 100 | 0,41 |
+| Titre et texte | 0,734 | 0,946 | 0,683 |
+| Avant (7 décembre) : titre seul, un an, 2 864 questions | 0,47 | 0,65 | 0,41 |
 
+Les lignes sont lues dans l'ordre des références : deux entraînements sur les
+mêmes données tirent les mêmes questions de test et donnent les mêmes scores.
 Le gain vient d'abord du nombre d'exemples, puis du texte. Les sorties
-complètes et les commandes : `docs/executions/2026-12-08-base-senat-et-modele.md`.
+complètes et les commandes : `docs/executions/2026-12-09-base-du-jour.md`.
 
 Le tirage au hasard surestime le modèle : en service, il lit des questions
 nouvelles. Le score à retenir est donc celui des douze derniers mois, où le
-modèle apprend sur tout ce qui est publié avant (33 900 questions) et se
-mesure sur les 2 087 questions publiées depuis :
+modèle apprend sur tout ce qui est publié avant (30 481 questions) et se
+mesure sur les 1 804 questions publiées depuis :
 
 | Test sur les douze derniers mois | Premier rang | Dans les trois propositions | F1 macro |
 |---|---:|---:|---:|
-| Titre et texte | 68 sur 100 | 92 sur 100 | 0,63 |
+| Titre et texte | 0,708 | 0,940 | 0,648 |
+| Le même modèle, avec le titre seul | 0,565 | 0,804 | 0,514 |
+| Le périmètre choisi par le sénateur au dépôt | 0,795 | — | — |
+| Le dépôt, puis les deux premiers choix du modèle | — | 0,971 | — |
 
-Cette mesure est dans `notebooks/02-entrainer-et-comparer.ipynb`, section 6,
-avec ses sorties gardées (0,681, 0,921 et 0,629).
+Quand le sénateur a déjà choisi un ministère, son choix est le meilleur
+premier rang ; le modèle apporte les deux autres propositions. Ces mesures
+sont dans `notebooks/02-entrainer-et-comparer.ipynb`, sections 6, 10 et 14,
+avec leurs sorties gardées.
 
 **L'API du modèle** (`api_modele.py`) : `POST /predire` reçoit un titre, et un
 texte facultatif, et rend trois ministères, avec un jeton.
@@ -261,27 +273,21 @@ Une base créée avant la troisième source n'a pas la colonne `texte` : rejouer
 docker compose exec -T db psql -U parlia -d parlia < bloc1_donnees/schema.sql
 ```
 
-La troisième source, la base complète du Sénat. Une fois : télécharger
-`questions.zip` sur [data.senat.fr](https://data.senat.fr/la-base-questions/),
-le décompresser, puis le restaurer dans une base à part (le détail est dans
-`docs/collecte-et-nettoyage.md`).
+La troisième source, la base complète du Sénat. Une seule commande la
+télécharge (285 Mo), la restaure dans une base à part (`senat_source`) par
+`psql` dans le conteneur `db`, lance la collecte des questions écrites depuis
+2017 avec leur texte, puis efface la copie et les fichiers téléchargés : ils
+contiennent le nom et le groupe politique des sénateurs. La base `db` doit
+tourner. Compter quelques minutes.
 
 ```bash
-docker compose exec -T db psql -U parlia -d parlia -c "CREATE ROLE opendata" -c "CREATE DATABASE senat_source"
+uv run --env-file .env python -m bloc1_donnees.mettre_a_jour_base_senat
 ```
 
-```bash
-docker compose exec -T db psql -U parlia -d senat_source -q < questions.sql
-```
-
-Deux erreurs `role "postgres" does not exist` s'affichent à la fin : elles
-viennent de droits donnés à un rôle absent et ne changent rien aux données.
-
-Puis la collecte, qui range les questions écrites depuis 2017 avec leur texte :
-
-```bash
-uv run --env-file .env python -m bloc1_donnees.collecte_base_senat
-```
+L'adresse du fichier se règle par la variable `URL_DUMP_SENAT` ; sans elle,
+c'est celle du Sénat. Si le téléchargement ou la restauration échoue, la base du
+projet n'est pas touchée, et la commande sort avec le code 1. Le détail :
+`docs/collecte-et-nettoyage.md`.
 
 Les deux autres sources, après, car le fichier est plus récent que le dump :
 l'API de data.gouv.fr, puis le fichier CSV.
@@ -323,11 +329,36 @@ docker compose up -d --build
 
 Dans `/docs`, le bouton « Authorize » demande `API_UTILISATEUR` et `API_MOT_DE_PASSE`.
 
-La collecte peut tourner chaque vendredi à 7 h, avec une ligne dans `crontab -e` :
+### 4. Tenir les données à jour
+
+Les deux sources du Sénat n'ont ni la même taille ni le même rôle : elles
+n'ont pas le même rythme.
+
+| Quoi | Quand | Pourquoi |
+|---|---|---|
+| Le fichier CSV (`bloc1_donnees.collecte`) | Chaque semaine, le vendredi à 7 h | 1,7 Mo, quelques secondes : il apporte les questions et les réponses de la semaine |
+| La base complète du Sénat (`bloc1_donnees.mettre_a_jour_base_senat`), puis le fichier CSV | Une fois par mois, et avant une démonstration | 285 Mo, une dizaine de minutes : elle apporte le texte des questions récentes, et les réponses arrivées sur les années passées |
+| Le vrai modèle (`bloc2_modele.entrainer`, puis `docker compose restart api-modele`) | Juste après chaque base complète, et quand une alerte de la surveillance sonne (`ConfianceDuModeleBasse`, ou `MinistereSansPerimetre` une fois `perimetres.csv` complété) | Il apprend sur le titre et le texte : refait après le fichier seul, il ne gagnerait que des titres |
+
+La chaîne GitHub du modèle, elle, tourne chaque lundi sur le fichier CSV seul
+(« La chaîne du modèle », plus bas) : elle vérifie le chemin, elle ne remplace
+pas le vrai modèle.
+
+La collecte du vendredi, avec une ligne dans `crontab -e` :
 
 ```
 0 7 * * 5 cd /chemin/vers/parlia-simple && uv run --env-file .env python -m bloc1_donnees.collecte
 ```
+
+La base complète, le premier samedi du mois à 7 h (le jour du mois entre 1 et
+7, et un samedi), suivie du fichier CSV :
+
+```
+0 7 1-7 * * [ "$(date +\%u)" = 6 ] && cd /chemin/vers/parlia-simple && uv run --env-file .env python -m bloc1_donnees.mettre_a_jour_base_senat && uv run --env-file .env python -m bloc1_donnees.collecte
+```
+
+Le modèle se refait à la main après, pour relire ses scores avant de
+redémarrer l'API.
 
 ## Les tests
 
@@ -358,13 +389,16 @@ code du modèle ou `perimetres.csv` change. Le détail : `docs/chaine-du-modele.
 
 ## Les limites connues
 
-- La base complète du Sénat est publiée à part, et moins souvent que le fichier
-  CSV : les questions les plus récentes n'ont que leur titre.
-- La formule d'ouverture n'est pas reconnue dans 1,4 % des textes : ils restent
-  entiers.
+- La base complète du Sénat est mise à jour une fois par mois : entre deux
+  mises à jour, les questions venues du fichier CSV seul n'ont que leur titre.
+- La formule d'ouverture n'est pas reconnue dans 0,78 % des textes : ils
+  restent entiers.
 - Le découpage 80/20 d'`entrainer.py` est tiré au hasard, pas dans le temps :
-  son score (94 sur 100 dans les trois) est plus haut que celui des douze
-  derniers mois (92 sur 100), mesuré dans le notebook.
+  son premier rang (0,734) est plus haut que celui des douze derniers mois
+  (0,708), mesuré dans le notebook.
+- Quand le sénateur a déjà choisi un ministère au dépôt, ce choix est le bon
+  79,5 fois sur 100, plus souvent que le premier choix du modèle (70,8) :
+  l'application ne s'en sert pas encore.
 - Les alertes s'affichent dans Prometheus, sans envoi de message.
 - Le blocage des connexions compte les essais dans la mémoire de chaque
   service : il repart de zéro quand le service redémarre. Et il dépend de

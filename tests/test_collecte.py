@@ -62,14 +62,17 @@ def test_telecharger_lit_le_windows_1252(monkeypatch):
 def test_nettoyer_garde_sept_colonnes_sans_le_nom_du_senateur():
     brut = pd.DataFrame(
         [
-            ["SEQ1", " Un titre ", "QE", "2026-01-02", "Culture ", None, "http://s", "Dupont"],
-            ["SEQ1", "Un titre", "QE", "2026-01-02", "Culture", None, "http://s", "Dupont"],
-            ["SEQ2", None, "QE", "2026-01-03", "Culture", None, "http://s", "Martin"],
+            ["SEQ1", " Un titre ", "QE", "2026-01-02", "Culture ", None, "http://s", "", "Dupont"],
+            ["SEQ1", "Un titre", "QE", "2026-01-02", "Culture", None, "http://s", "", "Dupont"],
+            ["SEQ2", None, "QE", "2026-01-03", "Culture", None, "http://s", "", "Martin"],
         ],
         columns=[*collecte.COLONNES, "Nom"],
     )
     propre = collecte.nettoyer(brut)
-    assert list(propre.columns) == list(collecte.COLONNES.values())  # « Nom » a disparu
+    # « Nom » a disparu, et la colonne du rappel, qui ne sert qu'au nettoyage.
+    assert list(propre.columns) == [
+        c for c in collecte.COLONNES.values() if c != "reference_rappelee"
+    ]
     assert len(propre) == 1  # le doublon et la ligne sans titre sont partis
     assert propre.iloc[0]["titre"] == "Un titre"  # espaces enlevés
     assert pd.isna(propre.iloc[0]["ministere_reponse"])  # case vide
@@ -97,7 +100,7 @@ def test_main_quand_le_reseau_tombe(monkeypatch):
 
 def test_nettoyer_enleve_un_titre_fait_d_espaces():
     brut = pd.DataFrame(
-        [["SEQ1", "   ", "QE", "2026-01-02", "Culture", "Culture", "http://s"]],
+        [["SEQ1", "   ", "QE", "2026-01-02", "Culture", "Culture", "http://s", None]],
         columns=list(collecte.COLONNES),
     )
     assert collecte.nettoyer(brut).empty
@@ -114,3 +117,22 @@ def test_nettoyer_les_lignes_d_un_texte_fait_d_espaces():
     propre = collecte.nettoyer_les_lignes(brut)
     assert propre.iloc[0]["texte"] is None  # un texte vide devient NULL en base
     assert propre.iloc[0]["ministere_depot"] == "Culture"
+
+
+def test_nettoyer_ecarte_les_questions_de_rappel():
+    brut = pd.DataFrame(
+        [
+            ["SEQ1", "Gare fermée", "QE", "2026-01-02", "Transports", None, "http://s", ""],
+            ["SEQ2", "Gare fermée", "QE", "2026-06-02", "Transports", None, "http://s", "SEQ1"],
+            ["SEQ3", "Musées", "QE", "2026-06-03", "Culture", None, "http://s", "   "],
+        ],
+        columns=list(collecte.COLONNES),
+    )
+    propre = collecte.nettoyer(brut)
+    assert list(propre["reference"]) == ["SEQ1", "SEQ3"]  # SEQ2 rappelle SEQ1
+    assert "reference_rappelee" not in propre.columns
+
+
+def test_nettoyer_les_lignes_sans_la_colonne_du_rappel_garde_tout():
+    brut = pd.DataFrame([{"reference": "SEQ1", "titre": "Un titre"}])
+    assert len(collecte.nettoyer_les_lignes(brut)) == 1

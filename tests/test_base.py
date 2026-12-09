@@ -5,13 +5,16 @@ avec « docker compose up -d db »). Sinon, pytest les saute.
 """
 
 import os
+import zipfile
 from pathlib import Path
 
 import pandas as pd
+import psycopg
 import pytest
+from psycopg import conninfo
 
-from bloc1_donnees import api_donnees, collecte, collecte_base_senat
-from bloc2_modele import verifier_les_donnees
+from bloc1_donnees import api_donnees, collecte, collecte_base_senat, mettre_a_jour_base_senat
+from bloc2_modele import entrainer, verifier_les_donnees
 from bloc3_application import app as application
 from bloc3_application import comptes, tri_des_donnees
 from commun.base_de_donnees import connexion
@@ -21,7 +24,7 @@ pytestmark = [
     pytest.mark.skipif("DATABASE_URL" not in os.environ, reason="pas de base PostgreSQL"),
 ]
 
-REFERENCES = ("SEQTEST1", "SEQTEST2", "SEQTEST3")
+REFERENCES = ("SEQTEST1", "SEQTEST2", "SEQTEST3", "SEQTEST7", "SEQTEST8")
 
 
 @pytest.fixture
@@ -81,6 +84,59 @@ def test_charger_puis_relire(base_propre):
     assert recentes[0]["reference"] == "SEQTEST1"
     assert recentes[0]["perimetre"] == "Transports"
 
+    # La suite, page par page : SEQTEST1 (2099-01-02) puis SEQTEST2 (2099-01-01),
+    # les deux plus récentes de la base ; les pages ne se recouvrent pas.
+    premiere = api_donnees.lire_questions(limite=1, perimetre=None, decalage=0)
+    seconde = api_donnees.lire_questions(limite=1, perimetre=None, decalage=1)
+    assert [premiere[0]["reference"], seconde[0]["reference"]] == ["SEQTEST1", "SEQTEST2"]
+    au_dela = api_donnees.lire_questions(limite=100, perimetre=None, decalage=avant + 2)
+    assert au_dela == []
+
+
+def test_deux_questions_du_meme_jour_se_lisent_une_par_page_sans_doublon(base_propre):
+    # Même date : seule la référence les départage. Sans ce départage, deux
+    # pages d'une question pourraient rendre deux fois la même et en oublier une.
+    tableau = pd.DataFrame(
+        [
+            {
+                "reference": reference,
+                "titre": "Même jour",
+                "nature": "QE",
+                "date_publication": "2099-12-31",
+                "ministere_depot": "Transports",
+                "ministere_reponse": None,
+                "url": None,
+            }
+            for reference in ["SEQTEST8", "SEQTEST7"]
+        ]
+    )
+    assert collecte.charger(tableau) == 2
+    for essai in range(3):  # le même ordre à chaque lecture
+        pages = [
+            api_donnees.lire_questions(limite=1, perimetre=None, decalage=decalage)
+            for decalage in [0, 1]
+        ]
+        assert [page[0]["reference"] for page in pages] == ["SEQTEST7", "SEQTEST8"]
+
+
+def test_les_exemples_ne_dependent_pas_de_l_ordre_des_lignes_sur_le_disque(base_propre):
+    def une_question(reference: str, titre: str) -> dict:
+        return {
+            "reference": reference,
+            "titre": titre,
+            "nature": "QE",
+            "date_publication": "2099-01-02",
+            "ministere_depot": "Transports",
+            "ministere_reponse": "Transports",
+            "url": None,
+        }
+
+    # Rangées à l'envers : SEQTEST2 arrive sur le disque avant SEQTEST1.
+    collecte.charger(pd.DataFrame([une_question("SEQTEST2", "Deuxième gare")]))
+    collecte.charger(pd.DataFrame([une_question("SEQTEST1", "Première gare")]))
+    documents = list(entrainer.lire_les_exemples()["document"])
+    assert documents.index("Première gare") < documents.index("Deuxième gare")
+
 
 def test_le_perimetre_se_remplit_quand_on_relance_la_collecte(base_propre):
     with connexion() as conn:
@@ -110,7 +166,8 @@ def fausse_base_du_senat():
             """
             CREATE TABLE questions.tam_questions (
                 reference TEXT, titre TEXT, txtque TEXT, natquecod TEXT,
-                datejodepot TIMESTAMP, mindepotlib TEXT, minreplib1 TEXT, nom TEXT
+                datejodepot TIMESTAMP, mindepotlib TEXT, minreplib1 TEXT, nom TEXT,
+                refquerappelee TEXT
             )
             """
         )
@@ -118,21 +175,24 @@ def fausse_base_du_senat():
             """
             INSERT INTO questions.tam_questions VALUES
             ('SEQTEST3', 'Gare fermée', 'M. X attire l''attention sur la gare.', 'QE',
-             '2099-01-03', 'Transports ', 'Transports ', 'Auteur inventé'),
+             '2099-01-03', 'Transports ', 'Transports ', 'Auteur inventé', NULL),
             ('SEQTEST4', 'Question orale', 'Un texte', 'QOSD',
-             '2099-01-03', 'Transports', 'Transports', 'Auteur inventé'),
+             '2099-01-03', 'Transports', 'Transports', 'Auteur inventé', NULL),
             ('SEQTEST5', 'Trop ancienne', 'Un texte', 'QE',
-             '2016-12-31', 'Transports', 'Transports', 'Auteur inventé')
+             '2016-12-31', 'Transports', 'Transports', 'Auteur inventé', NULL),
+            ('SEQTEST6', 'Gare fermée', 'M. X rappelle les termes de sa question', 'QE',
+             '2099-06-03', 'Transports', 'Transports', 'Auteur inventé', 'SEQTEST3')
             """
         )
     yield os.environ["DATABASE_URL"]
     with connexion() as conn:
         conn.execute("DROP SCHEMA questions CASCADE")
-        conn.execute("DELETE FROM question WHERE reference IN ('SEQTEST4', 'SEQTEST5')")
+        conn.execute("DELETE FROM question WHERE reference IN ('SEQTEST4', 'SEQTEST5', 'SEQTEST6')")
 
 
 def test_collecter_la_base_du_senat(base_propre, fausse_base_du_senat):
-    # Seule la question écrite depuis 2017 est gardée : ni l'orale, ni l'ancienne.
+    # Seule la question écrite depuis 2017 est gardée : ni l'orale, ni l'ancienne,
+    # ni la question de rappel.
     assert collecte_base_senat.collecter(fausse_base_du_senat) == 1
     une = api_donnees.lire_une_question("SEQTEST3")
     assert une["ministere_reponse"] == "Transports"  # l'espace en trop est parti
@@ -245,6 +305,81 @@ def test_lire_les_mesures_du_controle_des_donnees(base_propre, fausse_base_du_se
     finally:
         with connexion() as conn:
             conn.execute("DELETE FROM ministere WHERE nom = 'Ministère inventé pour le contrôle'")
+
+
+def adresse_de_la_copie_d_essai() -> str:
+    """L'adresse d'une base à part, sur le même serveur que DATABASE_URL."""
+    return conninfo.make_conninfo(os.environ["DATABASE_URL"], dbname="senat_source_essai")
+
+
+def la_base_existe(nom: str) -> bool:
+    """Vrai si le serveur a une base de ce nom."""
+    with connexion() as conn:
+        return (
+            conn.execute("SELECT 1 FROM pg_database WHERE datname = %s", (nom,)).fetchone()
+            is not None
+        )
+
+
+def test_mettre_a_jour_cree_restaure_collecte_puis_efface_la_copie(base_propre, monkeypatch):
+    url_source = adresse_de_la_copie_d_essai()
+
+    def fausse_archive(url, dossier):
+        archive = dossier / "questions.zip"
+        with zipfile.ZipFile(archive, "w") as contenu:
+            contenu.writestr("questions.sql", "-- un dump d'essai")
+        return archive
+
+    def fausse_restauration(dump, utilisateur, nom_base):
+        # La vraie passe par psql dans le conteneur ; ici, la même table en SQL.
+        assert la_base_existe(nom_base)
+        with psycopg.connect(url_source) as conn:
+            conn.execute("CREATE SCHEMA questions")
+            conn.execute(
+                """
+                CREATE TABLE questions.tam_questions (
+                    reference TEXT, titre TEXT, txtque TEXT, natquecod TEXT,
+                    datejodepot TIMESTAMP, mindepotlib TEXT, minreplib1 TEXT,
+                    refquerappelee TEXT
+                )
+                """
+            )
+            conn.execute(
+                """
+                INSERT INTO questions.tam_questions VALUES
+                ('SEQTEST1', 'Gare fermée', 'Un texte', 'QE', '2099-01-03',
+                 'Transports', 'Transports', NULL)
+                """
+            )
+
+    monkeypatch.setattr(mettre_a_jour_base_senat, "telecharger_l_archive", fausse_archive)
+    monkeypatch.setattr(mettre_a_jour_base_senat, "restaurer", fausse_restauration)
+    total = mettre_a_jour_base_senat.mettre_a_jour(
+        "http://essai/questions.zip", os.environ["DATABASE_URL"], url_source
+    )
+    assert total == 1
+    assert api_donnees.lire_une_question("SEQTEST1")["perimetre"] == "Transports"
+    assert not la_base_existe("senat_source_essai")  # la copie est effacée
+
+
+def test_une_restauration_vide_est_refusee_et_la_copie_effacee(base_propre, monkeypatch):
+    url_source = adresse_de_la_copie_d_essai()
+
+    def fausse_archive(url, dossier):
+        archive = dossier / "questions.zip"
+        with zipfile.ZipFile(archive, "w") as contenu:
+            contenu.writestr("questions.sql", "-- un dump vide")
+        return archive
+
+    monkeypatch.setattr(mettre_a_jour_base_senat, "telecharger_l_archive", fausse_archive)
+    monkeypatch.setattr(mettre_a_jour_base_senat, "restaurer", lambda *args: None)
+    avant = compter_les_questions()
+    with pytest.raises(mettre_a_jour_base_senat.MiseAJourImpossible, match="incomplète"):
+        mettre_a_jour_base_senat.mettre_a_jour(
+            "http://essai/questions.zip", os.environ["DATABASE_URL"], url_source
+        )
+    assert compter_les_questions() == avant  # la base du projet n'est pas touchée
+    assert not la_base_existe("senat_source_essai")
 
 
 @pytest.fixture

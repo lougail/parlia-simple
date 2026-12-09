@@ -10,7 +10,7 @@ nettoyage.
 |---|---|---|---|
 | L'API de data.gouv.fr | un service web (API REST) | l'adresse à jour du fichier du Sénat | `bloc1_donnees/collecte.py`, étape 1 |
 | Le fichier CSV du Sénat | un fichier de données | les questions de l'année écoulée, mis à jour chaque jour | `bloc1_donnees/collecte.py`, étapes 2 à 4 |
-| La base complète du Sénat | une base de données PostgreSQL | le texte complet de chaque question, et les années depuis 2017 | `bloc1_donnees/collecte_base_senat.py` |
+| La base complète du Sénat | une base de données PostgreSQL | le texte complet de chaque question, et les années depuis 2017 | `bloc1_donnees/mettre_a_jour_base_senat.py`, puis `bloc1_donnees/collecte_base_senat.py` |
 
 Les trois finissent dans la même table `question` de la base de ParlIA, avec
 les mêmes règles de nettoyage : c'est l'agrégation.
@@ -23,9 +23,10 @@ les mêmes règles de nettoyage : c'est l'agrégation.
   `requests` (l'API et le fichier), `pandas` (le nettoyage), `psycopg`
   (PostgreSQL).
 - **Docker**, pour la base PostgreSQL 18 : `docker compose up -d db`.
-- Pour la troisième source seulement : le dump du Sénat, `questions.zip`
-  (environ 270 Mo, 940 Mo une fois décompressé), à télécharger sur
-  [data.senat.fr](https://data.senat.fr/la-base-questions/).
+- Pour la troisième source seulement : rien de plus. La commande
+  `mettre_a_jour_base_senat` télécharge elle-même le dump du Sénat,
+  `questions.zip` (285 Mo, 952 Mo une fois décompressé, le 9 décembre 2026),
+  publié sur [data.senat.fr](https://data.senat.fr/la-base-questions/).
 
 ## Les variables d'environnement
 
@@ -34,10 +35,15 @@ Elles sont lues dans le fichier `.env` (voir le README), jamais écrites dans le
 | Variable | Utilisée par | Exemple |
 |---|---|---|
 | `DATABASE_URL` | les deux scripts : la base de ParlIA, où l'on range | `postgresql://parlia:<mot de passe>@localhost:5434/parlia` |
-| `SENAT_SOURCE_URL` | `collecte_base_senat.py` : la base du Sénat, qu'on lit | `postgresql://parlia:<mot de passe>@localhost:5434/senat_source` |
+| `SENAT_SOURCE_URL` | `mettre_a_jour_base_senat.py` et `collecte_base_senat.py` : la copie de la base du Sénat, qu'on crée, lit puis efface | `postgresql://parlia:<mot de passe>@localhost:5434/senat_source` |
+| `URL_DUMP_SENAT` (facultative) | `mettre_a_jour_base_senat.py` : l'adresse de l'archive | `https://data.senat.fr/data/questions/questions.zip`, la valeur par défaut |
 
 Deux noms différents pour deux bases : on ne peut pas, par mégarde, ranger
-dans la base du Sénat ou lire dans celle de ParlIA.
+dans la base du Sénat ou lire dans celle de ParlIA. La commande de mise à
+jour refuse aussi de tourner si le nom de la base de `SENAT_SOURCE_URL` ne
+commence pas par `senat_source`, ou s'il est celui de la base du projet :
+c'est la base qu'elle efface, au début et à la fin. `postgres` ou
+`template1` ne peuvent donc pas être effacées par erreur.
 
 ## Les commandes, dans l'ordre
 
@@ -55,13 +61,60 @@ dans la base du Sénat ou lire dans celle de ParlIA.
    docker compose exec -T db psql -U parlia -d parlia < bloc1_donnees/schema.sql
    ```
 
-3. Source 3 : restaurer une fois le dump du Sénat dans une base à part,
-   `senat_source`. Le dump donne ses tables à un rôle `opendata` : on le crée
-   avant. Deux erreurs sur un rôle `postgres` absent s'affichent, sans effet
-   sur les données.
+3. Source 3 : la mise à jour de la base complète du Sénat, en une commande.
 
    ```bash
-   unzip questions.zip
+   uv run --env-file .env python -m bloc1_donnees.mettre_a_jour_base_senat
+   ```
+
+   Elle fait six étapes (`bloc1_donnees/mettre_a_jour_base_senat.py`) :
+
+   1. elle télécharge `questions.zip` dans un dossier temporaire, à l'adresse
+      de la variable `URL_DUMP_SENAT`, ou à celle du Sénat
+      (`https://data.senat.fr/data/questions/questions.zip`) si elle manque ;
+   2. elle en sort `questions.sql`, et rien d'autre ;
+   3. elle efface une ancienne copie, puis crée une base vide à part, au nom
+      lu dans `SENAT_SOURCE_URL` (`senat_source`). Le dump donne ses tables à
+      un rôle `opendata` : elle le crée s'il manque ;
+   4. elle restaure le dump avec `psql`, lancé **dans le conteneur `db`** du
+      Docker Compose (`docker compose exec -T db psql …`). C'est la façon la
+      plus simple : `psql` n'a pas besoin d'être installé sur l'ordinateur, et
+      c'est la commande qu'on tapait à la main. Puis elle vérifie que la table
+      des questions existe et n'est pas vide, et dit combien elle en compte ;
+   5. elle lance la collecte (`collecte_base_senat.py`, ci-dessous) ;
+   6. elle efface la base `senat_source` et les fichiers téléchargés, même si
+      une étape a échoué : ils contiennent le nom et le groupe politique des
+      sénateurs (procédure de tri n° 4, `docs/rgpd.md`).
+
+   Si le téléchargement, l'archive ou la restauration échoue, la collecte ne
+   tourne pas : la base du projet n'est pas touchée. Le journal dit pourquoi
+   (réseau en panne, réponse 404, archive sans `questions.sql`, archive
+   abîmée, `psql` en échec, table absente ou vide) et la commande sort avec le
+   code 1. Le journal ne recopie jamais ce que `psql` écrit : un message
+   d'erreur peut citer une ligne du dump, donc le nom d'un sénateur. Il en
+   donne seulement le nombre ; deux sont attendues, des droits donnés à un
+   rôle `postgres` absent, sans effet sur les données. Au-delà de deux, le
+   journal écrit un avertissement : la copie est peut-être incomplète.
+
+   Si l'effacement de la copie échoue à la fin (la base redémarre, par
+   exemple), le journal écrit que la copie n'est **pas** effacée et donne la
+   commande à lancer à la main, `DROP DATABASE senat_source WITH (FORCE)`
+   (procédure de tri n° 4), puis la commande s'arrête sur l'erreur.
+
+   Il faut environ 1,3 Go de place libre dans le dossier temporaire le temps
+   de la commande (l'archive est effacée dès que le dump en est sorti).
+
+4. Pour les notebooks seulement, qui lisent aussi dans la copie du Sénat les
+   colonnes de transmission (notebook 01) et les questions de 2012 à 2016
+   (notebook 02) : la restaurer à la
+   main, lancer les notebooks, puis appliquer la procédure de tri n° 4.
+
+   ```bash
+   curl -O https://data.senat.fr/data/questions/questions.zip
+   ```
+
+   ```bash
+   unzip questions.zip questions.sql
    ```
 
    ```bash
@@ -72,11 +125,7 @@ dans la base du Sénat ou lire dans celle de ParlIA.
    docker compose exec -T db psql -U parlia -d senat_source -q < questions.sql
    ```
 
-4. Source 3 : la collecte. Elle ouvre la base du Sénat en lecture seule.
-
-   ```bash
-   uv run --env-file .env python -m bloc1_donnees.collecte_base_senat
-   ```
+   Après les notebooks : `docker compose exec -T db psql -U parlia -d parlia -c "DROP DATABASE senat_source"`, puis `rm questions.zip questions.sql`.
 
 5. Sources 1 et 2 : l'API de data.gouv.fr, puis le fichier CSV.
 
@@ -87,9 +136,7 @@ dans la base du Sénat ou lire dans celle de ParlIA.
 Pourquoi la base du Sénat avant le fichier : le fichier est plus récent. Quand
 les deux sources donnent un ministère de réponse, celui de la dernière
 collecte reste : le fichier passe donc en dernier (voir « Les doublons entre
-sources »). Ensuite, seule l'étape 5 a besoin de tourner, par exemple chaque
-vendredi : le dump du Sénat n'est publié que de temps en temps. Chaque script
-peut se relancer.
+sources »). Chaque commande peut se relancer.
 
 ## L'enchaînement de chaque script
 
@@ -123,14 +170,58 @@ peut se relancer.
 | Règle | Où | Pourquoi |
 |---|---|---|
 | Lire le fichier en Windows-1252, séparé par des points-virgules | `telecharger()` | C'est le format du Sénat. En UTF-8, les accents seraient faux |
-| Garder 7 colonnes sur 21 (fichier) ou sur 58 (base) | `COLONNES`, `requete_base_senat.sql` | On ne garde que ce qui sert. Jamais l'auteur ni son groupe politique (RGPD, minimisation) |
+| Lire 8 colonnes sur 21 (fichier) ou sur 58 (base), en ranger 7 | `COLONNES`, `requete_base_senat.sql` | On ne garde que ce qui sert. Jamais l'auteur ni son groupe politique (RGPD, minimisation). La huitième, la référence de la question rappelée, ne sert qu'à écarter les rappels |
 | Donner aux colonnes le nom de la base (`reference`, `titre`…) | `nettoyer()`, `AS` dans la requête | Les deux sources arrivent sous la même forme |
 | Enlever les espaces au début et à la fin | `nettoyer_les_lignes()` | La base du Sénat écrit parfois « Intérieur » avec une espace à la fin : sans cette règle, ce serait un autre ministère |
 | Une case vide ou faite d'espaces devient `None` | `nettoyer_les_lignes()` | PostgreSQL la range en `NULL`, la valeur « absente » |
 | Écarter une ligne sans référence ou sans titre | `nettoyer_les_lignes()` | Sans référence, pas de clé ; sans titre, rien à apprendre |
+| Écarter une question de rappel | `nettoyer_les_lignes()` | Elle reprend une question restée sans réponse (voir ci-dessous) |
 | Une référence en double ne garde que sa première ligne | `nettoyer_les_lignes()` | La référence est la clé primaire |
 | Les dates au format date, sans l'heure | `::date` dans la requête | L'heure est toujours minuit dans le dump |
 | Ranger chaque nom de ministère dans un périmètre | `perimetres.csv`, `id_du_ministere()` | Voir ci-dessous |
+
+### Les questions de rappel
+
+Quand une question écrite reste sans réponse, son auteur peut la redéposer :
+c'est une **question de rappel**. Elle a le même titre que la question
+d'origine, et son texte se contente de la citer (« … rappelle les termes de sa
+question n° … sous le titre … »). Les deux sources la reconnaissent de la
+même façon : la référence de la question rappelée est remplie
+(`refquerappelee` dans la base du Sénat, « Référence de la question
+rappelée » dans le fichier CSV). Le motif du texte, lui, ne suffit pas : il
+rate 29 rappels et en voit 5 de trop.
+
+Le 9 décembre 2026 : 5 950 des 53 505 questions écrites depuis 2017 de la base
+du Sénat sont des rappels, dont 3 799 ont une réponse ; 493 des 4 132
+questions écrites du fichier CSV.
+
+**Le choix : les écarter à la collecte.** On aurait pu les garder avec une
+colonne de plus et les écarter à l'entraînement. Les écarter dès le nettoyage
+est plus simple et pareil pour les deux sources : une seule règle, dans
+`nettoyer_les_lignes()`, et le modèle de données ne change pas. Ce qu'on perd
+ne sert à rien : un rappel n'apporte aucun mot nouveau au modèle, presque
+toujours la même réponse que la question d'origine (3 793 des 3 797 paires
+répondues ont le même ministère de réponse), et, au tirage au hasard, il peut tomber dans
+le test pendant que sa question d'origine est dans l'apprentissage. L'API de
+données ne sert plus les rappels non plus : la question d'origine, avec le
+même titre, y est.
+
+Une base remplie avant le 9 décembre 2026 garde les rappels déjà rangés : la
+collecte ajoute et met à jour, elle n'efface jamais. Sans la base du Sénat, on
+ne sait pas les retrouver tous : le texte d'un rappel (« … les termes de sa
+question n° … ») en rate une trentaine, et une question venue du fichier CSV
+seul n'a pas de texte. Pour repartir d'une base propre, vider une fois les
+questions **qui n'ont pas de proposition du service d'IA**, puis relancer les
+deux collectes :
+
+```bash
+docker compose exec -T db psql -U parlia -d parlia -c "DELETE FROM question AS q WHERE NOT EXISTS (SELECT 1 FROM proposition_service_ia AS p WHERE p.reference = q.reference)"
+```
+
+Ne pas vider la table `proposition_service_ia` : elle garde les propositions
+du service d'IA qu'une personne a validées ou refusées, qu'aucune collecte ne
+recrée. Les rappels qui ont une proposition restent en base : on les
+reconnaît à la main, à leur texte, si besoin.
 
 ### Les doublons entre sources
 
@@ -195,7 +286,12 @@ La base garde le texte tel que le Sénat l'a publié. Le modèle, lui, ne lit pa
 la formule d'ouverture (« M. X attire l'attention de M. le ministre de Y
 sur… ») : elle nomme l'auteur et le ministre choisi au dépôt.
 `bloc2_modele/preparer_texte.py` la retire, à l'entraînement comme à la
-prédiction. Elle raccourcit 98,6 % des textes ; sur 20 textes tirés au
+prédiction. Le 9 décembre 2026, elle laisse la formule entière dans 0,78 %
+des 47 555 textes (1,53 % avant l'ajout de « que » et « qu' » aux mots qui
+ouvrent le sujet ; « alors que », « ainsi que » et « tandis que » n'ouvrent
+pas le sujet). Limite : un « que » relatif placé après un nom coupe le sujet
+trop loin dans environ 28 textes (`docs/executions/2026-12-09-base-du-jour.md`). Le 8 décembre,
+elle raccourcissait 98,6 % des textes ; sur 20 textes tirés au
 hasard, 19 sont coupés juste après la formule et un reste entier
 (`docs/executions/2026-12-08-base-senat-et-modele.md`).
 
@@ -204,8 +300,38 @@ publique, celle d'un élu dans sa fonction, publiée sous Licence Ouverte ; on
 ne la recopie dans aucune autre colonne, l'API de données ne rend pas le
 texte, et le modèle ne lit pas la formule qui la contient.
 
+## Le rythme des collectes
+
+| Quoi | Quand | Commande |
+|---|---|---|
+| Le fichier CSV | Chaque semaine, le vendredi à 7 h (une ligne dans `crontab -e`, README) | `uv run --env-file .env python -m bloc1_donnees.collecte` |
+| La base complète du Sénat, puis le fichier CSV | Une fois par mois, et avant une démonstration | `uv run --env-file .env python -m bloc1_donnees.mettre_a_jour_base_senat`, puis la commande du fichier |
+| Le vrai modèle | Juste après chaque base complète, et quand une alerte de la surveillance sonne | `uv run --env-file .env python -m bloc2_modele.entrainer`, puis `docker compose restart api-modele` |
+
+Pourquoi deux rythmes : le fichier CSV pèse 1,7 Mo et se collecte en
+quelques secondes ; il apporte les questions et les réponses de l'année. La
+base complète pèse 285 Mo et prend une dizaine de minutes, le téléchargement
+surtout (9 minutes le 9 décembre 2026) ; elle seule apporte le texte. Le
+Sénat la met à jour chaque jour, mais un mois de questions sans texte ne
+pèse presque rien sur 32 000 exemples : une fois par mois suffit. Avant une
+démonstration, une mise à jour donne des chiffres du jour.
+
+Le modèle se refait après la base complète, et pas après le fichier seul :
+le fichier n'apporte que des titres. Les alertes qui demandent de le refaire
+sont `ConfianceDuModeleBasse` (le score moyen du premier choix baisse) et
+`MinistereSansPerimetre`, une fois le nouveau nom rangé dans
+`perimetres.csv` et la collecte relancée (`docs/surveillance.md`).
+
 ## Le résultat
 
-Le 8 décembre 2026, sur une base jetable : 54 603 questions, dont 52 462 avec
-leur texte. 36 902 ont un ministère de réponse rattaché à un des 24
-périmètres, dont 35 987 questions écrites : ce sont les exemples du modèle. Aucun nom de ministère sans périmètre.
+Le 9 décembre 2026, sur une base jetable, après la mise à jour de la base du
+Sénat puis le fichier CSV : 48 653 questions. Les 47 555 questions écrites ont
+toutes leur texte ; les 1 098 questions sans texte sont les questions orales
+et d'actualité du fichier CSV. 32 285 questions écrites ont une réponse
+rattachée à un des 24 périmètres : ce sont les exemples du modèle. Aucun nom
+de ministère sans périmètre (195 sur 195). Les sorties et les commandes :
+`docs/executions/2026-12-09-base-du-jour.md`.
+
+Le 8 décembre, sur la copie de septembre et avec les questions de rappel, il
+y en avait 54 603, dont 52 462 avec texte et 35 987 exemples
+(`docs/executions/2026-12-08-base-senat-et-modele.md`).

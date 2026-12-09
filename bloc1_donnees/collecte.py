@@ -33,7 +33,7 @@ URL_API_DATAGOUV = "https://www.data.gouv.fr/api/1/datasets/questions-du-senat/"
 NOM_DU_FICHIER = "questions-depuis-un-an.csv"
 FICHIER_PERIMETRES = Path(__file__).parent / "perimetres.csv"
 
-# Les colonnes gardées, et leur nouveau nom. Le nom et le prénom du sénateur
+# Les colonnes lues, et leur nouveau nom. Le nom et le prénom du sénateur
 # ne sont pas gardés : le projet n'en a pas besoin (RGPD, minimisation).
 COLONNES = {
     "Référence": "reference",
@@ -43,6 +43,8 @@ COLONNES = {
     "Ministère de dépôt": "ministere_depot",
     "Ministère de réponse": "ministere_reponse",
     "URL Question": "url",
+    # Remplie seulement pour une question de rappel : elle sert à l'écarter (nettoyer_les_lignes).
+    "Référence de la question rappelée": "reference_rappelee",
 }
 
 
@@ -81,13 +83,23 @@ def nettoyer_les_lignes(tableau: pd.DataFrame) -> pd.DataFrame:
       ferait un autre ministère ;
     - une case vide ou faite seulement d'espaces devient None (NULL en base) ;
     - une ligne sans référence ou sans titre part : rien à ranger ni à apprendre ;
+    - une question de rappel part : un sénateur relance une question restée
+      sans réponse, avec le même titre et un texte qui renvoie à la première
+      (« rappelle les termes de sa question n° … »). Elle n'apporte rien de
+      neuf au modèle, et en ferait un doublon entre l'apprentissage et le test.
+      Les deux sources la reconnaissent de la même façon : la référence de la
+      question rappelée est remplie. La colonne part ensuite, elle n'a plus de
+      raison d'être ;
     - une référence en double ne garde que sa première ligne.
     """
-    for colonne in ["titre", "texte", "ministere_depot", "ministere_reponse"]:
+    for colonne in ["titre", "texte", "ministere_depot", "ministere_reponse", "reference_rappelee"]:
         if colonne in tableau.columns:  # le fichier CSV n'a pas de texte
             tableau[colonne] = tableau[colonne].str.strip()
     tableau = tableau.replace({"": None})
     tableau = tableau.dropna(subset=["reference", "titre"])
+    if "reference_rappelee" in tableau.columns:
+        tableau = tableau[tableau["reference_rappelee"].isna()]
+        tableau = tableau.drop(columns="reference_rappelee")
     return tableau.drop_duplicates(subset="reference")
 
 

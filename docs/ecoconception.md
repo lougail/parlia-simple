@@ -62,8 +62,9 @@ clavier et avec un lecteur d'écran.
 
 - **Un modèle linéaire** : TF-IDF (chaque mot reçoit un poids) puis une
   régression logistique (`bloc2_modele/entrainer.py`). Il s'entraîne sur un
-  processeur ordinaire, sans carte graphique : 1 minute 9 secondes sur les
-  35 987 questions depuis 2017 (`docs/executions/2026-12-08-base-senat-et-modele.md`).
+  processeur ordinaire, sans carte graphique : 46 secondes sur les
+  32 285 questions depuis 2017, le 9 décembre 2026
+  (`docs/executions/2026-12-09-base-du-jour.md`).
 - **Une prédiction répond en 2 à 5 millisecondes** (cinq appels mesurés),
   sans appel à un service extérieur.
 - **Un petit fichier** : le modèle d'essai du 8 décembre, appris sur 1 979

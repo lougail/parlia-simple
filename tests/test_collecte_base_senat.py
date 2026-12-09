@@ -59,10 +59,10 @@ class FausseConnexion:
         return FauxCurseur(self.lignes)
 
 
-def une_ligne(reference, titre="Un titre", ministere=" Intérieur "):
+def une_ligne(reference, titre="Un titre", ministere=" Intérieur ", rappelee=None):
     """Une ligne telle que la requête la rend, dans l'ordre de COLONNES."""
     date = datetime.date(2020, 1, 2)
-    return (reference, titre, "Un texte", "QE", date, ministere, ministere)
+    return (reference, titre, "Un texte", "QE", date, ministere, ministere, rappelee)
 
 
 def test_la_requete_ne_lit_pas_l_auteur():
@@ -90,6 +90,22 @@ def test_collecter_range_chaque_lot_nettoye(monkeypatch):
     assert len(ranges) == 2  # deux lots
     assert ranges[0].iloc[0]["ministere_reponse"] == "Intérieur"  # espaces enlevés
     assert ranges[0].iloc[0]["texte"] == "Un texte"
+
+
+def test_collecter_ecarte_les_questions_de_rappel(monkeypatch):
+    lignes = [une_ligne("SEQ1"), une_ligne("SEQ2", rappelee="SEQ1")]
+    ranges = []
+    monkeypatch.setattr(collecte_base_senat.psycopg, "connect", lambda url: FausseConnexion(lignes))
+    monkeypatch.setattr(
+        collecte_base_senat, "charger", lambda tableau: ranges.append(tableau) or len(tableau)
+    )
+    assert collecte_base_senat.collecter("postgresql://source") == 1
+    assert list(ranges[0]["reference"]) == ["SEQ1"]
+
+
+def test_la_requete_lit_la_reference_de_la_question_rappelee():
+    requete = collecte_base_senat.lire_la_requete()
+    assert "refquerappelee AS reference_rappelee" in requete
 
 
 def test_collecter_une_base_vide(monkeypatch):
