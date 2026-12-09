@@ -11,7 +11,7 @@
 CREATE TABLE IF NOT EXISTS ministere (
     id        SERIAL PRIMARY KEY,
     nom       TEXT NOT NULL UNIQUE,  -- le nom publié par le Sénat, jamais modifié
-    perimetre TEXT                   -- le portefeuille stable, par exemple « Intérieur »
+    perimetre TEXT                   -- le périmètre stable, par exemple « Intérieur »
 );
 
 CREATE TABLE IF NOT EXISTS question (
@@ -33,13 +33,13 @@ ALTER TABLE question ADD COLUMN IF NOT EXISTS texte TEXT;
 CREATE INDEX IF NOT EXISTS question_date_idx ON question (date_publication DESC NULLS LAST);
 
 -- Bloc 2 — Les propositions du service d'IA du marché (Mistral Small 4, bloc2_service_ia/).
--- Le service propose un portefeuille pour une question écrite encore sans réponse ;
+-- Le service propose un périmètre pour une question écrite encore sans réponse ;
 -- une personne valide ou refuse chaque proposition (bloc2_service_ia/valider.py).
 -- La table est ici, à côté de question, parce que chaque proposition porte sur une question.
 CREATE TABLE IF NOT EXISTS proposition_service_ia (
     id               SERIAL PRIMARY KEY,
     reference        TEXT NOT NULL UNIQUE REFERENCES question (reference),  -- une proposition par question
-    portefeuille     TEXT NOT NULL,   -- un des 24 portefeuilles de perimetres.csv
+    perimetre     TEXT NOT NULL,   -- un des 24 périmètres de perimetres.csv
     modele           TEXT NOT NULL,   -- le modèle appelé, par exemple mistral-small-2603
     version_consigne TEXT NOT NULL,   -- le fichier de consigne utilisé, par exemple consigne-v1
     propose_le       TIMESTAMPTZ NOT NULL DEFAULT now(),
