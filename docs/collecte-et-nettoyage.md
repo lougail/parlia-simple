@@ -104,8 +104,9 @@ c'est la base qu'elle efface, au début et à la fin. `postgres` ou
    Il faut environ 1,3 Go de place libre dans le dossier temporaire le temps
    de la commande (l'archive est effacée dès que le dump en est sorti).
 
-4. Pour le notebook 02 seulement, qui lit aussi les questions de 2012 à 2016
-   et les colonnes de transmission dans la copie du Sénat : la restaurer à la
+4. Pour les notebooks seulement, qui lisent aussi dans la copie du Sénat les
+   colonnes de transmission (notebook 01) et les questions de 2012 à 2016
+   (notebook 02) : la restaurer à la
    main, lancer les notebooks, puis appliquer la procédure de tri n° 4.
 
    ```bash
@@ -206,13 +207,21 @@ données ne sert plus les rappels non plus : la question d'origine, avec le
 même titre, y est.
 
 Une base remplie avant le 9 décembre 2026 garde les rappels déjà rangés : la
-collecte ajoute et met à jour, elle n'efface jamais. Pour repartir d'une base
-propre, vider une fois les questions, puis relancer les deux collectes
-(`proposition_service_ia` d'abord, à cause de sa clé étrangère) :
+collecte ajoute et met à jour, elle n'efface jamais. Sans la base du Sénat, on
+ne sait pas les retrouver tous : le texte d'un rappel (« … les termes de sa
+question n° … ») en rate une trentaine, et une question venue du fichier CSV
+seul n'a pas de texte. Pour repartir d'une base propre, vider une fois les
+questions **qui n'ont pas de proposition du service d'IA**, puis relancer les
+deux collectes :
 
 ```bash
-docker compose exec -T db psql -U parlia -d parlia -c "DELETE FROM proposition_service_ia" -c "DELETE FROM question"
+docker compose exec -T db psql -U parlia -d parlia -c "DELETE FROM question AS q WHERE NOT EXISTS (SELECT 1 FROM proposition_service_ia AS p WHERE p.reference = q.reference)"
 ```
+
+Ne pas vider la table `proposition_service_ia` : elle garde les propositions
+du service d'IA qu'une personne a validées ou refusées, qu'aucune collecte ne
+recrée. Les rappels qui ont une proposition restent en base : on les
+reconnaît à la main, à leur texte, si besoin.
 
 ### Les doublons entre sources
 
@@ -296,7 +305,7 @@ texte, et le modèle ne lit pas la formule qui la contient.
 | Quoi | Quand | Commande |
 |---|---|---|
 | Le fichier CSV | Chaque semaine, le vendredi à 7 h (une ligne dans `crontab -e`, README) | `uv run --env-file .env python -m bloc1_donnees.collecte` |
-| La base complète du Sénat, puis le fichier CSV | Une fois par mois, et avant le jury | `uv run --env-file .env python -m bloc1_donnees.mettre_a_jour_base_senat`, puis la commande du fichier |
+| La base complète du Sénat, puis le fichier CSV | Une fois par mois, et avant une démonstration | `uv run --env-file .env python -m bloc1_donnees.mettre_a_jour_base_senat`, puis la commande du fichier |
 | Le vrai modèle | Juste après chaque base complète, et quand une alerte de la surveillance sonne | `uv run --env-file .env python -m bloc2_modele.entrainer`, puis `docker compose restart api-modele` |
 
 Pourquoi deux rythmes : le fichier CSV pèse 1,7 Mo et se collecte en
@@ -304,8 +313,8 @@ quelques secondes ; il apporte les questions et les réponses de l'année. La
 base complète pèse 285 Mo et prend une dizaine de minutes, le téléchargement
 surtout (9 minutes le 9 décembre 2026) ; elle seule apporte le texte. Le
 Sénat la met à jour chaque jour, mais un mois de questions sans texte ne
-pèse presque rien sur 32 000 exemples : une fois par mois suffit. Avant le
-jury, une mise à jour donne des chiffres du jour.
+pèse presque rien sur 32 000 exemples : une fois par mois suffit. Avant une
+démonstration, une mise à jour donne des chiffres du jour.
 
 Le modèle se refait après la base complète, et pas après le fichier seul :
 le fichier n'apporte que des titres. Les alertes qui demandent de le refaire
