@@ -14,8 +14,14 @@ La règle, simple : on cherche la civilité de l'auteur (« M. », « Mme »…)
 le début du texte, puis le premier mot qui ouvre le sujet (« sur », « au
 sujet », « si », « que »…), et on retire tout ce qui est avant. Sur les
 47 555 questions écrites depuis 2017 de la base du 9 décembre 2026, elle
-raccourcit 99,3 % des textes, et la formule reste entière dans 0,74 %
+raccourcit 99,2 % des textes, et la formule reste entière dans 0,78 %
 (docs/executions/2026-12-09-base-du-jour.md).
+
+Limite mesurée : « que » est aussi un pronom relatif. Quand rien n'ouvre le
+sujet avant lui, un « que » placé après un nom (« le nombre de réservistes
+que compte… ») coupe le sujet trop loin : environ 28 textes sur 47 555,
+relevés à la main parmi les 623 que « que » coupe autrement. « alors que »,
+« ainsi que » et « tandis que » (33 textes) n'ouvrent pas le sujet.
 
 La base, elle, garde le texte tel que le Sénat l'a publié.
 
@@ -37,9 +43,13 @@ DEBUT_MAX_DE_LA_CIVILITE = 300
 # « que » et « qu' » : « M. X expose à M. le ministre de Y que les communes… ».
 # Sans eux, la formule restait dans 1,5 % des textes, ou la coupe tombait sur un
 # « sur » plus loin, au milieu du sujet (docs/executions/2026-12-09-base-du-jour.md).
+# Sauf « alors que », « ainsi que », « tandis que » : ils sont au milieu d'une
+# phrase, pas à la fin de la formule (« … des AESH, alors que la rentrée
+# approche » perdrait tout son sujet).
 OUVERTURE_DU_SUJET = re.compile(
     r"\s(?:sur|au sujet|à propos|concernant|quant|s'agissant|si|s'il|s’il|"
-    r"les termes|suite à|à la suite|que|qu'|qu’)\b"
+    r"les termes|suite à|à la suite)\b"
+    r"|(?<!\balors)(?<!\bainsi)(?<!\btandis)\s(?:que|qu'|qu’)\b"
 )
 LONGUEUR_MAX_DE_LA_FORMULE = 400
 

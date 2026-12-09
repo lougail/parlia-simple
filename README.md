@@ -390,7 +390,7 @@ code du modèle ou `perimetres.csv` change. Le détail : `docs/chaine-du-modele.
 
 - La base complète du Sénat est mise à jour une fois par mois : entre deux
   mises à jour, les questions venues du fichier CSV seul n'ont que leur titre.
-- La formule d'ouverture n'est pas reconnue dans 0,74 % des textes : ils
+- La formule d'ouverture n'est pas reconnue dans 0,78 % des textes : ils
   restent entiers.
 - Le découpage 80/20 d'`entrainer.py` est tiré au hasard, pas dans le temps :
   son premier rang (74 sur 100) est plus haut que celui des douze derniers

@@ -103,3 +103,37 @@ def test_preparer_sans_texte_rend_le_titre_seul():
     assert preparer("Fermeture de la gare") == "Fermeture de la gare"
     assert preparer("Fermeture de la gare", None) == "Fermeture de la gare"
     assert preparer("Fermeture de la gare", "") == "Fermeture de la gare"
+
+
+def test_alors_que_n_ouvre_pas_le_sujet():
+    texte = (
+        "M. Jean Exemple appelle l'attention de M. le ministre de l'éducation nationale "
+        "à la situation des AESH, alors que la rentrée approche."
+    )
+    assert "situation des AESH" in retirer_la_formule(texte)
+
+
+def test_ainsi_que_n_ouvre_pas_le_sujet():
+    texte = (
+        "Mme Jeanne Exemple attire l'attention de Mme la ministre du travail ainsi que "
+        "de M. le ministre de l'intérieur sur les saisonniers."
+    )
+    assert retirer_la_formule(texte) == "les saisonniers."
+
+
+def test_tandis_que_n_ouvre_pas_le_sujet():
+    texte = (
+        "M. Jean Exemple expose à M. le ministre des transports, tandis que les gares "
+        "ferment, que les trains manquent."
+    )
+    assert retirer_la_formule(texte) == "les trains manquent."
+
+
+def test_limite_connue_un_que_relatif_apres_un_nom_coupe_le_sujet():
+    # Limite mesurée (docs/executions/2026-12-09-base-du-jour.md) : sans « sur »
+    # avant lui, un « que » relatif coupe le sujet au mauvais endroit.
+    texte = (
+        "M. Jean Exemple interroge M. le ministre des armées le nombre de réservistes "
+        "que compte la garde nationale."
+    )
+    assert retirer_la_formule(texte) == "compte la garde nationale."

@@ -277,9 +277,11 @@ La base garde le texte tel que le Sénat l'a publié. Le modèle, lui, ne lit pa
 la formule d'ouverture (« M. X attire l'attention de M. le ministre de Y
 sur… ») : elle nomme l'auteur et le ministre choisi au dépôt.
 `bloc2_modele/preparer_texte.py` la retire, à l'entraînement comme à la
-prédiction. Le 9 décembre 2026, elle laisse la formule entière dans 0,74 %
+prédiction. Le 9 décembre 2026, elle laisse la formule entière dans 0,78 %
 des 47 555 textes (1,53 % avant l'ajout de « que » et « qu' » aux mots qui
-ouvrent le sujet, `docs/executions/2026-12-09-base-du-jour.md`). Le 8 décembre,
+ouvrent le sujet ; « alors que », « ainsi que » et « tandis que » n'ouvrent
+pas le sujet). Limite : un « que » relatif placé après un nom coupe le sujet
+trop loin dans environ 28 textes (`docs/executions/2026-12-09-base-du-jour.md`). Le 8 décembre,
 elle raccourcissait 98,6 % des textes ; sur 20 textes tirés au
 hasard, 19 sont coupés juste après la formule et un reste entier
 (`docs/executions/2026-12-08-base-senat-et-modele.md`).
