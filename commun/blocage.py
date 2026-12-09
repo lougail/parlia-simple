@@ -29,7 +29,10 @@ le sien.
 
 La mémoire ne garde ni l'adresse ni l'identifiant, mais l'empreinte SHA-256
 du couple : aucun email n'y reste, et un identifiant très long n'y prend pas
-plus de place. Elle garde 10 000 couples au plus.
+plus de place. Elle garde 10 000 couples au plus. Quand elle est pleine, un
+nouveau couple est refusé (429), jusqu'à ce qu'une entrée expire : on refuse
+plutôt que d'oublier, sinon un intrus pourrait faire oublier son propre
+blocage en essayant 10 000 identifiants inventés.
 """
 
 import hashlib
@@ -66,8 +69,9 @@ def empreinte(adresse: str, identifiant: str) -> str:
 def compter_un_essai(adresse: str, identifiant: str) -> int:
     """Compte un essai de plus pour ce couple, avant la vérification du mot de passe.
 
-    Rend 0 quand l'essai peut continuer. Quand le couple est bloqué, l'essai
-    n'est pas compté, et la fonction rend le nombre de secondes à attendre.
+    Rend 0 quand l'essai peut continuer. Quand le couple est bloqué, ou quand
+    la mémoire est pleine et que le couple est nouveau, l'essai n'est pas
+    compté, et la fonction rend le nombre de secondes à attendre.
     Le contrôle et le comptage se font sous le même verrou : entre les deux,
     aucune autre requête ne peut passer.
     """
@@ -83,8 +87,11 @@ def compter_un_essai(adresse: str, identifiant: str) -> int:
             reste = (dernier_essai + DUREE_DU_BLOCAGE - heure).total_seconds()
             return math.ceil(reste)  # arrondi à la seconde du dessus : jamais 0 pendant le blocage
         if cle not in essais and len(essais) >= COUPLES_AU_PLUS:
-            # La mémoire est pleine : le couple entré le premier laisse sa place.
-            del essais[next(iter(essais))]
+            # La mémoire est pleine : on refuse plutôt que d'oublier quelqu'un.
+            # Le nouveau couple attend que la plus ancienne entrée expire.
+            plus_ancien = min(essai_connu for _, essai_connu in essais.values())
+            log.warning("Essai refusé : la mémoire du blocage est pleine")
+            return math.ceil((plus_ancien + DUREE_DU_BLOCAGE - heure).total_seconds())
         essais[cle] = (nombre + 1, heure)
     return 0
 

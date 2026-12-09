@@ -136,14 +136,33 @@ def test_la_memoire_ne_garde_ni_l_adresse_ni_l_identifiant(horloge):
     assert ICI not in str(blocage.essais)
 
 
-def test_la_memoire_ne_depasse_pas_son_maximum(horloge, monkeypatch):
+def test_une_memoire_pleine_refuse_un_nouveau_couple_sans_oublier_le_bloque(horloge, monkeypatch):
     monkeypatch.setattr(blocage, "COUPLES_AU_PLUS", 3)
-    for numero in range(5):
-        echouer(f"inconnu-{numero}@exemple.fr", 1)
+    echouer("intrus@exemple.fr", 5)  # un couple bloqué
+    horloge.avancer(minutes=5)
+    for identifiant in ("a@exemple.fr", "b@exemple.fr"):
+        echouer(identifiant, 1)
+    # Pleine d'entrées encore valables : le nouveau couple attend que la plus ancienne expire.
+    assert essayer("nouveau@exemple.fr", juste=True) == 10 * 60
     assert len(blocage.essais) == 3
-    # Les deux couples entrés les premiers ont laissé leur place.
-    assert blocage.empreinte(ICI, "inconnu-0@exemple.fr") not in blocage.essais
-    assert blocage.empreinte(ICI, "inconnu-4@exemple.fr") in blocage.essais
+    assert essayer("intrus@exemple.fr", juste=True) == 10 * 60  # toujours bloqué
+
+
+def test_une_memoire_pleine_d_entrees_expirees_accepte_un_nouveau_couple(horloge, monkeypatch):
+    monkeypatch.setattr(blocage, "COUPLES_AU_PLUS", 3)
+    for identifiant in ("a@exemple.fr", "b@exemple.fr", "c@exemple.fr"):
+        echouer(identifiant, 1)
+    horloge.avancer(minutes=15)
+    assert essayer("nouveau@exemple.fr", juste=True) == 0
+
+
+def test_une_memoire_pleine_est_journalisee_sans_l_identifiant(horloge, monkeypatch, caplog):
+    monkeypatch.setattr(blocage, "COUPLES_AU_PLUS", 1)
+    echouer("a@exemple.fr", 1)
+    with caplog.at_level("WARNING", logger="blocage"):
+        assert essayer("nouveau@exemple.fr") > 0
+    assert "la mémoire du blocage est pleine" in caplog.text
+    assert "nouveau@exemple.fr" not in caplog.text
 
 
 def test_une_memoire_pleine_garde_le_compteur_d_un_couple_deja_suivi(horloge, monkeypatch):
