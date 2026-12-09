@@ -106,8 +106,9 @@ l'heure, le niveau, le nom du service ou du script, le message.
 |---|---|---|
 | API de données | `api_donnees` | le démarrage ; une base injoignable (la route reçoit 503) ; une base injoignable quand Prometheus lit `/metrics` (nombre de ministères sans portefeuille inconnu) |
 | API du modèle | `api_modele` | le modèle chargé ou absent ; chaque prédiction (ministère et score) ; une prédiction impossible |
-| Application | `application` | le démarrage ; une base injoignable (503) ; une API du modèle en erreur |
-| Sécurité, dans les deux API | `securite` | une demande de jeton refusée |
+| Application | `application` | le démarrage ; une base injoignable (503) ; une API du modèle en erreur ; une connexion refusée (mot de passe faux, ou email bloqué) |
+| Sécurité, dans les deux API | `securite` | une demande de jeton refusée (mot de passe faux, ou nom bloqué) |
+| Blocage, dans les trois services | `blocage` | le début d'un blocage de 15 minutes, au cinquième échec d'affilée |
 | Collecte | `collecte`, `collecte_base_senat` | chaque étape ; les ministères sans portefeuille ; une panne du réseau ou de la base |
 
 Ce que le journal n'écrit jamais : le titre ou le texte d'une question, une

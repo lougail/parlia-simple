@@ -16,7 +16,7 @@ par le Sénat depuis 2017, sous Licence Ouverte.
 | 1 · Les données | `bloc1_donnees/` | Collecte des trois sources, base PostgreSQL, API de données | `collecte.py`, `collecte_base_senat.py`, `schema.sql`, `api_donnees.py` |
 | 2 · Le modèle d'IA | `bloc2_modele/` | Préparation du texte, entraînement, API du modèle, prototype Streamlit | `preparer_texte.py`, `entrainer.py`, `api_modele.py`, `prototype_streamlit.py` |
 | 3 · L'application | `bloc3_application/`, `monitoring/` | Application web, comptes, Prometheus, Grafana | `app.py`, `comptes.py`, `monitoring/alertes.yml` |
-| Partagé | `commun/` | La connexion à la base, la sécurité JWT, l'appel à l'API du modèle | `securite.py` |
+| Partagé | `commun/` | La connexion à la base, la sécurité JWT, le blocage des connexions, l'appel à l'API du modèle | `securite.py`, `blocage.py` |
 
 ## Documentation
 
@@ -188,7 +188,8 @@ copié depuis le navigateur, il ne sert pas à appeler les API.
 - **Grafana** les affiche dans le tableau de bord « ParlIA · surveillance » ;
 - chaque service écrit son **journal** (`logging`, même format partout, défini
   dans `commun/journal.py`) : démarrage, base injoignable, prédiction, jeton
-  refusé. Jamais le titre d'une question, un e-mail ni un mot de passe.
+  ou connexion refusés, identifiant bloqué. Jamais le titre d'une question,
+  un e-mail ni un mot de passe.
 
 Chaque mesure, son seuil et son alerte, l'installation et l'usage :
 `docs/surveillance.md`.
@@ -206,6 +207,11 @@ Chaque API refuse un appel sans jeton JWT (`commun/securite.py`) :
 2. l'API rend un jeton signé, valable 30 minutes ;
 3. le client met ce jeton dans l'en-tête `Authorization: Bearer <jeton>` ;
 4. l'API vérifie la signature et la date avant de répondre. Sinon : 401.
+
+Après cinq mots de passe faux d'affilée pour un même identifiant (le nom
+envoyé à `POST /token`, l'email envoyé à la page de connexion), tout essai est
+refusé pendant 15 minutes, même avec le bon mot de passe, et chaque échec est
+noté dans le journal (`commun/blocage.py`).
 
 Les secrets sont dans le fichier `.env`, jamais dans le code ni dans Git.
 Les ports ne sont ouverts qu'à cet ordinateur (`127.0.0.1`).
@@ -346,6 +352,7 @@ code du modèle ou `perimetres.csv` change. Le détail : `docs/chaine-du-modele.
   son score (94 sur 100 dans les trois) est plus haut que celui des douze
   derniers mois (92 sur 100), mesuré dans le notebook.
 - Les alertes s'affichent dans Prometheus, sans envoi de message.
-- La connexion ne bloque pas un compte après plusieurs échecs.
+- Le blocage des connexions compte les échecs dans la mémoire de chaque
+  service : il repart de zéro quand le service redémarre.
 - Après un nouvel entraînement, l'API du modèle doit être redémarrée :
   `docker compose restart api-modele`.
