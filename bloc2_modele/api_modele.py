@@ -9,7 +9,7 @@ Documentation interactive : http://localhost:8001/docs
 La route /predire demande un jeton JWT (voir commun/securite.py).
 Deux mesures sur le modèle s'ajoutent à /metrics, pour Prometheus (bloc 3).
 Le journal dit si le modèle est chargé, et chaque prédiction faite : le
-portefeuille et son score, jamais le titre ni le texte de la question.
+périmètre et son score, jamais le titre ni le texte de la question.
 """
 
 import logging
@@ -42,7 +42,7 @@ modele = joblib.load(CHEMIN_MODELE) if CHEMIN_MODELE.exists() else None
 if modele is None:
     log.warning("Modèle absent (%s) : /predire répondra 503", CHEMIN_MODELE)
 else:
-    log.info("Modèle chargé : %s, %s portefeuilles", CHEMIN_MODELE, len(modele.classes_))
+    log.info("Modèle chargé : %s, %s périmètres", CHEMIN_MODELE, len(modele.classes_))
 
 # Les deux mesures du modèle, lues par Prometheus.
 PREDICTIONS = Counter(

@@ -4,14 +4,14 @@ Tous les réglages du service sont ici, à un seul endroit, pour qu'on puisse le
 lire et les expliquer d'un coup d'œil (critère C8.2 : le service est configuré
 pour répondre au besoin et aux contraintes du projet).
 
-Le besoin : proposer un des 24 portefeuilles de perimetres.csv pour une question
+Le besoin : proposer un des 24 périmètres de perimetres.csv pour une question
 écrite. Les contraintes, et le réglage qui y répond :
 
 - traiter les questions en Europe : le point d'accès européen api.eu.mistral.ai ;
 - toujours la même réponse pour la même question : température 0, et le mode de
   réflexion coupé (reasoning_effort « none ») ;
 - une réponse qu'un programme sait lire, et jamais hors de la liste : un schéma
-  JSON strict, dont la seule valeur permise est un des 24 portefeuilles ;
+  JSON strict, dont la seule valeur permise est un des 24 périmètres ;
 - un modèle figé : mistral-small-2603, et non « mistral-small-latest », qui
   peut changer de version sans prévenir.
 
@@ -47,7 +47,7 @@ TEMPERATURE = 0
 # qu'on paie. Pour choisir dans une liste, on coupe cette réflexion.
 REFLEXION = "none"
 
-# La réponse attendue tient en quelques jetons : {"portefeuille": "..."}.
+# La réponse attendue tient en quelques jetons : {"perimetre": "..."}.
 JETONS_MAX_EN_SORTIE = 50
 
 # Au-delà de 30 secondes sans réponse, on abandonne cette question.
@@ -68,12 +68,12 @@ VERSION_CONSIGNE = FICHIER_CONSIGNE.stem  # « consigne-v1 »
 PRIX_ENTREE_PAR_MILLION = 0.15 * 1.1
 PRIX_SORTIE_PAR_MILLION = 0.60 * 1.1
 
-# La liste fermée des portefeuilles : la même que celle du modèle maison (bloc 1).
+# La liste fermée des périmètres : la même que celle du modèle maison (bloc 1).
 FICHIER_PERIMETRES = RACINE / "bloc1_donnees" / "perimetres.csv"
 
 
-def lire_les_portefeuilles(chemin: Path = FICHIER_PERIMETRES) -> list[str]:
-    """Les portefeuilles de perimetres.csv, sans doublon, dans l'ordre alphabétique."""
+def lire_les_perimetres(chemin: Path = FICHIER_PERIMETRES) -> list[str]:
+    """Les périmètres de perimetres.csv, sans doublon, dans l'ordre alphabétique."""
     with chemin.open(encoding="utf-8") as fichier:
         lignes = csv.DictReader(fichier, delimiter=";")
         return sorted({ligne["perimetre"] for ligne in lignes})
@@ -84,7 +84,7 @@ def lire_la_consigne(chemin: Path = FICHIER_CONSIGNE) -> str:
     return chemin.read_text(encoding="utf-8").strip()
 
 
-def format_de_reponse(portefeuilles: list[str]) -> dict:
+def format_de_reponse(perimetres: list[str]) -> dict:
     """Le schéma JSON imposé à la réponse : un seul champ, dont la valeur est dans la liste.
 
     « strict » demande au service de suivre le schéma à la lettre. On vérifie
@@ -93,12 +93,12 @@ def format_de_reponse(portefeuilles: list[str]) -> dict:
     return {
         "type": "json_schema",
         "json_schema": {
-            "name": "portefeuille",
+            "name": "perimetre",
             "strict": True,
             "schema": {
                 "type": "object",
-                "properties": {"portefeuille": {"type": "string", "enum": portefeuilles}},
-                "required": ["portefeuille"],
+                "properties": {"perimetre": {"type": "string", "enum": perimetres}},
+                "required": ["perimetre"],
                 "additionalProperties": False,
             },
         },

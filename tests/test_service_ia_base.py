@@ -56,7 +56,7 @@ def trois_questions(monkeypatch, tmp_path):
 def test_etiqueter_puis_valider(monkeypatch, trois_questions):
     monkeypatch.setattr(
         etiqueter,
-        "proposer_un_portefeuille",
+        "proposer_un_perimetre",
         lambda titre, texte, commande: Reponse("étiquette", "Culture", "{}", 900, 8, 0.4, "x"),
     )
     resultat = etiqueter.etiqueter(2)
@@ -64,7 +64,7 @@ def test_etiqueter_puis_valider(monkeypatch, trois_questions):
 
     with connexion() as conn:
         rangees = conn.execute(
-            "SELECT reference, portefeuille, modele, version_consigne, statut"
+            "SELECT reference, perimetre, modele, version_consigne, statut"
             " FROM proposition_service_ia WHERE reference = ANY(%s) ORDER BY reference",
             (REFERENCES,),
         ).fetchall()
@@ -93,7 +93,7 @@ def test_la_base_refuse_un_statut_inconnu(trois_questions):
     with pytest.raises(psycopg.errors.CheckViolation), connexion() as conn:
         conn.execute(
             "INSERT INTO proposition_service_ia"
-            " (reference, portefeuille, modele, version_consigne, statut)"
+            " (reference, perimetre, modele, version_consigne, statut)"
             " VALUES ('SEQIA1', 'Culture', 'm', 'c', 'peut-être')"
         )
 

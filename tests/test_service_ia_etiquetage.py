@@ -20,9 +20,9 @@ def sans_reseau(monkeypatch, tmp_path):
     monkeypatch.setattr(client_mistral, "FICHIER_DES_APPELS", tmp_path / "appels.csv")
 
 
-def reponse(statut="étiquette", portefeuille="Culture") -> Reponse:
+def reponse(statut="étiquette", perimetre="Culture") -> Reponse:
     """Une réponse du service, inventée."""
-    return Reponse(statut, portefeuille, "{}", 1000, 8, 0.5, "id")
+    return Reponse(statut, perimetre, "{}", 1000, 8, 0.5, "id")
 
 
 # --- étiqueter ---
@@ -41,7 +41,7 @@ def test_etiqueter_range_seulement_les_etiquettes(monkeypatch):
         return suivante
 
     monkeypatch.setattr(etiqueter, "lire_les_questions_a_etiqueter", lambda nombre: questions)
-    monkeypatch.setattr(etiqueter, "proposer_un_portefeuille", faux_service)
+    monkeypatch.setattr(etiqueter, "proposer_un_perimetre", faux_service)
     monkeypatch.setattr(etiqueter, "ranger_la_proposition", lambda r, p: rangees.append((r, p)))
     resultat = etiqueter.etiqueter(3)
     assert rangees == [("SEQ1", "Culture")]
@@ -60,7 +60,7 @@ def test_etiqueter_s_arrete_sur_une_cle_refusee(monkeypatch):
         raise ServiceInutilisable("Service d'IA : erreur 403")
 
     monkeypatch.setattr(etiqueter, "lire_les_questions_a_etiqueter", lambda n: [("S", "T", None)])
-    monkeypatch.setattr(etiqueter, "proposer_un_portefeuille", faux_service)
+    monkeypatch.setattr(etiqueter, "proposer_un_perimetre", faux_service)
     monkeypatch.setattr(sys, "argv", ["etiqueter", "--nombre", "1"])
     with pytest.raises(SystemExit) as sortie:
         etiqueter.main()

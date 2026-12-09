@@ -7,7 +7,7 @@ Chaque route de données demande un jeton JWT (voir commun/securite.py).
 
 Le journal dit quand l'API démarre et quand la base ne répond pas. La page
 /metrics publie, en plus des mesures HTTP, le nombre de ministères sans
-portefeuille : après un remaniement, Prometheus le voit (ticket #4).
+périmètre : après un remaniement, Prometheus le voit (ticket #4).
 """
 
 import logging
@@ -60,7 +60,7 @@ REQUETE_MINISTERES_SANS_PERIMETRE = "SELECT count(*) FROM ministere WHERE perime
 
 
 def compter_les_ministeres_sans_perimetre() -> float:
-    """Le nombre de ministères sans portefeuille, lu dans la base.
+    """Le nombre de ministères sans périmètre, lu dans la base.
 
     Prometheus appelle cette fonction à chaque lecture de /metrics. Si la base
     ne répond pas (ou si DATABASE_URL manque), la mesure vaut NaN, « inconnue » :
@@ -70,16 +70,16 @@ def compter_les_ministeres_sans_perimetre() -> float:
         with connexion() as conn:
             ligne = conn.execute(REQUETE_MINISTERES_SANS_PERIMETRE).fetchone()
     except (psycopg.Error, KeyError):
-        log.error("Base injoignable : nombre de ministères sans portefeuille inconnu")
+        log.error("Base injoignable : nombre de ministères sans périmètre inconnu")
         return float("nan")
     # count(*) rend toujours une ligne : ce test sert au contrôle des types (mypy).
     return float(ligne[0]) if ligne else float("nan")
 
 
-# La mesure lue par l'alerte MinistereSansPortefeuille (monitoring/alertes.yml).
+# La mesure lue par l'alerte MinistereSansPerimetre (monitoring/alertes.yml).
 MINISTERES_SANS_PERIMETRE = Gauge(
     "parlia_ministeres_sans_perimetre",
-    "Nombre de ministères de la base sans portefeuille (perimetre vide)",
+    "Nombre de ministères de la base sans périmètre (perimetre vide)",
 )
 MINISTERES_SANS_PERIMETRE.set_function(compter_les_ministeres_sans_perimetre)
 

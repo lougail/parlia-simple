@@ -3,7 +3,7 @@
 Lancement :  uv run --env-file .env python -m bloc2_service_ia.valider
 
 Pour chaque proposition « à valider », la commande affiche la référence, le
-titre de la question et le portefeuille proposé, puis attend une lettre :
+titre de la question et le périmètre proposé, puis attend une lettre :
 v pour valider, r pour refuser, Entrée pour passer, q pour quitter.
 La décision est rangée tout de suite dans la table proposition_service_ia.
 
@@ -19,7 +19,7 @@ from commun.journal import configurer_le_journal
 log = logging.getLogger("valider")
 
 REQUETE_A_VALIDER = """
-    SELECT p.id, p.reference, q.titre, p.portefeuille
+    SELECT p.id, p.reference, q.titre, p.perimetre
     FROM proposition_service_ia AS p
     JOIN question AS q ON q.reference = p.reference
     WHERE p.statut = 'à valider'
@@ -35,7 +35,7 @@ DECISIONS = {"v": "validée", "r": "refusée"}
 
 
 def lire_les_propositions_a_valider() -> list[tuple[int, str, str, str]]:
-    """Les propositions au statut « à valider » : identifiant, référence, titre, portefeuille."""
+    """Les propositions au statut « à valider » : identifiant, référence, titre, périmètre."""
     with connexion() as conn:
         return conn.execute(REQUETE_A_VALIDER).fetchall()
 
@@ -55,9 +55,9 @@ def valider(demander: Callable[[str], str] = input) -> dict[str, int]:
     fausse fonction dans les tests.
     """
     comptes = {"validée": 0, "refusée": 0, "passée": 0}
-    for identifiant, reference, titre, portefeuille in lire_les_propositions_a_valider():
+    for identifiant, reference, titre, perimetre in lire_les_propositions_a_valider():
         lettre = demander(
-            f"\n{reference} · {titre}\nProposition : {portefeuille}\n"
+            f"\n{reference} · {titre}\nProposition : {perimetre}\n"
             "v = valider, r = refuser, Entrée = passer, q = quitter : "
         )
         lettre = lettre.strip().lower()
