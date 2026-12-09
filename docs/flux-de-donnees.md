@@ -50,7 +50,7 @@ flowchart TB
     dump -->|"3 · titre, texte, ministères, SQL"| collecte_senat
     collecte -->|"4 · questions nettoyées, SQL"| base
     collecte_senat -->|"4 · questions nettoyées, SQL"| base
-    base -->|"5 · titre, texte, portefeuille, SQL"| entrainer
+    base -->|"5 · titre, texte, périmètre, SQL"| entrainer
     entrainer -->|"6 · modèle et scores, fichiers"| fichier_modele
     fichier_modele -->|"7 · modèle, lu au démarrage"| api_modele
     base -->|"8 · questions, SQL"| api_donnees
@@ -58,7 +58,7 @@ flowchart TB
     personne -->|"10 · email, mot de passe, titre, texte, HTML"| appli
     appli -->|"11 · compte, historique, SQL"| comptes
     appli -->|"12 · titre et texte, JSON + jeton"| api_modele
-    api_modele -->|"12 · trois portefeuilles, JSON"| appli
+    api_modele -->|"12 · trois périmètres, JSON"| appli
     appli -->|"13 · page de résultat, HTML"| personne
     prototype -->|"14 · titre et texte, JSON + jeton"| api_modele
     api_donnees -->|"15 · mesures, /metrics"| prometheus
@@ -88,9 +88,9 @@ tables des questions d'un côté, celles de l'application de l'autre.
 4. **La collecte vers la base.** Les deux scripts nettoient les questions
    avec les mêmes règles, puis les rangent dans les tables `ministere` et
    `question`. Une question déjà là est mise à jour, jamais copiée deux fois.
-   Chaque nom de ministère reçoit son portefeuille, lu dans `perimetres.csv`.
+   Chaque nom de ministère reçoit son périmètre, lu dans `perimetres.csv`.
 5. **La base vers l'entraînement.** `entrainer.py` lit le titre, le texte et
-   le portefeuille des questions écrites qui ont reçu une réponse. Le texte
+   le périmètre des questions écrites qui ont reçu une réponse. Le texte
    perd sa formule d'ouverture (`preparer_texte.py`).
 6. **L'entraînement vers les fichiers du modèle.** Le modèle est écrit dans
    `modele/modele.joblib`, ses scores dans `modele/scores.json`. La chaîne du
@@ -109,17 +109,17 @@ tables des questions d'un côté, celles de l'application de l'autre.
 11. **L'application vers ses tables.** L'application vérifie le compte dans
     `utilisateur` (le mot de passe ne voyage que pour être comparé à son
     empreinte bcrypt). Après une proposition, elle range le titre, le premier
-    portefeuille et son score dans `prediction`. Le texte n'est pas gardé.
+    périmètre et son score dans `prediction`. Le texte n'est pas gardé.
 12. **L'application et l'API du modèle.** L'application demande un jeton,
     puis envoie le titre et le texte à `POST /predire`. Elle reçoit trois
-    portefeuilles avec leur score. Format : JSON.
+    périmètres avec leur score. Format : JSON.
 13. **L'application vers la personne.** La page affiche les trois
     propositions et les dix dernières questions de la personne. Format : HTML.
 14. **Le prototype vers l'API du modèle.** Le prototype Streamlit, pour
     l'équipe, envoie un titre et un texte de la même façon.
 15. **Les trois services vers Prometheus.** Toutes les 15 secondes,
     Prometheus lit la page `/metrics` de chaque service : nombre d'appels,
-    erreurs, temps de réponse, score du modèle, ministères sans portefeuille.
+    erreurs, temps de réponse, score du modèle, ministères sans périmètre.
     Aucune donnée personnelle (`docs/surveillance.md`).
 16. **Prometheus vers Grafana.** Grafana demande les séries à Prometheus, en
     PromQL (le langage de requête de Prometheus), et les affiche dans le

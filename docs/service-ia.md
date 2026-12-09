@@ -12,7 +12,7 @@ consignées dans le dossier de pilotage de la certification, à côté de ce dé
 ## Ce que fait le service, et pourquoi
 
 Le modèle maison (`bloc2_modele/`) apprend sur les questions qui ont déjà reçu
-une réponse. Le service d'IA sert aux autres : il propose un des 24 portefeuilles
+une réponse. Le service d'IA sert aux autres : il propose un des 24 périmètres
 pour une question écrite encore sans réponse, et une personne valide ou refuse
 chaque proposition. Rien n'est rangé comme étiquette sans cette validation.
 
@@ -27,7 +27,7 @@ raisons :
 - un contrat qui laisse au client la propriété des réponses (Commercial Terms of
   Service de Mistral, article 3, lu le 30 novembre 2026) : les étiquettes
   validées pourront servir plus tard à entraîner le modèle maison (D25) ;
-- une réponse imposée par un schéma, qui ferme la liste aux 24 portefeuilles ;
+- une réponse imposée par un schéma, qui ferme la liste aux 24 périmètres ;
 - un prix bas : de l'ordre de 3 centimes de dollar pour la mesure, d'après une
   estimation (section « Le coût »).
 
@@ -45,7 +45,7 @@ Tous les réglages sont dans `bloc2_service_ia/configuration.py`, à un seul end
 | Modèle | `mistral-small-2603` | Mistral Small 4, version 26.03, sous son nom figé. `mistral-small-latest` pourrait changer de version sans prévenir. |
 | Température | 0 | Le modèle prend toujours le mot le plus probable : la même question reçoit la même réponse. |
 | Réflexion | `reasoning_effort: "none"` | Mistral Small 4 peut écrire un raisonnement avant de répondre, à nos frais. Pour choisir dans une liste, on le coupe. |
-| Format de la réponse | schéma JSON (JavaScript Object Notation, un format de texte structuré) strict : `{"portefeuille": <un des 24>}` | Un programme lit la réponse sans deviner, et la liste est fermée. |
+| Format de la réponse | schéma JSON (JavaScript Object Notation, un format de texte structuré) strict : `{"perimetre": <un des 24>}` | Un programme lit la réponse sans deviner, et la liste est fermée. |
 | Jetons en sortie | 50 au plus | La réponse en compte une dizaine. |
 | Délai | 30 secondes | Au-delà, la question est comptée en erreur. |
 | Consigne | `bloc2_service_ia/consigne-v1.txt` | Voir plus bas. |
@@ -60,17 +60,17 @@ et la réflexion
 ([Reasoning sur docs.mistral.ai](https://docs.mistral.ai/inference/conversations/reasoning)).
 
 **La consigne** (le « prompt ») est un fichier texte versionné. Elle décrit
-chaque portefeuille en une ligne, d'après les décrets d'attributions des
+chaque périmètre en une ligne, d'après les décrets d'attributions des
 ministres lus sur Légifrance le 30 novembre 2026 (décision D32), sans nommer
 aucun ministre. Elle ajoute une règle pour l'outre-mer (décision D46) : une
-question sur un département d'outre-mer va dans le portefeuille de son sujet.
+question sur un département d'outre-mer va dans le périmètre de son sujet.
 Si un mot change, on écrit `consigne-v2.txt`, on change le nom dans
 `configuration.py`, et on refait la mesure. Chaque proposition garde le nom de
 la consigne qui l'a produite.
 
 **Une réponse est rangée dans l'un de trois cas** :
 
-- « étiquette » : un des 24 portefeuilles, écrit exactement comme dans `perimetres.csv` ;
+- « étiquette » : un des 24 périmètres, écrit exactement comme dans `perimetres.csv` ;
 - « hors liste » : un JSON lisible, mais un autre nom ;
 - « refus » : pas de JSON, ou pas le bon champ.
 
@@ -150,13 +150,23 @@ docker compose exec -T db psql -U parlia -d parlia < bloc1_donnees/schema.sql
 ```
 
 La table `proposition_service_ia` garde, pour chaque proposition : la référence
-de la question, le portefeuille proposé, le modèle et la version de la consigne,
+de la question, le périmètre proposé, le modèle et la version de la consigne,
 la date de la proposition, son statut (« à valider », « validée » ou « refusée »)
 et la date de la décision.
 
+Une base créée avant le 9 décembre 2026 garde l'ancienne colonne. Le schéma crée
+les tables avec `IF NOT EXISTS` : le rejouer ne renomme rien. Sur une telle
+base, la colonne `portefeuille` de `proposition_service_ia` s'appelle encore
+ainsi, et les commandes du service échouent tant qu'elle n'est pas renommée.
+La commande à lancer une seule fois :
+
+```bash
+docker compose exec -T db psql -U parlia -d parlia -c "ALTER TABLE proposition_service_ia RENAME COLUMN portefeuille TO perimetre;"
+```
+
 ## L'usage : proposer, puis valider
 
-Proposer un portefeuille pour les 10 questions écrites sans réponse les plus
+Proposer un périmètre pour les 10 questions écrites sans réponse les plus
 récentes, qui n'ont pas encore de proposition :
 
 ```bash
@@ -187,7 +197,7 @@ et la clé est une valeur d'essai.
 uv run pytest tests/test_service_ia.py tests/test_service_ia_acces.py tests/test_service_ia_mesure.py tests/test_service_ia_etiquetage.py
 ```
 
-Ils couvrent la configuration (24 portefeuilles, consigne, schéma, adresse
+Ils couvrent la configuration (24 périmètres, consigne, schéma, adresse
 européenne), le texte envoyé (sans formule ni nom de l'auteur), la lecture des
 réponses (étiquette, hors liste, refus), les erreurs 401, 402, 403, 404, 429,
 5xx et réseau, le journal sans texte ni clé, la vérification de l'accès, et la mesure de bout en bout contre
@@ -200,29 +210,29 @@ validation sur une vraie base.
 uv run --env-file .env python -m bloc2_service_ia.mesurer
 ```
 
-Elle tire au hasard 4 questions par portefeuille parmi les questions écrites
+Elle tire au hasard 4 questions par périmètre parmi les questions écrites
 qui ont reçu une réponse (96 questions au plus, graine 20261208 : le même tirage
 tant que la base ne change pas), entraîne le modèle maison sur toutes les autres questions, puis
 envoie chaque question tirée au service. Ni le service ni le modèle maison n'ont
 vu ces questions avant. Elle écrit, pour les deux : l'exactitude, le F1 macro et
-le pire portefeuille. Le F1 d'un portefeuille combine deux parts : parmi les
-questions proposées dans ce portefeuille, celles qui y sont vraiment (la
+le pire périmètre. Le F1 d'un périmètre combine deux parts : parmi les
+questions proposées dans ce périmètre, celles qui y sont vraiment (la
 précision), et parmi celles qui y sont vraiment, celles qui ont été trouvées (le
-rappel). Le F1 macro est la moyenne des F1 des portefeuilles, où un petit
-portefeuille compte autant qu'un grand. Pour le service, la mesure écrit en plus : les refus, les
+rappel). Le F1 macro est la moyenne des F1 des périmètres, où un petit
+périmètre compte autant qu'un grand. Pour le service, la mesure écrit en plus : les refus, les
 réponses hors liste, les erreurs, la durée, les jetons, le coût estimé et les
-confusions les plus fréquentes (entre quels portefeuilles il se trompe, D25).
+confusions les plus fréquentes (entre quels périmètres il se trompe, D25).
 
 Elle range dans `resultats/`, que Git ignore, la réponse brute du service pour
 chaque question (`mesure-<date>.jsonl`, D32) et le résumé chiffré
 (`mesure-<date>.md`), à recopier dans `docs/executions/`.
 
-Les limites de cette mesure : 4 questions par portefeuille donnent un F1 par
-portefeuille très instable ; un seul passage (D19 en demandait trois) ; les
+Les limites de cette mesure : 4 questions par périmètre donnent un F1 par
+périmètre très instable ; un seul passage (D19 en demandait trois) ; les
 questions de la base qui n'ont que leur titre (les plus récentes) sont envoyées
-avec leur titre seul ; et le modèle maison n'apprend pas un portefeuille qui a
+avec leur titre seul ; et le modèle maison n'apprend pas un périmètre qui a
 moins de 10 exemples (`entrainer.py`) : son F1 y vaut 0, alors que le service
-connaît les 24 portefeuilles par la consigne.
+connaît les 24 périmètres par la consigne.
 
 ## Le monitorage
 
@@ -265,7 +275,7 @@ Source : [Usage and rate limits sur docs.mistral.ai](https://docs.mistral.ai/adm
 | Élément | Ce qu'il apporte au service |
 |---|---|
 | L'API de Mistral, `api.eu.mistral.ai` | le modèle Mistral Small 4 |
-| `bloc1_donnees/perimetres.csv` | la liste fermée des 24 portefeuilles, la même que celle du modèle maison |
+| `bloc1_donnees/perimetres.csv` | la liste fermée des 24 périmètres, la même que celle du modèle maison |
 | `bloc2_modele/preparer_texte.py` | le retrait de la formule d'ouverture, le même qu'à l'entraînement |
 | `bloc2_modele/entrainer.py` | la recette du modèle maison, réutilisée par la mesure pour la comparaison |
 | La base PostgreSQL : tables `question` et `ministere` | les questions à étiqueter, et la bonne réponse pour la mesure |
@@ -279,7 +289,7 @@ Source : [Usage and rate limits sur docs.mistral.ai](https://docs.mistral.ai/adm
 |---|---|
 | le titre de la question | le nom de l'auteur (D17), quand il est reconnu dans la formule d'ouverture |
 | son texte, sans la formule d'ouverture | la formule d'ouverture, qui nomme l'auteur et le ministre choisi au dépôt, quand elle est reconnue |
-| la consigne et la liste des 24 portefeuilles | la référence de la question, sa date, le ministère qui a répondu |
+| la consigne et la liste des 24 périmètres | la référence de la question, sa date, le ministère qui a répondu |
 
 Les questions écrites sont publiques : le Sénat les publie sous Licence Ouverte.
 La formule d'ouverture est reconnue dans 98,6 % des textes (`preparer_texte.py`) ;

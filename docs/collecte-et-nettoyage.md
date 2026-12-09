@@ -130,7 +130,7 @@ peut se relancer.
 | Écarter une ligne sans référence ou sans titre | `nettoyer_les_lignes()` | Sans référence, pas de clé ; sans titre, rien à apprendre |
 | Une référence en double ne garde que sa première ligne | `nettoyer_les_lignes()` | La référence est la clé primaire |
 | Les dates au format date, sans l'heure | `::date` dans la requête | L'heure est toujours minuit dans le dump |
-| Ranger chaque nom de ministère dans un portefeuille | `perimetres.csv`, `id_du_ministere()` | Voir ci-dessous |
+| Ranger chaque nom de ministère dans un périmètre | `perimetres.csv`, `id_du_ministere()` | Voir ci-dessous |
 
 ### Les doublons entre sources
 
@@ -175,17 +175,17 @@ collecte qui a rangé la question.
 Les noms de ministères changent à chaque gouvernement : 195 noms différents
 depuis 2017. Le modèle ne peut pas apprendre 195 classes dont la plupart
 n'existent plus. `perimetres.csv` range chaque nom dans un des 24
-portefeuilles stables d'aujourd'hui, par exemple « Solidarités et santé »
+périmètres stables d'aujourd'hui, par exemple « Solidarités et santé »
 dans « Santé, familles et autonomie ».
 
 Les 137 noms ajoutés le 8 décembre 2026 suivent la succession des ministères
 tenue par le Sénat (chaque ministère y nomme son successeur) ; les cas
 ambigus sont tranchés par le domaine. La liste est relisible ligne à ligne.
 
-À chaque collecte, `id_du_ministere()` met à jour le portefeuille de chaque
+À chaque collecte, `id_du_ministere()` met à jour le périmètre de chaque
 nom. Après un remaniement, on ajoute le nouveau nom dans `perimetres.csv`, on
-relance la collecte, et ses questions reçoivent leur portefeuille. Un nom
-absent du fichier reste sans portefeuille, et ses questions ne servent pas à
+relance la collecte, et ses questions reçoivent leur périmètre. Un nom
+absent du fichier reste sans périmètre, et ses questions ne servent pas à
 l'entraînement (`WHERE m.perimetre IS NOT NULL`). L'entraînement ne garde
 aussi que les questions écrites (`q.nature = 'QE'`).
 
@@ -208,4 +208,4 @@ texte, et le modèle ne lit pas la formule qui la contient.
 
 Le 8 décembre 2026, sur une base jetable : 54 603 questions, dont 52 462 avec
 leur texte. 36 902 ont un ministère de réponse rattaché à un des 24
-portefeuilles, dont 35 987 questions écrites : ce sont les exemples du modèle. Aucun nom de ministère sans portefeuille.
+périmètres, dont 35 987 questions écrites : ce sont les exemples du modèle. Aucun nom de ministère sans périmètre.
