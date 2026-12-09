@@ -3,8 +3,12 @@
 Les variables d'environnement sont des valeurs d'essai : aucun vrai secret ici.
 """
 
+from datetime import UTC, datetime, timedelta
+
 import pandas as pd
 import pytest
+
+from commun import blocage
 
 
 @pytest.fixture(autouse=True)
@@ -13,6 +17,30 @@ def variables_d_essai(monkeypatch):
     monkeypatch.setenv("JWT_SECRET", "secret-de-test-assez-long-pour-hs256-0123456789")
     monkeypatch.setenv("API_UTILISATEUR", "testeur")
     monkeypatch.setenv("API_MOT_DE_PASSE", "mot-de-passe-de-test")
+
+
+@pytest.fixture(autouse=True)
+def aucun_echec_de_connexion():
+    """Vide le compteur d'essais avant chaque test : aucun test ne bloque le suivant."""
+    blocage.essais.clear()
+
+
+class FausseHorloge:
+    """Une heure que le test avance à la main, sans attendre."""
+
+    def __init__(self) -> None:
+        self.heure = datetime(2026, 12, 8, 10, 0, tzinfo=UTC)
+
+    def avancer(self, minutes: int = 0, secondes: int = 0) -> None:
+        self.heure += timedelta(minutes=minutes, seconds=secondes)
+
+
+@pytest.fixture
+def horloge(monkeypatch) -> FausseHorloge:
+    """Remplace l'heure du blocage des connexions par une fausse horloge."""
+    fausse = FausseHorloge()
+    monkeypatch.setattr(blocage, "maintenant", lambda: fausse.heure)
+    return fausse
 
 
 @pytest.fixture

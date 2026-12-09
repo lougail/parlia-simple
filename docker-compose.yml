@@ -31,7 +31,9 @@ services:
   # Bloc 1 : l'API de données
   api-donnees:
     build: .
-    command: uvicorn bloc1_donnees.api_donnees:app --host 0.0.0.0 --port 8000
+    # --no-proxy-headers : l'adresse de l'appelant est celle de la connexion, jamais celle
+    # qu'il écrit lui-même dans l'en-tête X-Forwarded-For (le blocage des connexions s'y fie).
+    command: uvicorn bloc1_donnees.api_donnees:app --host 0.0.0.0 --port 8000 --no-proxy-headers
     environment:
       # Dans le réseau Docker, la base s'appelle « db » et écoute sur 5432.
       DATABASE_URL: postgresql://parlia:${POSTGRES_PASSWORD}@db:5432/parlia
@@ -47,7 +49,9 @@ services:
   # Bloc 2 : l'API du modèle. Le dossier modele/ est prêté en lecture seule.
   api-modele:
     build: .
-    command: uvicorn bloc2_modele.api_modele:app --host 0.0.0.0 --port 8001
+    # --no-proxy-headers : l'adresse de l'appelant est celle de la connexion, jamais celle
+    # qu'il écrit lui-même dans l'en-tête X-Forwarded-For (le blocage des connexions s'y fie).
+    command: uvicorn bloc2_modele.api_modele:app --host 0.0.0.0 --port 8001 --no-proxy-headers
     environment:
       JWT_SECRET: ${JWT_SECRET}
       API_UTILISATEUR: ${API_UTILISATEUR}
@@ -73,7 +77,9 @@ services:
   # Bloc 3 : l'application web. Elle lit les comptes dans la base et appelle l'API du modèle.
   application:
     build: .
-    command: uvicorn bloc3_application.app:app --host 0.0.0.0 --port 8002
+    # --no-proxy-headers : l'adresse de l'appelant est celle de la connexion, jamais celle
+    # qu'il écrit lui-même dans l'en-tête X-Forwarded-For (le blocage des connexions s'y fie).
+    command: uvicorn bloc3_application.app:app --host 0.0.0.0 --port 8002 --no-proxy-headers
     environment:
       DATABASE_URL: postgresql://parlia:${POSTGRES_PASSWORD}@db:5432/parlia
       URL_API_MODELE: http://api-modele:8001

@@ -28,23 +28,26 @@ Les tests d'intégration portent la marque `integration` et ne tournent que si
 | Fichier | Ce qu'il vise | Périmètre | Stratégie | Tests |
 |---|---|---|---|---:|
 | `tests/test_api_donnees.py` | L'API de données | Ses routes : `/sante`, `/questions`, `/questions/{reference}`, `/metrics` ; 401, 404, 422 | Simulé : la lecture en base est remplacée | 9 |
-| `tests/test_application.py` | L'application web et les comptes | Connexion, cookie, déconnexion, accueil, question posée, historique, erreurs ; hachage bcrypt | Simulé : la base et l'API du modèle sont remplacées | 24 |
+| `tests/test_application.py` | L'application web et les comptes | Connexion, blocage après cinq échecs, cookie, déconnexion, accueil, question posée, historique, erreurs ; hachage bcrypt | Simulé : la base et l'API du modèle sont remplacées | 35 |
 | `tests/test_base.py` | Le SQL sur une vraie base | Collecte puis relecture par l'API, rattachement des ministères, troisième source, comptes et historique, tri RGPD | Intégration | 11 |
+| `tests/test_blocage.py` | Le blocage des connexions | Le compteur d'essais par adresse et par identifiant : le seuil de cinq, les 15 minutes, la remise à zéro, les essais en même temps, la mémoire, le journal | Unitaire, avec une fausse horloge | 24 |
 | `tests/test_base_de_donnees.py` | La connexion à la base | L'adresse lue dans l'environnement, le délai de 3 secondes | Unitaire | 2 |
 | `tests/test_chaine_du_modele.py` | Les deux gardes de la chaîne du modèle | Le contrôle des données avant l'entraînement, la validation du score après | Unitaire et simulé | 19 |
-| `tests/test_client_api_modele.py` | L'appel de l'application à l'API du modèle | `POST /token` puis `POST /predire`, avec le jeton ; réseau en panne ; mauvais mot de passe | Simulé : les appels HTTP sont remplacés | 4 |
+| `tests/test_client_api_modele.py` | L'appel de l'application à l'API du modèle | `POST /token` puis `POST /predire`, avec le jeton ; réseau en panne ; mauvais mot de passe ; vingt jetons de suite pendant qu'un intrus se bloque | Simulé : les appels HTTP sont remplacés | 5 |
 | `tests/test_collecte.py` | La collecte du fichier CSV | L'API de data.gouv.fr, le téléchargement, le nettoyage, les portefeuilles | Simulé : le réseau est remplacé | 11 |
 | `tests/test_collecte_base_senat.py` | La troisième source | La requête (sans l'auteur), la lecture par lots, la lecture seule, les erreurs | Simulé : les connexions sont remplacées | 10 |
-| `tests/test_journaux.py` | Les journaux des trois services | Ce qu'ils écrivent, et jamais un titre, un email ou un nom essayé | Simulé | 7 |
-| `tests/test_modele.py` | Le modèle et son API | Entraînement, scores, `/predire`, `/token`, `/sante`, `/metrics` | Unitaire, sur un petit modèle entraîné dans le test | 16 |
+| `tests/test_journaux.py` | Les journaux des trois services | Ce qu'ils écrivent, et jamais un titre, un email ou un nom essayé ; les connexions refusées et les blocages | Simulé | 9 |
+| `tests/test_modele.py` | Le modèle et son API | Entraînement, scores, `/predire`, `/token` et son blocage, `/sante`, `/metrics` | Unitaire, sur un petit modèle entraîné dans le test | 17 |
 | `tests/test_openapi.py` | Les schémas OpenAPI de `docs/openapi/` | Égaux à ce que le code produit, pour les trois services | Unitaire | 3 |
 | `tests/test_preparer_texte.py` | La préparation du texte | Le retrait de la formule d'ouverture | Unitaire | 11 |
 | `tests/test_remaniement.py` | L'incident du remaniement | Un ministère inconnu signalé, la mesure pour Prometheus, l'alerte | Simulé | 8 |
-| `tests/test_securite.py` | Les jetons JWT (JSON Web Token : un jeton signé qui prouve qu'on s'est identifié) | Création, lecture, refus (expiré, abîmé, autre secret, autre audience, champ manquant), `/token` | Unitaire et simulé | 11 |
+| `tests/test_securite.py` | Les jetons JWT (JSON Web Token : un jeton signé qui prouve qu'on s'est identifié) | Création, lecture, refus (expiré, abîmé, autre secret, autre audience, champ manquant), `/token` et son blocage après cinq échecs | Unitaire et simulé | 23 |
 | `tests/test_tri_des_donnees.py` | Le tri RGPD | Les requêtes, les arguments, le journal sans email, la base en panne | Simulé : la connexion est remplacée | 13 |
 
 `tests/conftest.py` donne à chaque test un secret et un compte de service
 d'essai, et 36 petits exemples inventés pour entraîner un modèle en une seconde.
+Il vide aussi le compteur d'échecs de connexion avant chaque test, et prête
+une fausse horloge (`horloge`), qu'un test avance à la main.
 
 ## Les tests du modèle, cas par cas
 
@@ -118,6 +121,79 @@ mesures et des scores inventés ; la base est simulée.
 | `test_main_refuse_un_seuil_qui_n_est_pas_un_nombre`, `test_main_sans_scores_s_arrete` | Cas limites : seuil illisible, scores absents |
 | `test_lire_les_scores` | La lecture de `scores.json` |
 
+## Les tests du blocage des connexions, cas par cas
+
+Partie visée : `commun/blocage.py`, et son usage par `POST /token`
+(`commun/securite.py`) et `POST /connexion` (`bloc3_application/app.py`).
+Stratégie : unitaire pour le compteur, simulé pour les routes. L'heure est une
+fausse horloge, que le test avance de 15 minutes d'un coup : aucun test
+n'attend. Un second client de test appelle depuis une autre adresse, pour
+jouer l'intrus. Ces 51 tests ont été ajoutés les 8 et 9 décembre 2026. Le
+passage de toute la suite avec eux, 308 tests réussis et 97 % de couverture,
+est dans `docs/executions/2026-12-09-blocage-des-connexions.md`. La section
+« Lire le dernier passage », plus bas, décrit un passage plus ancien.
+
+### Le compteur, `tests/test_blocage.py`
+
+| Cas | Ce qu'il vérifie |
+|---|---|
+| `test_un_couple_jamais_vu_peut_essayer` | Sans essai avant, aucune attente |
+| `test_quatre_echecs_puis_le_bon_mot_de_passe_passent` | Quatre échecs : le cinquième essai, juste, passe |
+| `test_cinq_echecs_bloquent_quinze_minutes_meme_le_bon_mot_de_passe` | Cinq échecs : 900 secondes à attendre |
+| `test_un_succes_remet_le_compteur_a_zero` | Quatre échecs, un succès, quatre échecs : pas de blocage |
+| `test_un_succes_sans_essai_avant_ne_plante_pas` | Cas limite : un succès ou un échec noté pour un couple jamais vu |
+| `test_le_blocage_finit_apres_quinze_minutes` | À 14 minutes 59, il reste 1 seconde ; à 15 minutes, l'essai passe |
+| `test_apres_le_blocage_le_compteur_repart_de_zero` | Après le délai, il faut de nouveau cinq échecs |
+| `test_un_essai_pendant_le_blocage_ne_le_rallonge_pas` | À 10 minutes, un essai faux puis un juste : 300 secondes les deux fois |
+| `test_deux_identifiants_sont_independants` | Bloquer un email ne bloque pas l'autre |
+| `test_un_intrus_ne_bloque_que_sa_propre_adresse` | Cinq échecs depuis une adresse : le bon mot de passe passe depuis une autre |
+| `test_le_succes_d_une_autre_adresse_ne_remet_pas_le_compteur_de_l_intrus` | Quatre échecs de l'intrus, un succès de la vraie personne, un cinquième échec : l'intrus est bloqué |
+| `test_l_essai_est_compte_avant_la_verification` | Cinq essais pas encore vérifiés : le sixième est déjà refusé |
+| `test_des_essais_lances_en_meme_temps_ne_passent_pas_a_plus_de_cinq` | 200 essais lancés par 50 fils d'exécution : 5 passent |
+| `test_des_echecs_espaces_de_quinze_minutes_ne_s_additionnent_pas` | Un échec vieux de 15 minutes ne compte plus |
+| `test_les_essais_de_plus_de_quinze_minutes_quittent_la_memoire` | Cent couples essayés ne restent pas en mémoire |
+| `test_la_memoire_ne_garde_ni_l_adresse_ni_l_identifiant` | Ni l'email, ni l'adresse, ni un identifiant géant ne restent en mémoire |
+| `test_une_memoire_pleine_oublie_le_plus_ancien_essai_non_bloque` | Mémoire pleine, avec un couple bloqué et des essais non bloqués : le nouveau couple entre, le plus ancien non bloqué sort, le couple bloqué l'est toujours |
+| `test_une_memoire_pleine_de_blocages_refuse_un_nouveau_couple` | Mémoire pleine de blocages en cours : le nouveau couple attend la fin du plus ancien (600 secondes), puis entre |
+| `test_une_memoire_pleine_d_entrees_expirees_accepte_un_nouveau_couple` | Mémoire pleine d'entrées de plus de 15 minutes : le nouveau couple passe |
+| `test_une_memoire_pleine_est_journalisee_sans_l_identifiant` | Un refus pour mémoire pleine de blocages écrit une ligne, sans l'identifiant |
+| `test_une_memoire_pleine_garde_le_compteur_d_un_couple_deja_suivi` | Mémoire pleine : un couple déjà suivi continue d'être compté |
+| `test_un_identifiant_vide_se_compte_comme_un_autre` | Cas limite : identifiant vide |
+| `test_le_blocage_est_journalise_une_fois_sans_l_adresse_ni_l_identifiant` | Une ligne au cinquième échec, sans l'email, l'adresse ni l'empreinte |
+| `test_l_heure_par_defaut_est_celle_de_l_ordinateur` | Sans fausse horloge, l'heure réelle, avec son fuseau |
+
+### Les routes
+
+| Cas | Fichier | Ce qu'il vérifie |
+|---|---|---|
+| `test_quatre_echecs_puis_le_bon_mot_de_passe_donnent_un_jeton` | `test_securite.py` | `/token` : quatre 401 puis 200, deux fois de suite |
+| `test_cinq_echecs_bloquent_meme_le_bon_mot_de_passe` | `test_securite.py` | `/token` : 429, `Retry-After: 900`, pas de jeton |
+| `test_le_blocage_du_jeton_finit_apres_quinze_minutes` | `test_securite.py` | 429 à 14 minutes, 200 à 15 |
+| `test_un_essai_pendant_le_blocage_ne_le_rallonge_pas` | `test_securite.py` | À 10 minutes, un mot de passe faux puis le bon : 429 et 300 secondes les deux fois ; à 15 minutes, 200 |
+| `test_deux_noms_sont_bloques_independamment` | `test_securite.py` | Un nom bloqué, le compte de service passe |
+| `test_un_intrus_ne_bloque_pas_les_appels_d_une_autre_adresse` | `test_securite.py` | Cinq échecs depuis une adresse : 429 pour elle, 200 pour une autre |
+| `test_un_jeton_donne_a_une_autre_adresse_ne_remet_pas_le_compteur_de_l_intrus` | `test_securite.py` | Quatre échecs de l'intrus, un jeton donné ailleurs, un cinquième échec : 429 pour l'intrus |
+| `test_l_essai_est_compte_avant_la_verification_du_mot_de_passe` | `test_securite.py` | Au moment où le mot de passe est comparé, l'essai est déjà compté |
+| `test_vingt_essais_faux_en_meme_temps_ne_donnent_que_cinq_verifications` | `test_securite.py` | 20 demandes en même temps : 5 fois 401, 15 fois 429 |
+| `test_une_memoire_pleine_de_blocages_repond_429_au_nouveau_venu` | `test_securite.py` | Mémoire pleine de blocages : 429 et `Retry-After: 900` pour un nouveau couple, 200 quinze minutes plus tard |
+| `test_le_blocage_ne_dit_pas_si_le_nom_existe` | `test_securite.py` | La même réponse pour le vrai nom et un nom inconnu |
+| `test_des_jetons_demandes_en_serie_avec_le_bon_mot_de_passe_ne_bloquent_pas` | `test_securite.py` | Vingt succès de suite ne bloquent pas |
+| `test_token_de_l_api_du_modele_bloque_apres_cinq_echecs` | `test_modele.py` | Le même blocage sur l'API du modèle |
+| `test_un_intrus_n_enferme_pas_l_application` | `test_client_api_modele.py` | Le client de l'application obtient vingt jetons de la vraie route `/token`, pendant qu'un intrus, depuis une autre adresse, se bloque au cinquième de ses 80 essais faux |
+| `test_quatre_echecs_puis_le_bon_mot_de_passe_connectent` | `test_application.py` | `/connexion` : quatre 401 puis 303, deux fois de suite |
+| `test_cinq_echecs_bloquent_la_connexion_meme_avec_le_bon_mot_de_passe` | `test_application.py` | 429, pas de cookie, le message dans un paragraphe `role="alert"`, `Retry-After` |
+| `test_la_connexion_revient_apres_quinze_minutes` | `test_application.py` | « Réessayez dans 1 minute. » à 14 minutes 30, puis 303 |
+| `test_deux_emails_sont_bloques_independamment` | `test_application.py` | Un email bloqué, l'autre compte se connecte |
+| `test_le_blocage_ne_dit_pas_si_l_email_existe` | `test_application.py` | La même page pour un email connu et un email inconnu |
+| `test_les_majuscules_de_l_email_ne_contournent_pas_le_blocage` | `test_application.py` | `Louis@exemple.fr` et `louis@exemple.fr` : un seul compteur |
+| `test_un_intrus_ne_bloque_pas_la_personne_qui_se_connecte_d_ailleurs` | `test_application.py` | Cinq échecs de l'intrus : 429 pour lui, 303 pour la personne, depuis une autre adresse |
+| `test_la_connexion_de_la_personne_ne_remet_pas_le_compteur_de_l_intrus` | `test_application.py` | Quatre échecs de l'intrus, la personne se connecte, un cinquième échec : 429 pour l'intrus |
+| `test_l_essai_est_compte_avant_la_verification_par_bcrypt` | `test_application.py` | Au moment où bcrypt vérifie, l'essai est déjà compté |
+| `test_douze_essais_faux_en_meme_temps_ne_donnent_que_cinq_verifications` | `test_application.py` | 12 connexions en même temps, avec le vrai bcrypt : 5 fois 401, 7 fois 429 |
+| `test_une_base_en_panne_ne_compte_pas_comme_un_echec` | `test_application.py` | Panne : six réponses 503 ne bloquent pas le compte |
+| `test_un_nom_bloque_est_journalise_sans_le_nom_ni_le_mot_de_passe` | `test_journaux.py` | Cinq échecs, un blocage, un essai refusé : sept lignes, sans le nom |
+| `test_une_connexion_refusee_est_journalisee_sans_l_email_ni_le_mot_de_passe` | `test_journaux.py` | La même chose pour l'application, sans l'email |
+
 ## Chaque point d'entrée et son test
 
 ### Les API
@@ -125,12 +201,12 @@ mesures et des scores inventés ; la base est simulée.
 | Service | Route | Tests |
 |---|---|---|
 | API de données | `GET /sante` | `test_api_donnees.py`, `test_sante_sans_jeton` |
-| API de données | `POST /token` | `test_securite.py`, `test_token_avec_le_bon_mot_de_passe`, `test_token_avec_un_mauvais_mot_de_passe`, `test_token_sans_formulaire` |
+| API de données | `POST /token` | `test_securite.py`, `test_token_avec_le_bon_mot_de_passe`, `test_token_avec_un_mauvais_mot_de_passe`, `test_token_sans_formulaire` ; le blocage après cinq échecs (429) : douze cas dans `test_securite.py` |
 | API de données | `GET /questions` | `test_api_donnees.py` : avec jeton, sans jeton (401), faux jeton (401), `limite` trop grande (422) ; `test_journaux.py` : base en panne (503) ; `test_base.py` : sur une vraie base |
 | API de données | `GET /questions/{reference}` | `test_api_donnees.py` : trouvée, introuvable (404), sans jeton (401) |
 | API de données | `GET /metrics` | `test_api_donnees.py`, `test_metrics_pour_prometheus` ; `test_remaniement.py` |
 | API du modèle | `GET /sante` | `test_modele.py`, `test_sante_dit_si_le_modele_est_charge` |
-| API du modèle | `POST /token` | `test_modele.py`, `test_token_de_l_api_du_modele` |
+| API du modèle | `POST /token` | `test_modele.py`, `test_token_de_l_api_du_modele`, `test_token_de_l_api_du_modele_bloque_apres_cinq_echecs` |
 | API du modèle | `POST /predire` | `test_modele.py` : 10 cas (200, 401, 422, 503) |
 | API du modèle | `GET /metrics` | `test_modele.py`, `test_predire_compte_dans_metrics` |
 
@@ -140,7 +216,7 @@ mesures et des scores inventés ; la base est simulée.
 |---|---|
 | `GET /sante`, `GET /metrics` | `test_application.py`, `test_sante_de_l_application`, `test_metrics_de_l_application` |
 | `GET /connexion` | `test_page_de_connexion` |
-| `POST /connexion` | réussie (cookie `HttpOnly`, `SameSite`), mauvais mot de passe, email inconnu ; base en panne (503, `test_journaux.py`) |
+| `POST /connexion` | réussie (cookie `HttpOnly`, `SameSite`), mauvais mot de passe, email inconnu ; base en panne (503, `test_journaux.py`) ; le blocage après cinq échecs (429) : onze cas dans `test_application.py` |
 | `POST /deconnexion` | le cookie part ; un simple lien ne déconnecte pas |
 | `GET /` | sans cookie, cookie abîmé, jeton des API : retour à la connexion ; connecté, avec et sans historique |
 | `POST /` | question posée, avec le texte, titre trop court, texte trop long, retour à la ligne, sans connexion, API du modèle en panne ou en 503 |
@@ -159,7 +235,8 @@ pile lancée, est montré dans `docs/executions/2026-12-08-owasp.md` (section AP
   (`test_preparer_texte.py`, `test_modele.py`), les gardes de la chaîne
   (`test_chaine_du_modele.py`), l'incident du remaniement
   (`test_remaniement.py`), le tri RGPD (`test_tri_des_donnees.py`).
-- La gestion des accès : les jetons (`test_securite.py`), la connexion, le
+- La gestion des accès : les jetons (`test_securite.py`), le blocage après
+  cinq échecs (`test_blocage.py`), la connexion, le
   cookie et la déconnexion (`test_application.py`), le compte et l'historique
   sur une vraie base (`test_base.py`, `test_compte_puis_historique`).
 

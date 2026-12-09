@@ -56,6 +56,8 @@ deux API.
    lus dans `API_UTILISATEUR` et `API_MOT_DE_PASSE`.
 2. Si les deux sont bons, l'API rend `{"access_token": "<jeton>", "token_type": "bearer"}`.
    Sinon : 401, « Nom ou mot de passe incorrect », sans dire lequel est faux.
+   Après cinq échecs d'affilée pour un même nom, depuis une même adresse :
+   429 pendant 15 minutes (voir « Le blocage après cinq échecs »).
 3. Le client met le jeton dans l'en-tête de chaque appel :
    `Authorization: Bearer <jeton>`.
 4. L'API vérifie le jeton avant de répondre. Sinon : 401, « Jeton absent,
@@ -65,10 +67,10 @@ Les règles du jeton :
 
 | Règle | Valeur | Où |
 |---|---|---|
-| Signature | HS256, avec le secret `JWT_SECRET` ; un autre algorithme est refusé | `securite.py`, lignes 30, 47 et 60 |
-| Durée | 30 minutes (`exp`) | ligne 31 |
-| Audience (`aud`) | `api` pour les deux API | lignes 44 et 61 |
-| Champs exigés | `sub` (à qui il appartient) et `exp` | ligne 62 |
+| Signature | HS256, avec le secret `JWT_SECRET` ; un autre algorithme est refusé | `securite.py`, lignes 36, 53 et 66 |
+| Durée | 30 minutes (`exp`) | ligne 37 |
+| Audience (`aud`) | `api` pour les deux API | lignes 50 et 67 |
+| Champs exigés | `sub` (à qui il appartient) et `exp` | ligne 68 |
 
 Le même jeton vaut pour les deux API, car elles partagent le secret. Les
 routes `/sante`, `/token`, `/metrics`, `/docs` et `/openapi.json` ne demandent
@@ -83,7 +85,10 @@ ajoute le jeton à chaque essai.
    mot de passe est vérifié contre son empreinte bcrypt, dans la table `utilisateur`.
 2. Si c'est bon, l'application pose le cookie `session` : un jeton JWT
    d'audience `application`, valable 30 minutes, `HttpOnly` et
-   `SameSite=Lax`, et `Secure` si `COOKIE_SECURISE=1`.
+   `SameSite=Lax`, et `Secure` si `COOKIE_SECURISE=1`. Sinon : 401, « Email
+   ou mot de passe incorrect. », que l'email existe ou non. Après cinq échecs
+   d'affilée pour un même email, depuis une même adresse : 429 pendant 15
+   minutes.
 3. Chaque page lit ce cookie. Sans cookie valable : retour à `/connexion`.
 
 Un jeton d'audience `application` ne sert pas pour les API, et un jeton
@@ -92,6 +97,52 @@ ne donne pas accès aux API.
 
 Les comptes se créent en ligne de commande, pas par le web :
 `uv run --env-file .env python -m bloc3_application.comptes <email>`.
+
+### Le blocage après cinq échecs
+
+Sans lui, un programme pourrait essayer des mots de passe en série jusqu'à
+tomber sur le bon. Le code est dans `commun/blocage.py`, partagé par
+`POST /token` des deux API et `POST /connexion` de l'application.
+
+| Règle | Valeur |
+|---|---|
+| Ce qui est compté | Les essais d'un couple : l'adresse de l'appelant, et l'identifiant qu'il essaie (le nom envoyé à `/token`, l'email envoyé à `/connexion`, sans ses majuscules). Un intrus ne bloque donc que lui-même |
+| Quand | Avant la vérification du mot de passe, sous un verrou : des essais envoyés au même instant ne passent pas tous |
+| Le seuil | 5 échecs. Le cinquième répond encore 401 ; l'essai suivant répond 429 |
+| La durée | 15 minutes après le cinquième échec. Pendant ce temps, même le bon mot de passe est refusé, depuis cette adresse |
+| La réponse des API | 429, `{"detail": "Trop d'échecs pour ce nom. Réessayez plus tard."}`, et l'en-tête `Retry-After` : le nombre de secondes à attendre |
+| La réponse de l'application | 429, la page de connexion avec « Trop d'essais de connexion avec cet email. Réessayez dans 15 minutes. » (les minutes qui restent), et le même en-tête |
+| La remise à zéro | Une connexion réussie du même couple avant le cinquième échec ; ou 15 minutes sans essai |
+| Un identifiant qui n'existe pas | Il se bloque de la même façon : la réponse ne dit pas si le compte existe |
+
+Un mot de passe juste remet le compteur à zéro : un client qui donne le bon
+mot de passe à chaque appel ne se bloque pas. C'est le cas de l'application,
+qui demande un jeton neuf à l'API du modèle à chaque question. Et comme elle
+appelle depuis sa propre adresse, les mots de passe faux d'un intrus ne la
+bloquent pas, et ses jetons ne remettent pas le compteur de l'intrus à zéro.
+
+Exemple réel, le 9 décembre 2026, après cinq mots de passe faux
+(`docs/executions/2026-12-09-blocage-des-connexions.md`) :
+
+```bash
+curl -s -i -X POST http://localhost:8000/token -d "username=$API_UTILISATEUR" --data-urlencode "password=$API_MOT_DE_PASSE"
+```
+
+```
+HTTP/1.1 429 Too Many Requests
+retry-after: 900
+{"detail":"Trop d'échecs pour ce nom. Réessayez plus tard."}
+```
+
+Les limites assumées : le compteur vit dans la mémoire de chaque service (il
+repart de zéro au redémarrage, et chaque service a le sien) ; derrière un
+serveur mandataire, tous les appelants ont la même adresse, et un intrus qui
+change d'adresse recommence à zéro ; plus de cinq demandes justes du même
+appelant au même instant, et la sixième est refusée à tort ; la mémoire suit
+10 000 couples au plus : pleine, elle oublie le plus ancien essai non
+bloqué, jamais un blocage en cours, et ne refuse un nouveau couple (429)
+que si elle ne tient que des blocages ; une attaque répartie sur beaucoup
+d'adresses n'est pas freinée. Le détail est dans `docs/securite-owasp.md`.
 
 ## L'API de données
 
@@ -102,7 +153,7 @@ Elle sert les questions du Sénat rangées dans la base : les questions écrites
 | Méthode et route | Jeton | Paramètres | Réponses |
 |---|---|---|---|
 | `GET /sante` | non | aucun | 200 `{"statut": "ok"}` |
-| `POST /token` | non | formulaire `username`, `password` | 200 le jeton ; 401 ; 422 si un champ manque |
+| `POST /token` | non | formulaire `username`, `password` | 200 le jeton ; 401 ; 429 après cinq échecs d'affilée, avec `Retry-After` ; 422 si un champ manque |
 | `GET /questions` | oui | `limite` : de 1 à 100, 20 par défaut ; `perimetre` : un portefeuille, par exemple `Intérieur`, facultatif | 200 une liste de questions ; 401 ; 422 si `limite` sort de 1 à 100 ; 503 si la base ne répond pas |
 | `GET /questions/{reference}` | oui | `reference` dans l'adresse, par exemple `SEQ26111083G` | 200 une question ; 401 ; 404 « Question introuvable » ; 503 |
 | `GET /metrics` | non | aucun | 200 les mesures pour Prometheus, en texte |
@@ -185,7 +236,7 @@ format OpenAPI que les deux API.
 |---|---|---|---|
 | `GET /sante` | non | aucun | 200 `{"statut": "ok"}` |
 | `GET /connexion` | non | aucun | 200 le formulaire de connexion |
-| `POST /connexion` | non | formulaire `email`, `mot_de_passe` | 303 vers `/`, avec le cookie ; 401 la page de connexion avec « Email ou mot de passe incorrect. » |
+| `POST /connexion` | non | formulaire `email`, `mot_de_passe` | 303 vers `/`, avec le cookie ; 401 la page de connexion avec « Email ou mot de passe incorrect. » ; 429 la même page avec « Trop d'essais de connexion avec cet email. », après cinq échecs d'affilée |
 | `POST /deconnexion` | non | aucun | 303 vers `/connexion`, cookie effacé |
 | `GET /` | oui | aucun | 200 le formulaire et les dix dernières questions de la personne ; 303 vers `/connexion` sans cookie valable ; 503 si la base ne répond pas |
 | `POST /` | oui | formulaire `titre` (5 à 500 caractères), `texte` (10 000 au plus, facultatif) | 200 la page avec trois propositions, ou un message d'erreur ; 303 vers `/connexion` sans cookie valable ; 422 si `titre` manque ; 503 si la base ne répond pas |
