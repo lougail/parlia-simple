@@ -40,8 +40,10 @@ Elles sont lues dans le fichier `.env` (voir le README), jamais écrites dans le
 
 Deux noms différents pour deux bases : on ne peut pas, par mégarde, ranger
 dans la base du Sénat ou lire dans celle de ParlIA. La commande de mise à
-jour refuse aussi de tourner si `SENAT_SOURCE_URL` nomme la base du projet :
-c'est la base qu'elle efface à la fin.
+jour refuse aussi de tourner si le nom de la base de `SENAT_SOURCE_URL` ne
+commence pas par `senat_source`, ou s'il est celui de la base du projet :
+c'est la base qu'elle efface, au début et à la fin. `postgres` ou
+`template1` ne peuvent donc pas être effacées par erreur.
 
 ## Les commandes, dans l'ordre
 
@@ -91,7 +93,13 @@ c'est la base qu'elle efface à la fin.
    code 1. Le journal ne recopie jamais ce que `psql` écrit : un message
    d'erreur peut citer une ligne du dump, donc le nom d'un sénateur. Il en
    donne seulement le nombre ; deux sont attendues, des droits donnés à un
-   rôle `postgres` absent, sans effet sur les données.
+   rôle `postgres` absent, sans effet sur les données. Au-delà de deux, le
+   journal écrit un avertissement : la copie est peut-être incomplète.
+
+   Si l'effacement de la copie échoue à la fin (la base redémarre, par
+   exemple), le journal écrit que la copie n'est **pas** effacée et donne la
+   commande à lancer à la main, `DROP DATABASE senat_source WITH (FORCE)`
+   (procédure de tri n° 4), puis la commande s'arrête sur l'erreur.
 
    Il faut environ 1,3 Go de place libre dans le dossier temporaire le temps
    de la commande (l'archive est effacée dès que le dump en est sorti).

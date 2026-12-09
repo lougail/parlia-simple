@@ -4,7 +4,7 @@ Lancement :  uv run --env-file .env python -m bloc1_donnees.mettre_a_jour_base_s
 Il faut que la base du projet tourne :  docker compose up -d db
 
 Le Sénat met à jour chaque jour sa base des questions, publiée sous la forme
-d'un dump PostgreSQL dans une archive zip (environ 285 Mo, 950 Mo décompressé).
+d'un dump PostgreSQL dans une archive zip (environ 285 Mo, 998 Mo décompressé).
 Avant cette commande, on la téléchargeait et on la restaurait à la main, et
 rien ne disait si la copie lue par la collecte était celle du jour.
 
@@ -50,6 +50,8 @@ log = logging.getLogger("mettre_a_jour_base_senat")
 URL_PAR_DEFAUT = "https://data.senat.fr/data/questions/questions.zip"
 NOM_DU_DUMP = "questions.sql"
 TAILLE_D_UN_MORCEAU = 1024 * 1024  # le fichier s'écrit sur le disque par morceaux de 1 Mo
+ERREURS_ATTENDUES = 2  # les droits donnés au rôle « postgres », absent de la base du projet
+PREFIXE_DE_LA_COPIE = "senat_source"  # seule une base à ce nom peut être effacée
 
 
 class MiseAJourImpossible(Exception):
@@ -147,6 +149,13 @@ def restaurer(dump: Path, utilisateur: str, nom_base: str) -> None:
             f"Restauration impossible : psql sort avec le code {resultat.returncode} "
             "(la base « db » tourne-t-elle ? docker compose up -d db)"
         )
+    if erreurs > ERREURS_ATTENDUES:
+        # Le nombre seul : le texte des erreurs peut citer un sénateur.
+        log.warning(
+            "psql a rendu %s erreurs, %s attendues : la copie est peut-être incomplète",
+            erreurs,
+            ERREURS_ATTENDUES,
+        )
     log.info("Dump restauré (%s erreur(s) de psql, 2 attendues sur le rôle postgres)", erreurs)
 
 
@@ -166,11 +175,24 @@ def compter_les_questions(url_source: str) -> int:
 
 
 def effacer_la_base_source(url_parlia: str, nom_base: str) -> None:
-    """Étape 6 : efface la copie de la base du Sénat (procédure de tri n° 4)."""
-    with psycopg.connect(url_parlia, autocommit=True) as conn:
-        conn.execute(
-            sql.SQL("DROP DATABASE IF EXISTS {} WITH (FORCE)").format(sql.Identifier(nom_base))
+    """Étape 6 : efface la copie de la base du Sénat (procédure de tri n° 4).
+
+    Si l'effacement échoue (la base redémarre, par exemple), le journal dit que
+    la copie est peut-être restée et comment l'effacer, puis l'erreur repart.
+    """
+    try:
+        with psycopg.connect(url_parlia, autocommit=True) as conn:
+            conn.execute(
+                sql.SQL("DROP DATABASE IF EXISTS {} WITH (FORCE)").format(sql.Identifier(nom_base))
+            )
+    except psycopg.Error:
+        log.error(
+            "La base %s n'est PAS effacée : lancer à la main DROP DATABASE %s WITH (FORCE) "
+            "(procédure de tri n° 4, docs/rgpd.md)",
+            nom_base,
+            nom_base,
         )
+        raise
     log.info("Base %s effacée", nom_base)
 
 
@@ -178,10 +200,14 @@ def mettre_a_jour(url_dump: str, url_parlia: str, url_source: str) -> int:
     """Les six étapes. Rend le nombre de questions rangées dans la base du projet."""
     source = conninfo_to_dict(url_source)
     nom_base = str(source.get("dbname") or "")
-    if not nom_base or nom_base == conninfo_to_dict(url_parlia).get("dbname"):
-        # Garde-fou : la base effacée à la fin ne doit jamais être celle du projet.
+    if not nom_base.startswith(PREFIXE_DE_LA_COPIE) or nom_base == conninfo_to_dict(url_parlia).get(
+        "dbname"
+    ):
+        # Garde-fou : la base effacée au début et à la fin ne peut être qu'une
+        # copie du Sénat, jamais celle du projet, ni « postgres » ou une autre.
         raise MiseAJourImpossible(
-            "SENAT_SOURCE_URL doit nommer une base à part, pas celle du projet"
+            f"SENAT_SOURCE_URL doit nommer une base à part, dont le nom commence par "
+            f"{PREFIXE_DE_LA_COPIE}"
         )
     utilisateur = str(source.get("user") or "parlia")
     # Le dossier temporaire et tout ce qu'il contient s'effacent à la sortie du bloc.

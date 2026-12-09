@@ -157,6 +157,31 @@ def test_restaurer_ne_recopie_pas_les_messages_de_psql(monkeypatch, tmp_path, ca
     assert "Inventé" not in caplog.text  # le contenu du dump n'arrive pas au journal
 
 
+def test_restaurer_previent_quand_psql_rend_plus_d_erreurs_que_prevu(monkeypatch, tmp_path, caplog):
+    dump = tmp_path / "questions.sql"
+    dump.write_text("SELECT 1;")
+    sortie = "ERROR:  ligne avec Sénateur Inventé\n".encode() * 5
+    reussite = subprocess.CompletedProcess([], returncode=0, stderr=sortie)
+    monkeypatch.setattr(maj.subprocess, "run", lambda *args, **options: reussite)
+    with caplog.at_level("WARNING"):
+        maj.restaurer(dump, "parlia", "senat_source")
+    avertissements = [r for r in caplog.records if r.levelname == "WARNING"]
+    assert len(avertissements) == 1
+    assert "5 erreurs" in avertissements[0].getMessage()
+    assert "Inventé" not in caplog.text
+
+
+def test_restaurer_ne_previent_pas_pour_les_deux_erreurs_attendues(monkeypatch, tmp_path, caplog):
+    dump = tmp_path / "questions.sql"
+    dump.write_text("SELECT 1;")
+    sortie = b'ERROR:  role "postgres" does not exist\n' * 2
+    reussite = subprocess.CompletedProcess([], returncode=0, stderr=sortie)
+    monkeypatch.setattr(maj.subprocess, "run", lambda *args, **options: reussite)
+    with caplog.at_level("WARNING"):
+        maj.restaurer(dump, "parlia", "senat_source")
+    assert not [r for r in caplog.records if r.levelname == "WARNING"]
+
+
 class FausseBase:
     """Imite psycopg.connect : rend une ligne, ou lève l'erreur donnée."""
 
@@ -195,6 +220,23 @@ def test_une_restauration_avec_une_table_vide(monkeypatch):
     monkeypatch.setattr(maj.psycopg, "connect", lambda url: FausseBase(ligne=(0,)))
     with pytest.raises(maj.MiseAJourImpossible, match="vide"):
         maj.compter_les_questions(URL_SOURCE)
+
+
+def test_un_effacement_rate_le_dit_et_relance_l_erreur(monkeypatch, caplog):
+    panne = psycopg.OperationalError("la base redémarre")
+    monkeypatch.setattr(maj.psycopg, "connect", lambda url, autocommit: FausseBase(erreur=panne))
+    with caplog.at_level("ERROR"), pytest.raises(psycopg.OperationalError):
+        maj.effacer_la_base_source(URL_PARLIA, "senat_source")
+    assert "n'est PAS effacée" in caplog.text
+    assert "DROP DATABASE senat_source" in caplog.text
+    assert "secret" not in caplog.text
+
+
+def test_un_effacement_reussi_l_ecrit(monkeypatch, caplog):
+    monkeypatch.setattr(maj.psycopg, "connect", lambda url, autocommit: FausseBase())
+    with caplog.at_level("INFO"):
+        maj.effacer_la_base_source(URL_PARLIA, "senat_source")
+    assert "Base senat_source effacée" in caplog.text
 
 
 # L'enchaînement
@@ -270,7 +312,13 @@ def test_la_copie_est_effacee_meme_si_la_collecte_echoue(etapes, monkeypatch):
 
 @pytest.mark.parametrize(
     "url_source",
-    [URL_PARLIA, "postgresql://parlia:secret@localhost:5432/"],
+    [
+        URL_PARLIA,
+        "postgresql://parlia:secret@localhost:5432/",
+        "postgresql://parlia:secret@localhost:5432/postgres",
+        "postgresql://parlia:secret@localhost:5432/template1",
+        "postgresql://parlia:secret@localhost:5432/grafana",
+    ],
 )
 def test_la_base_du_projet_ne_peut_pas_servir_de_copie(etapes, url_source):
     with pytest.raises(maj.MiseAJourImpossible, match="base à part"):
