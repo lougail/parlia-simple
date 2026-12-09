@@ -879,9 +879,9 @@ $ curl -s localhost:9090/api/v1/alerts
 ```
 $ uv run pytest tests/test_modele.py tests/test_securite.py -v
 ============================= test session starts ==============================
-platform darwin -- Python 3.13.12, pytest-9.2.0, pluggy-1.7.0 -- /private/tmp/claude-502/s/989477172088/scratchpad/essai/parlia-simple/.venv/bin/python
+platform darwin -- Python 3.13.12, pytest-9.2.0, pluggy-1.7.0 -- <clone>/.venv/bin/python
 cachedir: .pytest_cache
-rootdir: /private/tmp/claude-502/s/989477172088/scratchpad/essai/parlia-simple
+rootdir: <clone>
 configfile: pyproject.toml
 plugins: cov-7.1.0, platformdirs-4.14.9, anyio-4.16.0
 collecting ... collected 27 items
@@ -916,11 +916,11 @@ tests/test_securite.py::test_un_jeton_sans_utilisateur_est_refuse PASSED [100%]
 
 =============================== warnings summary ===============================
 .venv/lib/python3.13/site-packages/fastapi/testclient.py:1
-  /private/tmp/claude-502/s/989477172088/scratchpad/essai/parlia-simple/.venv/lib/python3.13/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  <clone>/.venv/lib/python3.13/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
     from starlette.testclient import TestClient as TestClient  # noqa
 
 tests/test_modele.py::test_entrainer_et_evaluer_rend_des_scores_entre_0_et_1
-  /private/tmp/claude-502/s/989477172088/scratchpad/essai/parlia-simple/.venv/lib/python3.13/site-packages/sklearn/metrics/_ranking.py:2221: UndefinedMetricWarning: 'k' (3) greater than or equal to 'n_classes' (3) will result in a perfect score and is therefore meaningless.
+  <clone>/.venv/lib/python3.13/site-packages/sklearn/metrics/_ranking.py:2221: UndefinedMetricWarning: 'k' (3) greater than or equal to 'n_classes' (3) will result in a perfect score and is therefore meaningless.
     warnings.warn(
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
