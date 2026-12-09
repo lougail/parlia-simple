@@ -5,8 +5,8 @@ configurer_le_journal() au démarrage. Le journal s'affiche dans le terminal,
 ou dans « docker compose logs ».
 
 La règle : le journal dit ce qui se passe (démarrage, modèle chargé, panne de
-la base, appel en erreur, prédiction faite), jamais ce que la personne a
-écrit, ni son email, ni un mot de passe, ni un jeton.
+la base, appel en erreur, connexion refusée, prédiction faite), jamais ce que
+la personne a écrit, ni son email, ni un mot de passe, ni un jeton.
 """
 
 import logging

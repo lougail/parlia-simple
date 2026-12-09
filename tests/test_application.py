@@ -1,5 +1,6 @@
 """Tests de l'application web et des comptes (bloc 3). La base et l'API du modèle sont simulées."""
 
+import psycopg
 import pytest
 import requests
 from fastapi.testclient import TestClient
@@ -80,6 +81,99 @@ def test_connexion_avec_un_mauvais_mot_de_passe(base_simulee):
 def test_connexion_avec_un_email_inconnu(base_simulee):
     reponse = client.post("/connexion", data={"email": "inconnu@exemple.fr", "mot_de_passe": "x"})
     assert reponse.status_code == 401
+
+
+BON = {"email": "louis@exemple.fr", "mot_de_passe": "un-mot-de-passe-solide"}
+FAUX = {"email": "louis@exemple.fr", "mot_de_passe": "faux"}
+
+
+def test_quatre_echecs_puis_le_bon_mot_de_passe_connectent(base_simulee):
+    client.cookies.clear()
+    for _ in range(4):
+        assert client.post("/connexion", data=FAUX).status_code == 401
+    assert client.post("/connexion", data=BON, follow_redirects=False).status_code == 303
+    # Le succès a remis le compteur à zéro : quatre nouveaux échecs ne bloquent pas.
+    for _ in range(4):
+        assert client.post("/connexion", data=FAUX).status_code == 401
+    assert client.post("/connexion", data=BON, follow_redirects=False).status_code == 303
+
+
+def test_cinq_echecs_bloquent_la_connexion_meme_avec_le_bon_mot_de_passe(base_simulee, horloge):
+    client.cookies.clear()
+    for _ in range(5):
+        assert client.post("/connexion", data=FAUX).status_code == 401
+    reponse = client.post("/connexion", data=BON, follow_redirects=False)
+    assert reponse.status_code == 429
+    assert reponse.headers["retry-after"] == "900"  # 15 minutes, en secondes
+    assert "set-cookie" not in reponse.headers
+    # Le message est annoncé par les lecteurs d'écran, et le formulaire reste là.
+    message = "Trop d&#39;essais de connexion avec cet email. Réessayez dans 15 minutes."
+    assert f'<p class="erreur" role="alert">{message}</p>' in reponse.text
+    assert "Se connecter" in reponse.text
+
+
+def test_la_connexion_revient_apres_quinze_minutes(base_simulee, horloge):
+    client.cookies.clear()
+    for _ in range(5):
+        client.post("/connexion", data=FAUX)
+    horloge.avancer(minutes=14, secondes=30)
+    reponse = client.post("/connexion", data=BON, follow_redirects=False)
+    assert reponse.status_code == 429
+    assert "Réessayez dans 1 minute." in reponse.text  # sans « s » pour une minute
+    horloge.avancer(secondes=30)
+    assert client.post("/connexion", data=BON, follow_redirects=False).status_code == 303
+
+
+def test_deux_emails_sont_bloques_independamment(base_simulee):
+    client.cookies.clear()
+    autre = {"email": "autre@exemple.fr", "mot_de_passe": "faux"}
+    for _ in range(5):
+        client.post("/connexion", data=autre)
+    assert client.post("/connexion", data=autre).status_code == 429
+    assert client.post("/connexion", data=BON, follow_redirects=False).status_code == 303
+
+
+def test_le_blocage_ne_dit_pas_si_l_email_existe(base_simulee, horloge):
+    inconnu = {"email": "inconnu@exemple.fr", "mot_de_passe": "faux"}
+    for formulaire in (FAUX, inconnu):
+        for _ in range(5):
+            assert (
+                "Email ou mot de passe incorrect."
+                in client.post("/connexion", data=formulaire).text
+            )
+    reponse_connu = client.post("/connexion", data=FAUX)
+    reponse_inconnu = client.post("/connexion", data=inconnu)
+    assert reponse_connu.status_code == reponse_inconnu.status_code == 429
+    assert reponse_connu.text == reponse_inconnu.text
+
+
+def test_les_majuscules_de_l_email_ne_contournent_pas_le_blocage(base_simulee):
+    for email in ("louis@exemple.fr", "Louis@exemple.fr", "LOUIS@EXEMPLE.FR", "louis@Exemple.fr"):
+        client.post("/connexion", data={"email": email, "mot_de_passe": "faux"})
+    client.post("/connexion", data=FAUX)
+    assert client.post("/connexion", data=BON, follow_redirects=False).status_code == 429
+
+
+def test_un_email_bloque_ne_fait_plus_lire_la_base(monkeypatch):
+    lectures = []
+    monkeypatch.setattr(
+        application, "trouver_un_compte", lambda email: lectures.append(email) or (1, EMPREINTE)
+    )
+    for _ in range(7):
+        client.post("/connexion", data=FAUX)
+    assert len(lectures) == 5  # les deux essais refusés par le blocage ne lisent pas la base
+
+
+def test_une_base_en_panne_ne_compte_pas_comme_un_echec(monkeypatch):
+    def panne(email):
+        raise psycopg.OperationalError("connection refused")
+
+    monkeypatch.setattr(application, "trouver_un_compte", panne)
+    en_panne = TestClient(application.app, raise_server_exceptions=False)
+    for _ in range(6):
+        assert en_panne.post("/connexion", data=BON).status_code == 503
+    monkeypatch.setattr(application, "trouver_un_compte", lambda email: (1, EMPREINTE))
+    assert client.post("/connexion", data=BON, follow_redirects=False).status_code == 303
 
 
 def test_poser_une_question(base_simulee, monkeypatch):
