@@ -101,7 +101,9 @@ def test_le_seuil_force_ne_peut_pas_baisser(monkeypatch):
 def test_le_controle_compte_les_memes_exemples_que_l_entrainement():
     # Si l'une des deux requêtes change sans l'autre, le contrôle mentirait.
     def condition(requete: str) -> str:
-        return " ".join(requete.split("WHERE", 1)[1].split("GROUP BY")[0].split())
+        return " ".join(
+            requete.split("WHERE", 1)[1].split("GROUP BY")[0].split("ORDER BY")[0].split()
+        )
 
     assert condition(verifier_les_donnees.REQUETE_EXEMPLES_PAR_PERIMETRE) == condition(
         entrainer.REQUETE_EXEMPLES
