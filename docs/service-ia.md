@@ -1,51 +1,76 @@
 # Le service d'IA du marché : Mistral Small 4
 
-Ce document dit pourquoi ParlIA appelle un service d'intelligence artificielle (IA)
-du marché, comment il est configuré, qui y a accès et comment, comment l'installer,
-le tester et le surveiller, de quoi il dépend, quelles données lui sont envoyées
-et ce qu'il coûte. Le code est dans `bloc2_service_ia/`.
+Cette page explique le service d'intelligence artificielle (IA) du marché que
+ParlIA appelle. Elle dit pourquoi il a été choisi et comment il est réglé. Elle
+dit qui y a accès, comment l'installer, le tester et le surveiller. Elle dit
+enfin de quoi il dépend, quelles données lui sont envoyées et ce qu'il coûte.
 
-Les pages de la documentation de Mistral citées ici ont été lues le 8 décembre 2026.
-Les décisions citées (D17, D19, D25, D32, D36, D46, D50) sont celles du projet,
-consignées dans le dossier de pilotage de la certification, à côté de ce dépôt.
+Le code est dans `bloc2_service_ia/`. Les pages de la documentation de Mistral
+citées ici ont été lues le 8 décembre 2026.
+
+## Les mots utilisés dans cette page
+
+| Mot | Ce qu'il veut dire |
+|---|---|
+| Service d'IA du marché | Un modèle d'IA vendu par une entreprise, ici Mistral, et appelé à distance |
+| Modèle maison | Le modèle de classement entraîné par ParlIA, dans `bloc2_modele/` |
+| Périmètre | Un ministère d'aujourd'hui avec tous ses anciens noms. Il y en a 24 |
+| API | Une interface de programmation : la porte par laquelle un programme en appelle un autre |
+| Point d'accès | L'adresse web précise où un programme envoie sa demande à l'API |
+| Clé d'API | Un code secret qui prouve que l'appel vient d'un compte autorisé |
+| Consigne, ou prompt | Le texte d'instructions envoyé au service avec chaque question |
+| Jeton, ou token | Un morceau de mot. Le service compte en jetons ce qu'il lit et ce qu'il écrit, et le prix se calcule en jetons |
+| Inférence | Le calcul par lequel le modèle produit sa réponse |
+| JSON | JavaScript Object Notation, un format de texte structuré qu'un programme lit sans deviner |
+| Schéma JSON | La forme imposée à la réponse : quels champs, et quelles valeurs permises |
+| Température | Le réglage du hasard dans la réponse. À 0, la même question reçoit la même réponse |
+| Erreur 4xx, erreur 5xx | Les codes de réponse du web. Un code 4xx dit que la demande est en cause, un code 5xx que le serveur a un problème |
+| Exactitude | La part des questions rangées dans le bon périmètre |
+| F1 macro | Un score par périmètre, puis leur moyenne. Il est expliqué dans la partie « Le test » |
+| Conservation nulle (ZDR) | Une option de Mistral : les questions et les réponses ne sont pas gardées après la réponse. ZDR veut dire « zero data retention » |
 
 ## Ce que fait le service, et pourquoi
 
-Le modèle maison (`bloc2_modele/`) apprend sur les questions qui ont déjà reçu
-une réponse. Le service d'IA sert aux autres : il propose un des 24 périmètres
-pour une question écrite encore sans réponse, et une personne valide ou refuse
-chaque proposition. Rien n'est rangé comme étiquette sans cette validation.
+**Ce qu'il fait.** Le modèle maison (`bloc2_modele/`) apprend sur les
+questions qui ont déjà reçu une réponse. Le service d'IA sert pour les autres.
+Il propose un des 24 périmètres pour une question écrite encore sans réponse.
+Une personne valide ou refuse ensuite chaque proposition. Rien n'est rangé
+comme étiquette sans cette validation.
 
-Le service retenu est **Mistral Small 4**, appelé par le **point d'accès européen**
-de Mistral. Le choix vient du comparatif sur papier de six services, dans le
-rapport de l'épreuve E2 (décision D36), puis de la décision D50 : un seul service
-branché, mesuré sur une centaine de questions dont la réponse est connue. Ses
-raisons :
+**Le service retenu.** C'est **Mistral Small 4**, appelé par le **point
+d'accès européen** de Mistral.
 
-- un éditeur français, et un traitement dans l'Union européenne garanti par le
-  point d'accès `api.eu.mistral.ai` ;
-- un contrat qui laisse au client la propriété des réponses (Commercial Terms of
-  Service de Mistral, article 3, lu le 30 novembre 2026) : les étiquettes
-  validées pourront servir plus tard à entraîner le modèle maison (D25) ;
-- une réponse imposée par un schéma, qui ferme la liste aux 24 périmètres ;
-- un prix bas : de l'ordre de 3 centimes de dollar pour la mesure, d'après une
-  estimation (section « Le coût »).
+**D'où vient ce choix.** Six services ont d'abord été comparés sur papier,
+dans le rapport de l'épreuve E2. Un seul a ensuite été branché, parce que le
+temps manquait pour en essayer six. Il est mesuré sur une centaine de
+questions dont la réponse est connue.
 
-Les propositions validées **ne servent pas encore** à entraîner le modèle
-maison : la mesure « modèle entraîné avec ou sans ces étiquettes » a été écartée
-faute de temps (D50).
+**Pourquoi Mistral Small 4.**
+
+- L'éditeur est français, et le point d'accès `api.eu.mistral.ai` garantit un
+  traitement dans l'Union européenne.
+- Le contrat laisse au client la propriété des réponses (Commercial Terms of
+  Service de Mistral, article 3, lu le 30 novembre 2026). Les étiquettes
+  validées pourront donc servir plus tard à entraîner le modèle maison.
+- La réponse suit un schéma imposé, qui ferme la liste aux 24 périmètres.
+- Le prix est bas : de l'ordre de 3 centimes de dollar pour la mesure, d'après
+  une estimation (partie « Le coût »).
+
+**Ce qui n'est pas fait.** Les propositions validées **ne servent pas encore**
+à entraîner le modèle maison. La mesure « modèle entraîné avec ou sans ces
+étiquettes » a été écartée faute de temps.
 
 ## La configuration
 
-Tous les réglages sont dans `bloc2_service_ia/configuration.py`, à un seul endroit.
+Tous les réglages sont au même endroit : `bloc2_service_ia/configuration.py`.
 
 | Réglage | Valeur | Pourquoi |
 |---|---|---|
-| Adresse | `https://api.eu.mistral.ai/v1/chat/completions` | Le point d'accès européen : l'inférence a lieu dans l'Union européenne et l'AELE (Association européenne de libre-échange). L'adresse générale `api.mistral.ai` ne s'engage sur aucun lieu. |
-| Modèle | `mistral-small-2603` | Mistral Small 4, version 26.03, sous son nom figé. `mistral-small-latest` pourrait changer de version sans prévenir. |
-| Température | 0 | Le modèle prend toujours le mot le plus probable : la même question reçoit la même réponse. |
-| Réflexion | `reasoning_effort: "none"` | Mistral Small 4 peut écrire un raisonnement avant de répondre, à nos frais. Pour choisir dans une liste, on le coupe. |
-| Format de la réponse | schéma JSON (JavaScript Object Notation, un format de texte structuré) strict : `{"perimetre": <un des 24>}` | Un programme lit la réponse sans deviner, et la liste est fermée. |
+| Adresse | `https://api.eu.mistral.ai/v1/chat/completions` | C'est le point d'accès européen : l'inférence a lieu dans l'Union européenne et l'AELE (Association européenne de libre-échange). L'adresse générale `api.mistral.ai` ne s'engage sur aucun lieu. |
+| Modèle | `mistral-small-2603` | Mistral Small 4, version 26.03, sous son nom figé. Le nom `mistral-small-latest` pourrait changer de version sans prévenir. |
+| Température | 0 | Le modèle prend toujours le mot le plus probable. La même question reçoit donc la même réponse. |
+| Réflexion | `reasoning_effort: "none"` | Mistral Small 4 peut écrire un raisonnement avant de répondre, et ce raisonnement se paie. Pour choisir dans une liste, il est coupé. |
+| Format de la réponse | schéma JSON strict : `{"perimetre": <un des 24>}` | Un programme lit la réponse sans deviner, et la liste est fermée. |
 | Jetons en sortie | 50 au plus | La réponse en compte une dizaine. |
 | Délai | 30 secondes | Au-delà, la question est comptée en erreur. |
 | Consigne | `bloc2_service_ia/consigne-v1.txt` | Voir plus bas. |
@@ -59,23 +84,29 @@ le format imposé
 et la réflexion
 ([Reasoning sur docs.mistral.ai](https://docs.mistral.ai/inference/conversations/reasoning)).
 
-**La consigne** (le « prompt ») est un fichier texte versionné. Elle décrit
-chaque périmètre en une ligne, d'après les décrets d'attributions des
-ministres lus sur Légifrance le 30 novembre 2026 (décision D32), sans nommer
-aucun ministre. Elle ajoute une règle pour l'outre-mer (décision D46) : une
-question sur un département d'outre-mer va dans le périmètre de son sujet.
-Si un mot change, on écrit `consigne-v2.txt`, on change le nom dans
-`configuration.py`, et on refait la mesure. Chaque proposition garde le nom de
-la consigne qui l'a produite.
+**La consigne.** C'est un fichier texte versionné. Elle décrit chaque
+périmètre en une ligne, d'après les décrets d'attributions des ministres lus
+sur Légifrance le 30 novembre 2026. Le nom d'un ministère ne dit pas tout ce
+qu'il couvre, d'où cette description. La consigne ne nomme aucun ministre.
 
-**Une réponse est rangée dans l'un de trois cas** :
+**La règle pour l'outre-mer.** Une question sur un département d'outre-mer va
+dans le périmètre de son sujet. La consigne suit ainsi le décret
+d'attributions du ministre des outre-mer : dans ces départements, les autres
+ministres gardent leurs compétences.
+
+**Changer la consigne.** Si un mot change, on écrit `consigne-v2.txt`, on
+change le nom dans `configuration.py`, et on refait la mesure. Chaque
+proposition garde le nom de la consigne qui l'a produite.
+
+**Les trois cas d'une réponse.**
 
 - « étiquette » : un des 24 périmètres, écrit exactement comme dans `perimetres.csv` ;
 - « hors liste » : un JSON lisible, mais un autre nom ;
 - « refus » : pas de JSON, ou pas le bon champ.
 
-Seule une étiquette est gardée comme proposition. Les deux autres cas sont comptés.
-Le schéma rend ces cas rares, mais le code vérifie quand même chaque réponse.
+Seule une étiquette est gardée comme proposition. Les deux autres cas sont
+comptés. Le schéma rend ces cas rares, mais le code vérifie quand même chaque
+réponse.
 
 **Les erreurs** (`bloc2_service_ia/client_mistral.py`) :
 
@@ -89,54 +120,60 @@ Le schéma rend ces cas rares, mais le code vérifie quand même chaque réponse
 | 429 | trop de requêtes | attend 10 secondes et réessaie une fois ; sinon, la question est comptée en erreur |
 | 5xx, délai dépassé, réseau coupé | panne chez Mistral ou sur le réseau | la question est comptée en erreur, on passe à la suivante |
 
-Arrêter tout sur une erreur 4xx évite d'envoyer cent requêtes qui échoueraient
-toutes de la même façon.
+**Pourquoi tout arrêter sur une erreur 4xx.** Cela évite d'envoyer cent
+requêtes qui échoueraient toutes de la même façon.
 
 ## La gestion des accès
 
-L'accès au service passe par une clé d'API (interface de programmation), créée
-par Louis dans la console de Mistral. Elle n'est jamais dans le code, ni dans
-Git, ni dans un journal.
+**Ce qui protège l'accès.** L'accès au service passe par une clé d'API, créée
+par Louis dans la console de Mistral. La clé n'est jamais dans le code, ni
+dans Git, ni dans un journal.
 
 1. **Créer la clé.** Dans Mistral Studio, menu du profil, « API Keys »
    ([la page des clés dans la console de Mistral](https://console.mistral.ai/api-keys)),
    puis « Create new key ».
-2. **Lui donner une date d'expiration** : le 31 janvier 2027, après le jury. Une
-   date ne se change plus après la création.
-3. **Lui donner la portée la plus petite.** Une clé n'agit que dans l'espace de
-   travail (« Workspace ») où elle est créée. Pour les connecteurs, garder le
-   choix par défaut, « Shared connectors only » : ParlIA n'en utilise aucun.
-4. **Plafonner sa dépense** (conseillé) : dans le panneau d'administration,
+2. **Lui donner une date d'expiration** : le 31 janvier 2027, après le jury.
+   Une date ne se change plus après la création.
+3. **Lui donner la portée la plus petite.** Une clé n'agit que dans l'espace
+   de travail (« Workspace ») où elle est créée. Pour les connecteurs, garder
+   le choix par défaut, « Shared connectors only » : ParlIA n'en utilise aucun.
+4. **Plafonner sa dépense** (conseillé). Dans le panneau d'administration,
    Billing, Limits, une limite de dépense peut s'appliquer à une seule clé.
-5. **La copier une fois**, dans le fichier `.env` à la racine du projet, que Git
-   ignore : `MISTRAL_API_KEY=` suivi de la clé. La console ne la montre qu'une fois.
-6. **La faire tourner** : en cas de fuite, ou à son expiration, créer une
+5. **La copier une fois**, dans le fichier `.env` à la racine du projet, que
+   Git ignore : `MISTRAL_API_KEY=` suivi de la clé. La console ne la montre
+   qu'une fois.
+6. **La faire tourner.** En cas de fuite, ou à son expiration, créer une
    nouvelle clé, la mettre dans `.env`, puis supprimer l'ancienne dans la
-   console. La liste des clés montre la date de dernière utilisation de chacune.
+   console. La liste des clés montre la date de dernière utilisation de
+   chacune.
 
-Les commandes lisent la clé avec `uv run --env-file .env`. Sans clé, elles
-s'arrêtent avant tout appel, avec un message. La console Mistral garde aussi un
-journal d'audit de l'usage des clés (Admin, Audit logs).
+**Comment les commandes lisent la clé.** Avec `uv run --env-file .env`. Sans
+clé, elles s'arrêtent avant tout appel, avec un message.
+
+**Le journal d'audit.** La console Mistral garde un journal de l'usage des
+clés (Admin, Audit logs).
 
 Source : [API keys sur docs.mistral.ai](https://docs.mistral.ai/admin/identity-access/api-keys).
 
-Un compte en mode gratuit peut créer une clé, mais chaque appel répond 402 tant
-que le paiement à l'usage n'est pas activé avec un crédit prépayé
+**Le compte gratuit ne suffit pas.** Un compte en mode gratuit peut créer une
+clé. Mais chaque appel répond 402 tant que le paiement à l'usage n'est pas
+activé avec un crédit prépayé
 ([Usage and rate limits sur docs.mistral.ai](https://docs.mistral.ai/admin/billing-usage/usage-limits)).
 
 ## L'installation
 
-Le service n'ajoute ni conteneur ni dépendance : il utilise `requests`, déjà là
+Le service n'ajoute ni conteneur ni dépendance. Il utilise `requests`, déjà là
 pour la collecte, et la base PostgreSQL du bloc 1.
 
-1. Créer la clé, comme dans la section précédente, et l'ajouter au fichier `.env`.
+1. Créer la clé, comme dans la partie précédente, et l'ajouter au fichier
+   `.env`.
 2. Dans la console de Mistral, panneau d'administration, Privacy : couper
-   « Data usage for improving our services », pour que les questions envoyées
-   ne servent pas à entraîner les modèles de Mistral.
-3. Vérifier l'accès : la commande demande au point d'accès européen la liste de
-   ses modèles, avec la clé, sans envoyer de question (donc sans coût). Elle
+   « Data usage for improving our services ». Les questions envoyées ne
+   servent alors pas à entraîner les modèles de Mistral.
+3. Vérifier l'accès. La commande demande au point d'accès européen la liste
+   de ses modèles, avec la clé, sans envoyer de question, donc sans coût. Elle
    répond « Accès vérifié » si la clé est acceptée et si `mistral-small-2603`
-   est servi en Europe ; les modèles servis varient d'une région à l'autre
+   est servi en Europe. Les modèles servis varient d'une région à l'autre
    (page « Regional inference »).
 
 ```bash
@@ -149,16 +186,16 @@ uv run --env-file .env python -m bloc2_service_ia.verifier_l_acces
 docker compose exec -T db psql -U parlia -d parlia < bloc1_donnees/schema.sql
 ```
 
-La table `proposition_service_ia` garde, pour chaque proposition : la référence
-de la question, le périmètre proposé, le modèle et la version de la consigne,
-la date de la proposition, son statut (« à valider », « validée » ou « refusée »)
-et la date de la décision.
+**Ce que garde la table.** La table `proposition_service_ia` garde, pour
+chaque proposition : la référence de la question, le périmètre proposé, le
+modèle et la version de la consigne, la date de la proposition, son statut
+(« à valider », « validée » ou « refusée ») et la date de la décision.
 
-Une base créée avant le 9 décembre 2026 garde l'ancienne colonne. Le schéma crée
-les tables avec `IF NOT EXISTS` : le rejouer ne renomme rien. Sur une telle
-base, la colonne `portefeuille` de `proposition_service_ia` s'appelle encore
-ainsi, et les commandes du service échouent tant qu'elle n'est pas renommée.
-La commande à lancer une seule fois :
+**Une base créée avant le 9 décembre 2026.** Elle garde l'ancienne colonne. Le
+schéma crée les tables avec `IF NOT EXISTS` : le rejouer ne renomme rien. Sur
+une telle base, la colonne `portefeuille` de `proposition_service_ia`
+s'appelle encore ainsi. Les commandes du service échouent tant qu'elle n'est
+pas renommée. La commande à lancer une seule fois :
 
 ```bash
 docker compose exec -T db psql -U parlia -d parlia -c "ALTER TABLE proposition_service_ia RENAME COLUMN portefeuille TO perimetre;"
@@ -166,27 +203,29 @@ docker compose exec -T db psql -U parlia -d parlia -c "ALTER TABLE proposition_s
 
 ## L'usage : proposer, puis valider
 
-Proposer un périmètre pour les 10 questions écrites sans réponse les plus
-récentes, qui n'ont pas encore de proposition :
+**Proposer.** Cette commande propose un périmètre pour les 10 questions
+écrites sans réponse les plus récentes, qui n'ont pas encore de proposition :
 
 ```bash
 uv run --env-file .env python -m bloc2_service_ia.etiqueter --nombre 10
 ```
 
-Valider ou refuser chaque proposition au clavier : `v` pour valider, `r` pour
-refuser, Entrée pour passer, `q` pour quitter.
+**Valider.** Chaque proposition se valide ou se refuse au clavier : `v` pour
+valider, `r` pour refuser, Entrée pour passer, `q` pour quitter.
 
 ```bash
 uv run --env-file .env python -m bloc2_service_ia.valider
 ```
 
-Une question pour laquelle le service a refusé de répondre, ou répondu hors
-liste, n'a pas de proposition : elle sera reproposée au passage suivant, la plus
-récente d'abord. À température 0, le service répondra sans doute la même chose :
-si ces questions s'accumulent, elles occupent les premières places de chaque
-passage. Le bilan du passage les compte ; il faut alors les étiqueter à la main.
-Une proposition refusée par une personne, elle, n'est jamais reproposée : une
-question n'a qu'une proposition.
+**Une question sans proposition.** Le service a pu refuser de répondre, ou
+répondre hors liste. La question n'a alors pas de proposition. Elle sera
+reproposée au passage suivant, la plus récente d'abord. À température 0, le
+service répondra sans doute la même chose. Si ces questions s'accumulent,
+elles occupent les premières places de chaque passage. Le bilan du passage
+les compte, et il faut alors les étiqueter à la main.
+
+**Une proposition refusée.** Elle n'est jamais reproposée : une question n'a
+qu'une proposition.
 
 ## Le test
 
@@ -197,12 +236,18 @@ et la clé est une valeur d'essai.
 uv run pytest tests/test_service_ia.py tests/test_service_ia_acces.py tests/test_service_ia_mesure.py tests/test_service_ia_etiquetage.py
 ```
 
-Ils couvrent la configuration (24 périmètres, consigne, schéma, adresse
-européenne), le texte envoyé (sans formule ni nom de l'auteur), la lecture des
-réponses (étiquette, hors liste, refus), les erreurs 401, 402, 403, 404, 429,
-5xx et réseau, le journal sans texte ni clé, la vérification de l'accès, et la mesure de bout en bout contre
-une API simulée. `tests/test_service_ia_base.py` essaie l'étiquetage et la
-validation sur une vraie base.
+Ils couvrent :
+
+- la configuration : 24 périmètres, consigne, schéma, adresse européenne ;
+- le texte envoyé, sans formule ni nom de l'auteur ;
+- la lecture des réponses : étiquette, hors liste, refus ;
+- les erreurs 401, 402, 403, 404, 429, 5xx et réseau ;
+- le journal, sans texte ni clé ;
+- la vérification de l'accès ;
+- la mesure de bout en bout, contre une API simulée.
+
+`tests/test_service_ia_base.py` essaie l'étiquetage et la validation sur une
+vraie base.
 
 **La mesure réelle**, lancée par Louis avec sa clé :
 
@@ -210,62 +255,75 @@ validation sur une vraie base.
 uv run --env-file .env python -m bloc2_service_ia.mesurer
 ```
 
-Elle tire au hasard 4 questions par périmètre parmi les questions écrites
-qui ont reçu une réponse (96 questions au plus, graine 20261208 : le même tirage
-tant que la base ne change pas), entraîne le modèle maison sur toutes les autres questions, puis
-envoie chaque question tirée au service. Ni le service ni le modèle maison n'ont
-vu ces questions avant. Elle écrit, pour les deux : l'exactitude, le F1 macro et
-le pire périmètre. Le F1 d'un périmètre combine deux parts : parmi les
-questions proposées dans ce périmètre, celles qui y sont vraiment (la
-précision), et parmi celles qui y sont vraiment, celles qui ont été trouvées (le
-rappel). Le F1 macro est la moyenne des F1 des périmètres, où un petit
-périmètre compte autant qu'un grand. Pour le service, la mesure écrit en plus : les refus, les
-réponses hors liste, les erreurs, la durée, les jetons, le coût estimé et les
-confusions les plus fréquentes (entre quels périmètres il se trompe, D25).
+**Ce qu'elle fait.** Elle tire au hasard 4 questions par périmètre parmi les
+questions écrites qui ont reçu une réponse. Cela fait 96 questions au plus.
+La graine est 20261208 : le tirage reste le même tant que la base ne change
+pas. Elle entraîne le modèle maison sur toutes les autres questions. Puis elle
+envoie chaque question tirée au service. Ni le service ni le modèle maison
+n'ont vu ces questions avant.
 
-Elle range dans `resultats/`, que Git ignore, la réponse brute du service pour
-chaque question (`mesure-<date>.jsonl`, D32) et le résumé chiffré
-(`mesure-<date>.md`), à recopier dans `docs/executions/`.
+**Ce qu'elle écrit, pour les deux.** L'exactitude, le F1 macro et le pire
+périmètre.
 
-Les limites de cette mesure : 4 questions par périmètre donnent un F1 par
-périmètre très instable ; un seul passage (D19 en demandait trois) ; les
-questions de la base qui n'ont que leur titre (les plus récentes) sont envoyées
-avec leur titre seul ; et le modèle maison n'apprend pas un périmètre qui a
-moins de 10 exemples (`entrainer.py`) : son F1 y vaut 0, alors que le service
-connaît les 24 périmètres par la consigne.
+**Le F1.** Le F1 d'un périmètre combine deux parts. La première est la
+précision : parmi les questions proposées dans ce périmètre, celles qui y sont
+vraiment. La seconde est le rappel : parmi celles qui y sont vraiment, celles
+qui ont été trouvées. Le F1 macro est la moyenne des F1 des périmètres. Un
+petit périmètre y compte autant qu'un grand.
+
+**Ce qu'elle écrit en plus, pour le service.** Les refus, les réponses hors
+liste, les erreurs, la durée, les jetons et le coût estimé. Et les confusions
+les plus fréquentes, c'est-à-dire entre quels périmètres il se trompe.
+
+**Où vont les résultats.** Dans `resultats/`, que Git ignore. La réponse
+brute du service pour chaque question va dans `mesure-<date>.jsonl`. Le
+résumé chiffré va dans `mesure-<date>.md`, à recopier dans `docs/executions/`.
+
+**Les limites de cette mesure.**
+
+- 4 questions par périmètre donnent un F1 par périmètre très instable.
+- Il n'y a qu'un seul passage. Trois étaient prévus, parce qu'un service peut
+  changer de réponse d'un passage à l'autre.
+- Les questions de la base qui n'ont que leur titre (les plus récentes) sont
+  envoyées avec leur titre seul.
+- Le modèle maison n'apprend pas un périmètre qui a moins de 10 exemples
+  (`entrainer.py`). Son F1 y vaut 0, alors que le service connaît les 24
+  périmètres par la consigne.
 
 ## Le monitorage
 
-Le service n'est pas un serveur qui tourne en continu : ce sont des commandes
-lancées à la main. Un compteur Prometheus n'aurait rien à lire entre deux
-passages. Le suivi tient en trois niveaux.
+**Pourquoi pas Prometheus.** Le service n'est pas un serveur qui tourne en
+continu : ce sont des commandes lancées à la main. Un compteur Prometheus
+n'aurait rien à lire entre deux passages. Le suivi tient donc en trois
+niveaux.
 
 1. **Chaque appel** écrit une ligne dans le journal du terminal, et une ligne
-   dans `resultats/appels-service-ia.csv` : la date, la commande, l'adresse, le
-   modèle, la consigne, le statut, la durée, les jetons en entrée et en sortie,
-   le coût estimé et l'identifiant de la réponse chez Mistral. Jamais le texte
-   de la question, jamais la clé. Mistral conseille de garder, pour chaque
-   appel au point d'accès européen, l'adresse, le modèle, l'heure et
-   l'identifiant de la réponse : c'est ce fichier. Un appel en échec (5xx,
-   réseau, 4xx) y laisse aussi sa ligne, au statut « erreur ». La durée est celle
-   de l'appel, sans l'attente qui suit un 429.
+   dans `resultats/appels-service-ia.csv`. Cette ligne donne la date, la
+   commande, l'adresse, le modèle, la consigne, le statut, la durée, les
+   jetons en entrée et en sortie, le coût estimé et l'identifiant de la
+   réponse chez Mistral. Jamais le texte de la question, jamais la clé.
+   Mistral conseille de garder, pour chaque appel au point d'accès européen,
+   l'adresse, le modèle, l'heure et l'identifiant de la réponse : c'est ce
+   fichier. Un appel en échec (5xx, réseau, 4xx) y laisse aussi sa ligne, au
+   statut « erreur ». La durée est celle de l'appel, sans l'attente qui suit
+   un 429.
 2. **Chaque passage** se termine par un bilan : appels réussis et en erreur,
    étiquettes, refus, hors liste, jetons, durée et coût.
-3. **La console de Mistral** donne la consommation vue par Mistral, à comparer
-   au fichier des appels : panneau d'administration, API, Usage
+3. **La console de Mistral** donne la consommation vue par Mistral, à
+   comparer au fichier des appels : panneau d'administration, API, Usage
    ([la page de consommation de la console de Mistral](https://admin.mistral.ai/organization/usage)).
-   Elle montre le coût total et le coût par jour sur la période de facturation,
-   détaillés par modèle, par jetons en entrée et en sortie, et par espace de
-   travail. La page API, Rate limits montre les limites de requêtes par seconde
-   et de jetons par minute du modèle, et la page Billing, Limits les plafonds de
-   dépense.
+   Elle montre le coût total et le coût par jour sur la période de
+   facturation. Ils sont détaillés par modèle, par jetons en entrée et en
+   sortie, et par espace de travail. La page API, Rate limits montre les
+   limites de requêtes par seconde et de jetons par minute du modèle. La page
+   Billing, Limits montre les plafonds de dépense.
 
-La capture de la page Usage, après la mesure réelle, va dans
+**La capture.** La capture de la page Usage, après la mesure réelle, va dans
 `docs/captures/console-mistral-usage.png`. Son alternative textuelle : « La page
 Usage de la console de Mistral : le coût du jour et les jetons consommés par
 mistral-small-2603. »
 
-Pour une alerte, la console permet un plafond de dépense par clé : au-delà, les
+**L'alerte.** La console permet un plafond de dépense par clé. Au-delà, les
 appels sont refusés.
 
 Source : [Usage and rate limits sur docs.mistral.ai](https://docs.mistral.ai/admin/billing-usage/usage-limits).
@@ -287,46 +345,55 @@ Source : [Usage and rate limits sur docs.mistral.ai](https://docs.mistral.ai/adm
 
 | Envoyé à Mistral | Jamais envoyé |
 |---|---|
-| le titre de la question | le nom de l'auteur (D17), quand il est reconnu dans la formule d'ouverture |
+| le titre de la question | le nom de l'auteur, quand il est reconnu dans la formule d'ouverture |
 | son texte, sans la formule d'ouverture | la formule d'ouverture, qui nomme l'auteur et le ministre choisi au dépôt, quand elle est reconnue |
 | la consigne et la liste des 24 périmètres | la référence de la question, sa date, le ministère qui a répondu |
 
-Les questions écrites sont publiques : le Sénat les publie sous Licence Ouverte.
-La formule d'ouverture est retirée de 99,2 % des textes, et reste entière dans
-0,78 % (`preparer_texte.py`, mesuré le 9 décembre 2026) ; sinon, le texte part entier, avec la formule. Le nom de l'auteur est lu dans la
-formule : s'il est reconnu, il est retiré partout, même quand le texte le redit
-plus loin (« Dès lors, M. X… »). D'autres personnes citées dans le texte restent.
+**Pourquoi pas l'auteur.** Le périmètre dépend de ce que dit la question, pas
+de qui la pose. L'auteur n'y sert donc à rien.
+
+**Des données publiques.** Les questions écrites sont publiques : le Sénat les
+publie sous Licence Ouverte.
+
+**Le retrait de la formule d'ouverture.** Elle est retirée de 99,2 % des
+textes, et reste entière dans 0,78 % (`preparer_texte.py`, mesuré le
+9 décembre 2026). Dans ce cas, le texte part entier, avec la formule. Le nom
+de l'auteur est lu dans la formule. S'il est reconnu, il est retiré partout,
+même quand le texte le redit plus loin (« Dès lors, M. X… »). D'autres
+personnes citées dans le texte restent.
 
 - **Où** : dans l'Union européenne et l'AELE, par le point d'accès européen.
-  Les données du compte (clés, facturation, statistiques d'usage) peuvent être
-  traitées ailleurs (page « Regional inference »).
-- **Combien de temps** : la politique de confidentialité de Mistral, en vigueur
-  depuis le 3 septembre 2026, garde les entrées et les sorties de l'API le temps
-  de produire la réponse, puis 30 jours glissants pour contrôler les abus, sauf
-  si la conservation nulle (ZDR, « zero data retention ») est activée. Elle se
-  demande au support de Mistral, avec un motif
+  Les données du compte (clés, facturation, statistiques d'usage) peuvent
+  être traitées ailleurs (page « Regional inference »).
+- **Combien de temps** : la politique de confidentialité de Mistral est en
+  vigueur depuis le 3 septembre 2026. Elle garde les entrées et les sorties de
+  l'API le temps de produire la réponse, puis 30 jours glissants pour
+  contrôler les abus, sauf si la conservation nulle (ZDR) est activée. Celle-ci
+  se demande au support de Mistral, avec un motif
   ([Privacy Policy de Mistral](https://legal.mistral.ai/terms/privacy-policy) ;
   [Zero data retention sur docs.mistral.ai](https://docs.mistral.ai/admin/monitor-comply/zero-data-retention)).
 - **Entraînement de Mistral** : en paiement à l'usage, le client peut refuser
-  que ses données servent à entraîner les modèles de Mistral ; d'où l'étape 2
-  de l'installation.
+  que ses données servent à entraîner les modèles de Mistral. C'est le but de
+  l'étape 2 de l'installation.
 
-Côté ParlIA, les réponses brutes et le fichier des appels restent dans
+**Côté ParlIA.** Les réponses brutes et le fichier des appels restent dans
 `resultats/`, sur le poste, hors de Git.
 
 ## Le coût
 
-Le prix public de Mistral Small 4 est de 0,15 $ par million de jetons en entrée
-et 0,60 $ en sortie (fiche du modèle). Le point d'accès européen coûte 10 % de
-plus : 0,165 $ et 0,66 $. Les commandes calculent le coût de chaque appel avec
-les jetons comptés par Mistral (champ `usage` de la réponse).
+**Le prix.** Le prix public de Mistral Small 4 est de 0,15 $ par million de
+jetons en entrée et 0,60 $ en sortie (fiche du modèle). Le point d'accès
+européen coûte 10 % de plus : 0,165 $ et 0,66 $.
 
-Une estimation, à confirmer par la mesure réelle : la consigne fait environ
-4 100 caractères, soit de l'ordre de 1 000 à 1 200 jetons, auxquels s'ajoutent
-le schéma et la question ; disons 1 500 à 2 000 jetons en entrée et une dizaine
-en sortie, autour de 0,0003 $ la question, et environ 0,03 $ pour la mesure de
-96 questions. Le chiffre réel est dans le résumé de la mesure, à comparer avec
-la page Usage de la console.
+**Le calcul.** Les commandes calculent le coût de chaque appel avec les jetons
+comptés par Mistral (champ `usage` de la réponse).
+
+**Une estimation, à confirmer par la mesure réelle.** La consigne fait
+environ 4 100 caractères, soit de l'ordre de 1 000 à 1 200 jetons. S'y
+ajoutent le schéma et la question. Disons 1 500 à 2 000 jetons en entrée et
+une dizaine en sortie. Cela fait autour de 0,0003 $ la question, et environ
+0,03 $ pour la mesure de 96 questions. Le chiffre réel est dans le résumé de
+la mesure, à comparer avec la page Usage de la console.
 
 ## Accessibilité du document
 
