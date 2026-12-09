@@ -146,12 +146,13 @@ Le modèle tient en deux pièces :
 Il apprend sur 80 % des exemples et se mesure sur les 20 % restants, tirés au
 hasard. Les scores sont écrits dans `modele/scores.json`. Le 9 décembre 2026,
 sur la base du Sénat du jour, 32 285 questions écrites depuis 2017 (sans les
-questions de rappel) et 24 périmètres :
+questions de rappel) et 24 périmètres (un score de 0,734 : la bonne réponse
+73,4 fois sur 100) :
 
 | Test tiré au hasard | Premier rang | Dans les trois propositions | F1 macro |
 |---|---:|---:|---:|
-| Titre et texte | 74 sur 100 | 95 sur 100 | 0,68 |
-| Avant (7 décembre) : titre seul, un an, 2 864 questions | 47 sur 100 | 65 sur 100 | 0,41 |
+| Titre et texte | 0,734 | 0,946 | 0,683 |
+| Avant (7 décembre) : titre seul, un an, 2 864 questions | 0,47 | 0,65 | 0,41 |
 
 Les lignes sont lues dans l'ordre des références : deux entraînements sur les
 mêmes données tirent les mêmes questions de test et donnent les mêmes scores.
@@ -165,10 +166,10 @@ mesure sur les 1 804 questions publiées depuis :
 
 | Test sur les douze derniers mois | Premier rang | Dans les trois propositions | F1 macro |
 |---|---:|---:|---:|
-| Titre et texte | 71 sur 100 | 94 sur 100 | 0,65 |
-| Le même modèle, avec le titre seul | 56 sur 100 | 80 sur 100 | 0,51 |
-| Le périmètre choisi par le sénateur au dépôt | 80 sur 100 | — | — |
-| Le dépôt, puis les deux premiers choix du modèle | — | 97 sur 100 | — |
+| Titre et texte | 0,708 | 0,940 | 0,648 |
+| Le même modèle, avec le titre seul | 0,565 | 0,804 | 0,514 |
+| Le périmètre choisi par le sénateur au dépôt | 0,795 | — | — |
+| Le dépôt, puis les deux premiers choix du modèle | — | 0,971 | — |
 
 Quand le sénateur a déjà choisi un ministère, son choix est le meilleur
 premier rang ; le modèle apporte les deux autres propositions. Ces mesures
@@ -393,10 +394,10 @@ code du modèle ou `perimetres.csv` change. Le détail : `docs/chaine-du-modele.
 - La formule d'ouverture n'est pas reconnue dans 0,78 % des textes : ils
   restent entiers.
 - Le découpage 80/20 d'`entrainer.py` est tiré au hasard, pas dans le temps :
-  son premier rang (74 sur 100) est plus haut que celui des douze derniers
-  mois (71 sur 100), mesuré dans le notebook.
+  son premier rang (0,734) est plus haut que celui des douze derniers mois
+  (0,708), mesuré dans le notebook.
 - Quand le sénateur a déjà choisi un ministère au dépôt, ce choix est le bon
-  80 fois sur 100, plus souvent que le premier choix du modèle (71) :
+  79,5 fois sur 100, plus souvent que le premier choix du modèle (70,8) :
   l'application ne s'en sert pas encore.
 - Les alertes s'affichent dans Prometheus, sans envoi de message.
 - Le blocage des connexions compte les essais dans la mémoire de chaque

@@ -5,8 +5,9 @@ périmètre et sa stratégie. Il dit comment installer l'environnement de test,
 lancer les tests, calculer la couverture, et comment lire le résultat du
 dernier passage.
 
-Le dernier passage complet, le 8 décembre 2026 : 157 tests réussis, aucun
-échec, 96 % du code couvert (`docs/executions/2026-12-08-tests.md`).
+Le dernier passage complet, le 9 décembre 2026 : 364 tests réussis, aucun
+échec, 97 % du code couvert (`docs/executions/2026-12-09-base-du-jour.md`,
+section 9).
 
 ## Les trois stratégies
 
@@ -27,20 +28,20 @@ Les tests d'intégration portent la marque `integration` et ne tournent que si
 
 | Fichier | Ce qu'il vise | Périmètre | Stratégie | Tests |
 |---|---|---|---|---:|
-| `tests/test_api_donnees.py` | L'API de données | Ses routes : `/sante`, `/questions` (avec `limite` et `decalage`), `/questions/{reference}`, `/metrics` ; 401, 404, 422 | Simulé : la lecture en base est remplacée | 13 |
+| `tests/test_api_donnees.py` | L'API de données | Ses routes : `/sante`, `/questions` (avec `limite` et `decalage`), `/questions/{reference}`, `/metrics` ; 401, 404, 422 | Simulé : la lecture en base est remplacée | 14 |
 | `tests/test_application.py` | L'application web et les comptes | Connexion, blocage après cinq échecs, cookie, déconnexion, accueil, question posée, historique, erreurs ; hachage bcrypt | Simulé : la base et l'API du modèle sont remplacées | 35 |
-| `tests/test_base.py` | Le SQL sur une vraie base | Collecte puis relecture par l'API, rattachement des ministères, troisième source, comptes et historique, tri RGPD | Intégration | 14 |
+| `tests/test_base.py` | Le SQL sur une vraie base | Collecte puis relecture par l'API, rattachement des ministères, troisième source, comptes et historique, tri RGPD | Intégration | 15 |
 | `tests/test_blocage.py` | Le blocage des connexions | Le compteur d'essais par adresse et par identifiant : le seuil de cinq, les 15 minutes, la remise à zéro, les essais en même temps, la mémoire, le journal | Unitaire, avec une fausse horloge | 24 |
 | `tests/test_base_de_donnees.py` | La connexion à la base | L'adresse lue dans l'environnement, le délai de 3 secondes | Unitaire | 2 |
 | `tests/test_chaine_du_modele.py` | Les deux gardes de la chaîne du modèle | Le contrôle des données avant l'entraînement, la validation du score après | Unitaire et simulé | 19 |
 | `tests/test_client_api_modele.py` | L'appel de l'application à l'API du modèle | `POST /token` puis `POST /predire`, avec le jeton ; réseau en panne ; mauvais mot de passe ; vingt jetons de suite pendant qu'un intrus se bloque | Simulé : les appels HTTP sont remplacés | 5 |
 | `tests/test_collecte.py` | La collecte du fichier CSV | L'API de data.gouv.fr, le téléchargement, le nettoyage (dont les questions de rappel écartées), les périmètres | Simulé : le réseau est remplacé | 13 |
 | `tests/test_collecte_base_senat.py` | La troisième source | La requête (sans l'auteur ni les rappels), la lecture par lots, la lecture seule, les erreurs | Simulé : les connexions sont remplacées | 12 |
-| `tests/test_mettre_a_jour_base_senat.py` | La mise à jour de la base du Sénat | Téléchargement (réseau en panne, 404), archive sans `questions.sql`, abîmée ou tronquée, restauration ratée, table vide ou absente, ordre des étapes, effacement de la copie et des fichiers même en cas d'erreur, base du projet refusée comme copie, code de sortie 1 | Simulé : le réseau, `docker compose` et les connexions sont remplacés | 27 |
+| `tests/test_mettre_a_jour_base_senat.py` | La mise à jour de la base du Sénat | Téléchargement (réseau en panne, 404), archive sans `questions.sql`, abîmée ou tronquée, restauration ratée, table vide ou absente, ordre des étapes, effacement de la copie et des fichiers même en cas d'erreur, base du projet refusée comme copie, code de sortie 1 | Simulé : le réseau, `docker compose` et les connexions sont remplacés | 34 |
 | `tests/test_journaux.py` | Les journaux des trois services | Ce qu'ils écrivent, et jamais un titre, un email ou un nom essayé ; les connexions refusées et les blocages | Simulé | 9 |
 | `tests/test_modele.py` | Le modèle et son API | Entraînement, scores, `/predire`, `/token` et son blocage, `/sante`, `/metrics` | Unitaire, sur un petit modèle entraîné dans le test | 18 |
 | `tests/test_openapi.py` | Les schémas OpenAPI de `docs/openapi/` | Égaux à ce que le code produit, pour les trois services | Unitaire | 3 |
-| `tests/test_preparer_texte.py` | La préparation du texte | Le retrait de la formule d'ouverture | Unitaire | 15 |
+| `tests/test_preparer_texte.py` | La préparation du texte | Le retrait de la formule d'ouverture | Unitaire | 19 |
 | `tests/test_remaniement.py` | L'incident du remaniement | Un ministère inconnu signalé, la mesure pour Prometheus, l'alerte | Simulé | 8 |
 | `tests/test_securite.py` | Les jetons JWT (JSON Web Token : un jeton signé qui prouve qu'on s'est identifié) | Création, lecture, refus (expiré, abîmé, autre secret, autre audience, champ manquant), `/token` et son blocage après cinq échecs | Unitaire et simulé | 23 |
 | `tests/test_tri_des_donnees.py` | Le tri RGPD | Les requêtes, les arguments, le journal sans email, la base en panne | Simulé : la connexion est remplacée | 13 |
