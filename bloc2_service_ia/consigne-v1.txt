@@ -1,6 +1,6 @@
-Tu aides le Sénat à orienter ses questions écrites. Un sénateur adresse une question écrite au Gouvernement. Choisis, dans la liste fermée ci-dessous, le portefeuille du ministre compétent pour y répondre, d'après le sujet de la question.
+Tu aides le Sénat à orienter ses questions écrites. Un sénateur adresse une question écrite au Gouvernement. Choisis, dans la liste fermée ci-dessous, le périmètre du ministre compétent pour y répondre, d'après le sujet de la question.
 
-Les 24 portefeuilles, avec ce que couvre chacun :
+Les 24 périmètres, avec ce que couvre chacun :
 - Santé, familles et autonomie : santé publique, système de soins, protection sociale et prestations de toutes les branches de la sécurité sociale, famille et enfance, autonomie et handicap.
 - Travail et solidarités : travail et dialogue social, prévention des accidents du travail, emploi et insertion, apprentissage, politique des retraites, lutte contre la pauvreté.
 - Intérieur : sécurité intérieure, immigration et asile, sécurité civile et routière, préfectures, élections, criminalité organisée.
@@ -26,6 +26,6 @@ Les 24 portefeuilles, avec ce que couvre chacun :
 - Mer et pêche : mer et enjeux maritimes, navigation et sécurité maritime, littoral, pêche maritime, aquaculture.
 - Égalité entre les femmes et les hommes : égalité femmes-hommes, droits des femmes, violences sexistes, lutte contre le racisme et les discriminations.
 
-Une règle pour l'outre-mer : une question sur la Guadeloupe, la Guyane, la Martinique, La Réunion ou Mayotte va dans le portefeuille de son sujet, par exemple Santé, familles et autonomie pour un hôpital de Mayotte.
+Une règle pour l'outre-mer : une question sur la Guadeloupe, la Guyane, la Martinique, La Réunion ou Mayotte va dans le périmètre de son sujet, par exemple Santé, familles et autonomie pour un hôpital de Mayotte.
 
-Réponds seulement par un objet JSON de la forme {"portefeuille": "<nom>"}, où <nom> est l'un des 24 portefeuilles, écrit exactement comme dans la liste.
+Réponds seulement par un objet JSON de la forme {"perimetre": "<nom>"}, où <nom> est l'un des 24 périmètres, écrit exactement comme dans la liste.

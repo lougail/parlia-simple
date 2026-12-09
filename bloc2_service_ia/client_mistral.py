@@ -1,6 +1,6 @@
 """Bloc 2 — Appeler le service d'IA de Mistral pour une question, et lire sa réponse.
 
-Une seule fonction sert aux commandes : proposer_un_portefeuille(titre, texte).
+Une seule fonction sert aux commandes : proposer_un_perimetre(titre, texte).
 Elle prépare la question, l'envoie avec la clé, et rend une Reponse.
 
 Ce qui part chez Mistral : le titre et le texte de la question, publics, sans la
@@ -58,14 +58,14 @@ class ServiceInutilisable(ErreurServiceIA):
 class Reponse:
     """Ce que le service a répondu pour une question.
 
-    statut vaut « étiquette » quand la réponse est un des 24 portefeuilles,
+    statut vaut « étiquette » quand la réponse est un des 24 périmètres,
     « hors liste » quand c'est un autre mot, « refus » quand on ne lit aucun
-    portefeuille. Seule une étiquette remplit le champ portefeuille. Le statut
+    périmètre. Seule une étiquette remplit le champ périmètre. Le statut
     « erreur » ne sert qu'au fichier des appels, pour un appel sans réponse.
     """
 
     statut: str
-    portefeuille: str | None
+    perimetre: str | None
     brut: str  # le texte rendu par le service, tel quel, gardé pour la mesure (D32)
     jetons_entree: int
     jetons_sortie: int
@@ -126,14 +126,14 @@ def preparer_le_message(titre: str, texte: str | None) -> str:
     return f"Titre : {titre_prepare}\nTexte : {texte_prepare or '(pas de texte)'}"
 
 
-def construire_la_requete(message: str, consigne: str, portefeuilles: list[str]) -> dict:
+def construire_la_requete(message: str, consigne: str, perimetres: list[str]) -> dict:
     """Le corps de la requête, avec les réglages de configuration.py."""
     return {
         "model": configuration.MODELE,
         "temperature": configuration.TEMPERATURE,
         "reasoning_effort": configuration.REFLEXION,
         "max_tokens": configuration.JETONS_MAX_EN_SORTIE,
-        "response_format": configuration.format_de_reponse(portefeuilles),
+        "response_format": configuration.format_de_reponse(perimetres),
         "messages": [
             {"role": "system", "content": consigne},
             {"role": "user", "content": message},
@@ -206,30 +206,30 @@ def lire_le_json(reponse_http: requests.Response) -> dict:
     return donnees
 
 
-def classer(contenu: str, portefeuilles: list[str]) -> tuple[str, str | None]:
-    """Range la réponse : étiquette, hors liste, ou refus, avec le portefeuille s'il y en a un."""
+def classer(contenu: str, perimetres: list[str]) -> tuple[str, str | None]:
+    """Range la réponse : étiquette, hors liste, ou refus, avec le périmètre s'il y en a un."""
     try:
-        valeur = json.loads(contenu)["portefeuille"]
+        valeur = json.loads(contenu)["perimetre"]
     except (ValueError, KeyError, TypeError):  # pas du JSON, ou pas le bon champ
         return "refus", None
-    if valeur in portefeuilles:
+    if valeur in perimetres:
         return "étiquette", valeur
     return "hors liste", None
 
 
-def lire_la_reponse(donnees: dict, duree: float, portefeuilles: list[str]) -> Reponse:
+def lire_la_reponse(donnees: dict, duree: float, perimetres: list[str]) -> Reponse:
     """Transforme le JSON rendu par Mistral en Reponse."""
     usage = donnees.get("usage") or {}
     choix = (donnees.get("choices") or [{}])[0]
-    if not isinstance(choix, dict):  # une forme inattendue : on ne lit aucun portefeuille
+    if not isinstance(choix, dict):  # une forme inattendue : on ne lit aucun périmètre
         choix = {}
     contenu = (choix.get("message") or {}).get("content") or ""
     if not isinstance(contenu, str):  # une liste de morceaux : on la garde telle quelle
         contenu = json.dumps(contenu, ensure_ascii=False)
-    statut, portefeuille = classer(contenu, portefeuilles)
+    statut, perimetre = classer(contenu, perimetres)
     return Reponse(
         statut=statut,
-        portefeuille=portefeuille,
+        perimetre=perimetre,
         brut=contenu,
         jetons_entree=int(usage.get("prompt_tokens") or 0),
         jetons_sortie=int(usage.get("completion_tokens") or 0),
@@ -275,17 +275,17 @@ def noter_l_appel(commande: str, reponse: Reponse) -> None:
         ecrivain.writerow(ligne)
 
 
-def proposer_un_portefeuille(titre: str, texte: str | None, commande: str = "essai") -> Reponse:
-    """Demande au service un portefeuille pour une question, et journalise l'appel.
+def proposer_un_perimetre(titre: str, texte: str | None, commande: str = "essai") -> Reponse:
+    """Demande au service un périmètre pour une question, et journalise l'appel.
 
     commande dit qui appelle (« mesurer », « etiqueter ») : elle va dans le fichier des appels.
     """
     cle = os.environ.get("MISTRAL_API_KEY", "")
     if not cle:
         raise ServiceInutilisable("La variable MISTRAL_API_KEY est vide : voir docs/service-ia.md")
-    portefeuilles = configuration.lire_les_portefeuilles()
+    perimetres = configuration.lire_les_perimetres()
     corps = construire_la_requete(
-        preparer_le_message(titre, texte), configuration.lire_la_consigne(), portefeuilles
+        preparer_le_message(titre, texte), configuration.lire_la_consigne(), perimetres
     )
     debut = time.perf_counter()
     try:
@@ -296,7 +296,7 @@ def proposer_un_portefeuille(titre: str, texte: str | None, commande: str = "ess
         duree_de_l_echec = round(time.perf_counter() - debut, 3)
         noter_l_appel(commande, Reponse("erreur", None, "", 0, 0, duree_de_l_echec, ""))
         raise
-    reponse = lire_la_reponse(donnees, duree, portefeuilles)
+    reponse = lire_la_reponse(donnees, duree, perimetres)
     noter_l_appel(commande, reponse)
     return reponse
 

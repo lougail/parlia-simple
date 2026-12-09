@@ -116,9 +116,11 @@ ministère de réponse : une question sans réponse n'a pas encore le second. Le
 modèle complet, avec ses cardinalités : `docs/modele-de-donnees.md`.
 
 Les noms de ministères changent à chaque gouvernement. Le fichier
-`perimetres.csv` range les 195 noms connus depuis 2017 dans 24 portefeuilles
+`perimetres.csv` range les 195 noms connus depuis 2017 dans 24 périmètres
 stables, par exemple « Solidarités et santé » dans « Santé, familles et
-autonomie ». C'est ce portefeuille que le modèle apprend.
+autonomie ». C'est ce périmètre que le modèle apprend.
+
+Un périmètre est un ministère d'aujourd'hui avec tous ses anciens noms.
 
 **L'API de données** (`api_donnees.py`) sert les questions en JSON :
 `GET /questions` et `GET /questions/{reference}`, avec un jeton.
@@ -126,7 +128,7 @@ autonomie ». C'est ce portefeuille que le modèle apprend.
 ## Bloc 2 · Le modèle d'IA
 
 **L'entraînement** (`entrainer.py`) lit dans la base le titre et le texte des
-questions qui ont reçu une réponse, avec leur portefeuille.
+questions qui ont reçu une réponse, avec leur périmètre.
 
 Avant, `preparer_texte.py` retire la formule d'ouverture du texte (« M. X attire
 l'attention de M. le ministre de Y sur… ») : le modèle ne doit lire ni l'auteur,
@@ -135,11 +137,11 @@ ni le ministre choisi au dépôt. La même fonction sert à la prédiction.
 Le modèle tient en deux pièces :
 
 1. **TF-IDF** transforme le titre et le texte en nombres : chaque mot reçoit un poids ;
-2. **une régression logistique** donne une probabilité par portefeuille.
+2. **une régression logistique** donne une probabilité par périmètre.
 
 Il apprend sur 80 % des exemples et se mesure sur les 20 % restants, tirés au
 hasard. Les scores sont écrits dans `modele/scores.json`. Le 8 décembre 2026,
-sur 35 987 questions écrites depuis 2017 et 24 portefeuilles :
+sur 35 987 questions écrites depuis 2017 et 24 périmètres :
 
 | Test tiré au hasard | Premier rang | Dans les trois propositions | F1 macro |
 |---|---:|---:|---:|
@@ -168,7 +170,7 @@ texte facultatif, et rend trois ministères, avec un jeton.
 **Le prototype** (`prototype_streamlit.py`) : une page pour essayer le modèle,
 sans écrire de HTML. Il appelle l'API du modèle.
 
-**Le service d'IA du marché** (`bloc2_service_ia/`), Mistral Small 4 : il propose un portefeuille pour les questions sans réponse, une personne valide ; sa clé est `MISTRAL_API_KEY`, et tout est dans `docs/service-ia.md`.
+**Le service d'IA du marché** (`bloc2_service_ia/`), Mistral Small 4 : il propose un périmètre pour les questions sans réponse, une personne valide ; sa clé est `MISTRAL_API_KEY`, et tout est dans `docs/service-ia.md`.
 
 ## Bloc 3 · L'application
 
@@ -184,7 +186,7 @@ copié depuis le navigateur, il ne sert pas à appeler les API.
 - chaque service publie ses mesures sur `/metrics` ;
 - **Prometheus** les lit toutes les 15 secondes, et vérifie quatre alertes
   (`monitoring/alertes.yml`) : un service arrêté, des erreurs 5xx, un modèle
-  dont le score moyen baisse, un ministère sans portefeuille ;
+  dont le score moyen baisse, un ministère sans périmètre ;
 - **Grafana** les affiche dans le tableau de bord « ParlIA · surveillance » ;
 - chaque service écrit son **journal** (`logging`, même format partout, défini
   dans `commun/journal.py`) : démarrage, base injoignable, prédiction, jeton
@@ -196,7 +198,7 @@ Chaque mesure, son seuil et son alerte, l'installation et l'usage :
 
 **Un incident corrigé** : après un remaniement, les questions d'un nouveau
 ministère étaient écartées de l'entraînement sans que rien ne le dise. La
-collecte prévient maintenant, et l'alerte `MinistereSansPortefeuille` sonne
+collecte prévient maintenant, et l'alerte `MinistereSansPerimetre` sonne
 (ticket #4, `docs/incidents/2026-12-remaniement.md`).
 
 ## La sécurité, la même dans les trois blocs

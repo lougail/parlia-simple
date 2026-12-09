@@ -1,8 +1,8 @@
-"""Bloc 2 — Proposer un portefeuille pour des questions encore sans réponse, à faire valider.
+"""Bloc 2 — Proposer un périmètre pour des questions encore sans réponse, à faire valider.
 
 Lancement :  uv run --env-file .env python -m bloc2_service_ia.etiqueter --nombre 10
 
-Le service d'IA propose un portefeuille pour les N questions écrites sans
+Le service d'IA propose un périmètre pour les N questions écrites sans
 réponse les plus récentes, qui n'ont pas encore de proposition. Chaque
 proposition est rangée dans la table proposition_service_ia, au statut « à
 valider ». Une personne la valide ou la refuse ensuite : valider.py.
@@ -23,7 +23,7 @@ from bloc2_service_ia.client_mistral import (
     ErreurServiceIA,
     ServiceInutilisable,
     bilan,
-    proposer_un_portefeuille,
+    proposer_un_perimetre,
 )
 from commun.base_de_donnees import connexion
 from commun.journal import configurer_le_journal
@@ -43,7 +43,7 @@ REQUETE_QUESTIONS_A_ETIQUETER = """
 
 # Le statut « à valider » et la date sont mis par la base (valeurs par défaut).
 REQUETE_RANGER = """
-    INSERT INTO proposition_service_ia (reference, portefeuille, modele, version_consigne)
+    INSERT INTO proposition_service_ia (reference, perimetre, modele, version_consigne)
     VALUES (%s, %s, %s, %s)
 """
 
@@ -54,21 +54,21 @@ def lire_les_questions_a_etiqueter(nombre: int) -> list[tuple[str, str, str | No
         return conn.execute(REQUETE_QUESTIONS_A_ETIQUETER, (nombre,)).fetchall()
 
 
-def ranger_la_proposition(reference: str, portefeuille: str) -> None:
+def ranger_la_proposition(reference: str, perimetre: str) -> None:
     """Range une proposition au statut « à valider », avec le modèle et la consigne utilisés."""
     with connexion() as conn:
         conn.execute(
             REQUETE_RANGER,
-            (reference, portefeuille, configuration.MODELE, configuration.VERSION_CONSIGNE),
+            (reference, perimetre, configuration.MODELE, configuration.VERSION_CONSIGNE),
         )
 
 
 def etiqueter(nombre: int) -> dict:
-    """Propose un portefeuille pour N questions, range les étiquettes, et rend le bilan."""
+    """Propose un périmètre pour N questions, range les étiquettes, et rend le bilan."""
     reponses, erreurs = [], 0
     for reference, titre, texte in lire_les_questions_a_etiqueter(nombre):
         try:
-            reponse = proposer_un_portefeuille(titre, texte, commande="etiqueter")
+            reponse = proposer_un_perimetre(titre, texte, commande="etiqueter")
         except ServiceInutilisable:
             raise
         except ErreurServiceIA as erreur:
@@ -76,8 +76,8 @@ def etiqueter(nombre: int) -> dict:
             erreurs += 1
             continue
         reponses.append(reponse)
-        if reponse.portefeuille is not None:  # seule une étiquette de la liste est rangée
-            ranger_la_proposition(reference, reponse.portefeuille)
+        if reponse.perimetre is not None:  # seule une étiquette de la liste est rangée
+            ranger_la_proposition(reference, reponse.perimetre)
         else:
             log.warning("%s : %s, rien n'est rangé", reference, reponse.statut)
     return bilan(reponses, erreurs)

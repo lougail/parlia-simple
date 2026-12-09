@@ -66,11 +66,11 @@ Quatre contrôles, avec leur seuil et son origine, écrits dans
 |---|---|---|
 | Assez d'exemples (questions écrites avec une réponse rattachée) | 1 000 au moins | Le fichier d'un an en donne environ 2 000 (1 983 le 8 décembre 2026), la base complète 36 000 |
 | Aucun titre vide | 0 | Une question sans titre n'a rien à apprendre au modèle |
-| Chaque ministère a un portefeuille | 0 ministère sans | Un nom absent de `perimetres.csv` fait disparaître ses questions de l'entraînement |
-| Assez de portefeuilles ont au moins 10 exemples | 20 au moins | Le fichier d'un an en donne 22 sur 24, la base complète 24 |
+| Chaque ministère a un périmètre | 0 ministère sans | Un nom absent de `perimetres.csv` fait disparaître ses questions de l'entraînement |
+| Assez de périmètres ont au moins 10 exemples | 20 au moins | Le fichier d'un an en donne 22 sur 24, la base complète 24 |
 
 Chaque problème est écrit dans le journal, par exemple
-`Données refusées : le ministère « … » n'a pas de portefeuille (perimetres.csv)`,
+`Données refusées : le ministère « … » n'a pas de périmètre (perimetres.csv)`,
 puis le script s'arrête avec le code 1.
 
 ### La validation du modèle (étape 7)

@@ -9,8 +9,8 @@ mauvais sans que personne le voie : mieux vaut s'arrêter avant.
 Quatre contrôles, chacun avec son seuil et son origine :
 1. assez d'exemples (questions écrites avec une réponse rattachée) ;
 2. aucun titre vide ;
-3. chaque ministère de la base est rattaché à un portefeuille ;
-4. assez de portefeuilles ont assez d'exemples pour être appris.
+3. chaque ministère de la base est rattaché à un périmètre ;
+4. assez de périmètres ont assez d'exemples pour être appris.
 
 Si un contrôle échoue, le script écrit chaque problème dans le journal et
 s'arrête avec le code 1 : la chaîne s'arrête, et le modèle n'est pas entraîné.
@@ -28,12 +28,12 @@ log = logging.getLogger("verifier_les_donnees")
 # Le fichier CSV d'un an donne environ 2 000 exemples (1 983 le 8 décembre 2026),
 # la base complète du Sénat environ 36 000. Sous 1 000, la collecte a mal tourné.
 MINIMUM_EXEMPLES = 1000
-# Avec le fichier CSV d'un an, 22 portefeuilles sur 24 ont au moins
+# Avec le fichier CSV d'un an, 22 périmètres sur 24 ont au moins
 # MINIMUM_PAR_PERIMETRE exemples ; avec la base complète, les 24.
 # Sous 20, le modèle ne saurait plus proposer une partie des ministères.
-MINIMUM_PORTEFEUILLES = 20
+MINIMUM_PERIMETRES = 20
 
-# Les exemples du modèle, par portefeuille : la même sélection que l'entraînement.
+# Les exemples du modèle, par périmètre : la même sélection que l'entraînement.
 REQUETE_EXEMPLES_PAR_PERIMETRE = """
     SELECT m.perimetre, count(*)
     FROM question AS q
@@ -48,9 +48,9 @@ REQUETE_MINISTERES_SANS_PERIMETRE = "SELECT nom FROM ministere WHERE perimetre I
 def lire_les_mesures() -> dict:
     """Lit dans la base ce qu'il faut pour les quatre contrôles.
 
-    Rend un dictionnaire : le nombre d'exemples par portefeuille
+    Rend un dictionnaire : le nombre d'exemples par périmètre
     (dict[str, int]), le nombre de titres vides (int), et les noms des
-    ministères sans portefeuille (list[str]).
+    ministères sans périmètre (list[str]).
     """
     with connexion() as conn:
         lignes = conn.execute(REQUETE_EXEMPLES_PAR_PERIMETRE).fetchall()
@@ -77,13 +77,13 @@ def trouver_les_problemes(mesures: dict) -> list[str]:
         problemes.append(f"{mesures['titres_vides']} questions ont un titre vide")
 
     for nom in mesures["ministeres_sans_perimetre"]:
-        problemes.append(f"le ministère « {nom} » n'a pas de portefeuille (perimetres.csv)")
+        problemes.append(f"le ministère « {nom} » n'a pas de périmètre (perimetres.csv)")
 
     assez = [p for p, nombre in par_perimetre.items() if nombre >= MINIMUM_PAR_PERIMETRE]
-    if len(assez) < MINIMUM_PORTEFEUILLES:
+    if len(assez) < MINIMUM_PERIMETRES:
         problemes.append(
-            f"{len(assez)} portefeuilles ont au moins {MINIMUM_PAR_PERIMETRE} exemples, "
-            f"il en faut au moins {MINIMUM_PORTEFEUILLES}"
+            f"{len(assez)} périmètres ont au moins {MINIMUM_PAR_PERIMETRE} exemples, "
+            f"il en faut au moins {MINIMUM_PERIMETRES}"
         )
     return problemes
 
@@ -94,7 +94,7 @@ def main() -> None:
     mesures = lire_les_mesures()
     par_perimetre = mesures["exemples_par_perimetre"]
     log.info(
-        "%s exemples, %s portefeuilles, dont %s avec au moins %s exemples",
+        "%s exemples, %s périmètres, dont %s avec au moins %s exemples",
         sum(par_perimetre.values()),
         len(par_perimetre),
         sum(nombre >= MINIMUM_PAR_PERIMETRE for nombre in par_perimetre.values()),

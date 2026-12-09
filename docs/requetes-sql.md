@@ -43,10 +43,10 @@ ORDER BY datejodepot, reference;
   la formule qui la contient (`bloc2_modele/preparer_texte.py`).
 - **Filtres** : les questions écrites (`QE`), celles que l'outil aide à
   adresser ; depuis 2017, car avant, les ministères ont trop changé pour entrer
-  dans les 24 portefeuilles d'aujourd'hui ; avec une référence, car c'est la
+  dans les 24 périmètres d'aujourd'hui ; avec une référence, car c'est la
   clé de la table `question`.
 - **Pas de jointure** : tout est dans `tam_questions`. Le rattachement d'un
-  ministère à son portefeuille se fait ensuite, dans la base de ParlIA.
+  ministère à son périmètre se fait ensuite, dans la base de ParlIA.
 - **Tri** : par date puis référence, un ordre stable d'une collecte à l'autre.
 - **Optimisation** :
   - la base du Sénat a un index sur `datejodepot` (`ixi_datejodepot`).
@@ -68,7 +68,7 @@ RETURNING id
 ```
 
 - Une seule requête fait trois choses : ajouter le ministère s'il est nouveau,
-  mettre à jour son portefeuille s'il existe déjà (après une mise à jour de
+  mettre à jour son périmètre s'il existe déjà (après une mise à jour de
   `perimetres.csv`), et rendre son identifiant.
 - `ON CONFLICT (nom)` s'appuie sur la contrainte `UNIQUE` de `nom` : un même
   nom n'est jamais rangé deux fois.
@@ -120,8 +120,8 @@ LIMIT %(limite)s
 
 - **Jointure** : `LEFT JOIN`, et pas `JOIN`, pour garder les questions qui
   n'ont pas encore de réponse (leur ministère de réponse est vide).
-- **Filtre facultatif** : sans portefeuille demandé, la première condition est
-  vraie et toutes les questions passent ; avec un portefeuille, seules les
+- **Filtre facultatif** : sans périmètre demandé, la première condition est
+  vraie et toutes les questions passent ; avec un périmètre, seules les
   siennes. Une seule requête pour les deux cas.
 - **Tri et limite** : les plus récentes d'abord, les dates vides à la fin ;
   20 par défaut, 100 au plus (contrôlé par FastAPI avant la requête).
@@ -159,7 +159,7 @@ WHERE q.nature = 'QE' AND m.perimetre IS NOT NULL
 - **Jointure** : `JOIN` (interne), cette fois : une question sans réponse n'a
   rien à apprendre au modèle, la jointure l'écarte.
 - **Filtres** : les questions écrites seulement (`QE`) : les questions orales,
-  venues du fichier CSV, ont un autre circuit. Un ministère sans portefeuille
+  venues du fichier CSV, ont un autre circuit. Un ministère sans périmètre
   (absent de `perimetres.csv`) n'a pas d'étiquette stable ; ses questions sont
   écartées.
 - **Pas de tri ni de limite** : l'entraînement lit tous les exemples, une fois.

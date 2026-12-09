@@ -3,7 +3,7 @@
 Un remaniement crée un ministère dont le nom n'est pas dans perimetres.csv.
 Avant le correctif, ses questions étaient ignorées en silence. Ces tests
 vérifient que la collecte le dit, que l'API de données publie le nombre de
-ministères sans portefeuille pour Prometheus, et que l'alerte existe.
+ministères sans périmètre pour Prometheus, et que l'alerte existe.
 """
 
 import math
@@ -70,7 +70,7 @@ def test_ministeres_inconnus_d_un_tableau_vide():
     assert collecte.ministeres_inconnus(vide, {}) == []
 
 
-def test_la_collecte_previent_quand_un_ministere_n_a_pas_de_portefeuille(monkeypatch, caplog):
+def test_la_collecte_previent_quand_un_ministere_n_a_pas_de_perimetre(monkeypatch, caplog):
     monkeypatch.setattr(collecte, "connexion", FausseConnexion)
     with caplog.at_level("WARNING"):
         collecte.charger(une_question(NOUVEAU_NOM))
@@ -85,7 +85,7 @@ def test_la_collecte_se_tait_quand_tout_est_rattache(monkeypatch, caplog):
     assert caplog.text == ""
 
 
-def test_l_api_de_donnees_publie_le_nombre_de_ministeres_sans_portefeuille(monkeypatch):
+def test_l_api_de_donnees_publie_le_nombre_de_ministeres_sans_perimetre(monkeypatch):
     monkeypatch.setattr(api_donnees, "connexion", lambda: FausseConnexion(valeur=2))
     texte = TestClient(api_donnees.app).get("/metrics").text
     assert "parlia_ministeres_sans_perimetre 2.0" in texte
@@ -98,7 +98,7 @@ def test_sans_base_la_mesure_est_inconnue_et_metrics_repond(monkeypatch, caplog)
     monkeypatch.setattr(api_donnees, "connexion", panne)
     with caplog.at_level("ERROR", logger="api_donnees"):
         assert math.isnan(api_donnees.compter_les_ministeres_sans_perimetre())
-    assert "nombre de ministères sans portefeuille inconnu" in caplog.text
+    assert "nombre de ministères sans périmètre inconnu" in caplog.text
     assert TestClient(api_donnees.app).get("/metrics").status_code == 200
 
 
@@ -107,5 +107,5 @@ def test_la_regle_d_alerte_existe():
     # docs/executions/2026-12-08-incident-remaniement.md
     racine = Path(__file__).parent.parent
     regles = (racine / "monitoring" / "alertes.yml").read_text(encoding="utf-8")
-    assert "alert: MinistereSansPortefeuille" in regles
+    assert "alert: MinistereSansPerimetre" in regles
     assert "parlia_ministeres_sans_perimetre > 0" in regles

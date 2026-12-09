@@ -16,7 +16,7 @@ indiquée.
 | `up` | Prometheus lui-même | 1 si le service répond, 0 sinon | `ServiceArrete` (critique) | `== 0` pendant 1 minute | Un service arrêté ne rend plus rien : une minute laisse passer un redémarrage normal. |
 | `http_requests_total{status="5xx"}` | les trois services | le nombre de réponses en erreur serveur | `ErreursServeur` (haute) | plus de 0 par seconde sur 5 minutes, pendant 2 minutes | Une erreur 5xx veut dire qu'un service ne peut pas répondre (plantage, base ou modèle indisponible) : aucune n'est normale. |
 | `parlia_confiance` (histogramme) | l'API du modèle | le score du premier ministère proposé | `ConfianceDuModeleBasse` (moyenne) | score moyen sur 1 heure `< 0,20` pendant 10 minutes | Mesuré sur le jeu de test : 0,438 avec le texte, 0,306 avec le titre seul. L'application accepte un titre seul, donc le seuil reste en dessous (`docs/executions/2026-12-08-base-senat-et-modele.md`). |
-| `parlia_ministeres_sans_perimetre` | l'API de données | le nombre de ministères de la base sans portefeuille (`perimetre` vide) : leur nom manquait dans `perimetres.csv` à la dernière collecte | `MinistereSansPortefeuille` (moyenne) | `> 0` pendant 1 minute | Un seul ministère sans portefeuille suffit à perdre ses questions à l'entraînement : c'est l'incident du remaniement (`docs/incidents/2026-12-remaniement.md`). |
+| `parlia_ministeres_sans_perimetre` | l'API de données | le nombre de ministères de la base sans périmètre (`perimetre` vide) : leur nom manquait dans `perimetres.csv` à la dernière collecte | `MinistereSansPerimetre` (moyenne) | `> 0` pendant 1 minute | Un seul ministère sans périmètre suffit à perdre ses questions à l'entraînement : c'est l'incident du remaniement (`docs/incidents/2026-12-remaniement.md`). |
 
 Deux autres mesures servent au tableau de bord, sans alerte :
 
@@ -85,9 +85,9 @@ Pour changer un seuil : modifier `alertes.yml`, puis `docker compose restart pro
 - Voir les courbes : Grafana, dossier « ParlIA », tableau « ParlIA · surveillance ».
   Il montre les services en marche, les requêtes par seconde, le temps de
   réponse, les erreurs 5xx, le score moyen du modèle, les prédictions par
-  ministère et les ministères sans portefeuille.
+  ministère et les ministères sans périmètre.
 
-Essai du 8 décembre 2026 : l'alerte `MinistereSansPortefeuille` a été
+Essai du 8 décembre 2026 : l'alerte `MinistereSansPerimetre` a été
 déclenchée dans un Prometheus jetable, la capture est dans
 `docs/executions/2026-12-08-incident-remaniement.md`.
 
@@ -99,17 +99,17 @@ jamais avec `print`. `commun/journal.py` donne à tous le même format :
 l'heure, le niveau, le nom du service ou du script, le message.
 
 ```
-2026-12-08 10:15:02,777 WARNING collecte 1 ministère(s) sans portefeuille, à ajouter dans perimetres.csv : Santé, solidarités et territoires
+2026-12-08 10:15:02,777 WARNING collecte 1 ministère(s) sans périmètre, à ajouter dans perimetres.csv : Santé, solidarités et territoires
 ```
 
 | Service | Nom dans le journal | Ce qu'il écrit |
 |---|---|---|
-| API de données | `api_donnees` | le démarrage ; une base injoignable (la route reçoit 503) ; une base injoignable quand Prometheus lit `/metrics` (nombre de ministères sans portefeuille inconnu) |
+| API de données | `api_donnees` | le démarrage ; une base injoignable (la route reçoit 503) ; une base injoignable quand Prometheus lit `/metrics` (nombre de ministères sans périmètre inconnu) |
 | API du modèle | `api_modele` | le modèle chargé ou absent ; chaque prédiction (ministère et score) ; une prédiction impossible |
 | Application | `application` | le démarrage ; une base injoignable (503) ; une API du modèle en erreur ; une connexion refusée (mot de passe faux, ou email bloqué) |
 | Sécurité, dans les deux API | `securite` | une demande de jeton refusée (mot de passe faux, ou nom bloqué) |
 | Blocage, dans les trois services | `blocage` | le début d'un blocage de 15 minutes, au cinquième échec d'affilée |
-| Collecte | `collecte`, `collecte_base_senat` | chaque étape ; les ministères sans portefeuille ; une panne du réseau ou de la base |
+| Collecte | `collecte`, `collecte_base_senat` | chaque étape ; les ministères sans périmètre ; une panne du réseau ou de la base |
 
 Ce que le journal n'écrit jamais : le titre ou le texte d'une question, une
 adresse e-mail, un nom d'utilisateur, un mot de passe ou un jeton. Quand la

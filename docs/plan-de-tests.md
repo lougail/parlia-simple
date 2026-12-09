@@ -34,7 +34,7 @@ Les tests d'intégration portent la marque `integration` et ne tournent que si
 | `tests/test_base_de_donnees.py` | La connexion à la base | L'adresse lue dans l'environnement, le délai de 3 secondes | Unitaire | 2 |
 | `tests/test_chaine_du_modele.py` | Les deux gardes de la chaîne du modèle | Le contrôle des données avant l'entraînement, la validation du score après | Unitaire et simulé | 19 |
 | `tests/test_client_api_modele.py` | L'appel de l'application à l'API du modèle | `POST /token` puis `POST /predire`, avec le jeton ; réseau en panne ; mauvais mot de passe ; vingt jetons de suite pendant qu'un intrus se bloque | Simulé : les appels HTTP sont remplacés | 5 |
-| `tests/test_collecte.py` | La collecte du fichier CSV | L'API de data.gouv.fr, le téléchargement, le nettoyage, les portefeuilles | Simulé : le réseau est remplacé | 11 |
+| `tests/test_collecte.py` | La collecte du fichier CSV | L'API de data.gouv.fr, le téléchargement, le nettoyage, les périmètres | Simulé : le réseau est remplacé | 11 |
 | `tests/test_collecte_base_senat.py` | La troisième source | La requête (sans l'auteur), la lecture par lots, la lecture seule, les erreurs | Simulé : les connexions sont remplacées | 10 |
 | `tests/test_journaux.py` | Les journaux des trois services | Ce qu'ils écrivent, et jamais un titre, un email ou un nom essayé ; les connexions refusées et les blocages | Simulé | 9 |
 | `tests/test_modele.py` | Le modèle et son API | Entraînement, scores, `/predire`, `/token` et son blocage, `/sante`, `/metrics` | Unitaire, sur un petit modèle entraîné dans le test | 17 |
@@ -83,7 +83,7 @@ mesuré à part sur les vraies données (`docs/executions/2026-12-08-base-senat-
 
 | Cas | Partie visée | Ce qu'il vérifie |
 |---|---|---|
-| `test_garder_les_perimetres_frequents` | Données d'entraînement | Un portefeuille trop rare est écarté |
+| `test_garder_les_perimetres_frequents` | Données d'entraînement | Un périmètre trop rare est écarté |
 | `test_entrainer_et_evaluer_rend_des_scores_entre_0_et_1` | Évaluation | Les scores sont entre 0 et 1 ; 80/20 couvre tous les exemples |
 | `test_lire_les_exemples_prepare_le_titre_et_le_texte` | Lecture en base | Le texte est préparé comme à la prédiction |
 | `test_entrainer_sur_une_base_vide_s_arrete_avec_un_message` | Cas limite | Base vide : arrêt avec un message clair |
@@ -111,8 +111,8 @@ mesures et des scores inventés ; la base est simulée.
 | `test_des_donnees_valides_ne_donnent_aucun_probleme` | De bonnes données passent |
 | `test_trop_peu_d_exemples`, `test_une_base_vide` | Moins de 1 000 exemples, ou aucun : refusé |
 | `test_un_titre_vide` | Un titre vide est signalé |
-| `test_un_ministere_sans_portefeuille_est_nomme` | Le ministère est nommé dans le message |
-| `test_trop_peu_de_portefeuilles_ont_assez_d_exemples` | Moins de 20 portefeuilles assez fournis : refusé |
+| `test_un_ministere_sans_perimetre_est_nomme` | Le ministère est nommé dans le message |
+| `test_trop_peu_de_perimetres_ont_assez_d_exemples` | Moins de 20 périmètres assez fournis : refusé |
 | `test_main_s_arrete_quand_les_donnees_sont_mauvaises`, `test_main_passe_quand_les_donnees_sont_bonnes` | Le script arrête la chaîne, ou la laisse passer |
 | `test_le_controle_compte_les_memes_exemples_que_l_entrainement` | Le contrôle et l'entraînement lisent les mêmes lignes |
 | `test_le_modele_au_seuil_est_accepte`, `test_le_modele_sous_le_seuil_est_refuse` | Le seuil de 0,65 dans les trois propositions |
@@ -327,7 +327,7 @@ Le 8 décembre 2026, avec une base jetable (`docs/executions/2026-12-08-tests.md
 - **Deux avertissements**, retirés de la sortie gardée : l'un vient de
   Starlette, qui annonce un changement de son client de test ; l'autre de
   scikit-learn, qui signale que « le bon dans les trois » vaut toujours 1
-  quand il n'y a que trois portefeuilles, ce que le test vérifie justement.
+  quand il n'y a que trois périmètres, ce que le test vérifie justement.
 
 Ce que les tests ne prouvent pas : la qualité du modèle sur les vraies
 questions. Elle se mesure à part, sur 20 % des questions gardées pour

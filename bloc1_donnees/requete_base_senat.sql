@@ -28,13 +28,13 @@
 --   - natquecod = 'QE' : les questions écrites, celles que l'application aide
 --     à adresser. Les questions orales ont un autre circuit ;
 --   - datejodepot >= 2017 : les gouvernements depuis 2017. Plus loin, les
---     ministères ont trop changé pour être rangés dans les 24 portefeuilles
+--     ministères ont trop changé pour être rangés dans les 24 périmètres
 --     d'aujourd'hui ;
 --   - reference IS NOT NULL : sans référence, une question ne peut pas être
 --     rangée dans la base (c'est sa clé primaire).
 --
 -- Pas de jointure : tout ce qu'il faut est dans tam_questions. Le rattachement
--- des ministères à un portefeuille se fait ensuite, dans la base de ParlIA,
+-- des ministères à un périmètre se fait ensuite, dans la base de ParlIA,
 -- avec perimetres.csv.
 --
 -- Optimisation : la base du Sénat a déjà un index sur datejodepot

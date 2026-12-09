@@ -8,9 +8,9 @@ from bloc2_modele import entrainer, valider_le_modele, verifier_les_donnees
 
 
 def bonnes_mesures() -> dict:
-    """Des mesures qui passent les quatre contrôles : 22 portefeuilles de 100 exemples."""
+    """Des mesures qui passent les quatre contrôles : 22 périmètres de 100 exemples."""
     return {
-        "exemples_par_perimetre": {f"Portefeuille {i}": 100 for i in range(22)},
+        "exemples_par_perimetre": {f"Périmètre {i}": 100 for i in range(22)},
         "titres_vides": 0,
         "ministeres_sans_perimetre": [],
     }
@@ -22,7 +22,7 @@ def test_des_donnees_valides_ne_donnent_aucun_probleme():
 
 def test_trop_peu_d_exemples():
     mesures = bonnes_mesures()
-    mesures["exemples_par_perimetre"] = {f"Portefeuille {i}": 40 for i in range(22)}  # 880
+    mesures["exemples_par_perimetre"] = {f"Périmètre {i}": 40 for i in range(22)}  # 880
     problemes = verifier_les_donnees.trouver_les_problemes(mesures)
     assert problemes == ["880 exemples, il en faut au moins 1000"]
 
@@ -31,7 +31,7 @@ def test_une_base_vide():
     mesures = bonnes_mesures()
     mesures["exemples_par_perimetre"] = {}
     problemes = verifier_les_donnees.trouver_les_problemes(mesures)
-    assert len(problemes) == 2  # pas assez d'exemples, pas assez de portefeuilles
+    assert len(problemes) == 2  # pas assez d'exemples, pas assez de périmètres
 
 
 def test_un_titre_vide():
@@ -40,22 +40,20 @@ def test_un_titre_vide():
     assert verifier_les_donnees.trouver_les_problemes(mesures) == ["3 questions ont un titre vide"]
 
 
-def test_un_ministere_sans_portefeuille_est_nomme():
+def test_un_ministere_sans_perimetre_est_nomme():
     mesures = bonnes_mesures()
     mesures["ministeres_sans_perimetre"] = ["Ministère inventé"]
     problemes = verifier_les_donnees.trouver_les_problemes(mesures)
-    assert problemes == [
-        "le ministère « Ministère inventé » n'a pas de portefeuille (perimetres.csv)"
-    ]
+    assert problemes == ["le ministère « Ministère inventé » n'a pas de périmètre (perimetres.csv)"]
 
 
-def test_trop_peu_de_portefeuilles_ont_assez_d_exemples():
+def test_trop_peu_de_perimetres_ont_assez_d_exemples():
     mesures = bonnes_mesures()
-    # 19 portefeuilles de 100 exemples, et 3 qui n'en ont que 5 : 19 < 20.
+    # 19 périmètres de 100 exemples, et 3 qui n'en ont que 5 : 19 < 20.
     mesures["exemples_par_perimetre"] = {f"Grand {i}": 100 for i in range(19)}
     mesures["exemples_par_perimetre"].update({f"Petit {i}": 5 for i in range(3)})
     problemes = verifier_les_donnees.trouver_les_problemes(mesures)
-    assert problemes == ["19 portefeuilles ont au moins 10 exemples, il en faut au moins 20"]
+    assert problemes == ["19 périmètres ont au moins 10 exemples, il en faut au moins 20"]
 
 
 def test_main_s_arrete_quand_les_donnees_sont_mauvaises(monkeypatch):

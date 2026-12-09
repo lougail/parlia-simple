@@ -82,7 +82,7 @@
     {
       "id": 7,
       "type": "stat",
-      "title": "Données : ministères sans portefeuille (0 attendu)",
+      "title": "Données : ministères sans périmètre (0 attendu)",
       "gridPos": { "x": 0, "y": 21, "w": 12, "h": 5 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "targets": [

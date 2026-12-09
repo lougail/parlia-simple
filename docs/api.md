@@ -154,14 +154,14 @@ Elle sert les questions du Sénat rangées dans la base : les questions écrites
 |---|---|---|---|
 | `GET /sante` | non | aucun | 200 `{"statut": "ok"}` |
 | `POST /token` | non | formulaire `username`, `password` | 200 le jeton ; 401 ; 429 après cinq échecs d'affilée, avec `Retry-After` ; 422 si un champ manque |
-| `GET /questions` | oui | `limite` : de 1 à 100, 20 par défaut ; `perimetre` : un portefeuille, par exemple `Intérieur`, facultatif | 200 une liste de questions ; 401 ; 422 si `limite` sort de 1 à 100 ; 503 si la base ne répond pas |
+| `GET /questions` | oui | `limite` : de 1 à 100, 20 par défaut ; `perimetre` : un périmètre, par exemple `Intérieur`, facultatif | 200 une liste de questions ; 401 ; 422 si `limite` sort de 1 à 100 ; 503 si la base ne répond pas |
 | `GET /questions/{reference}` | oui | `reference` dans l'adresse, par exemple `SEQ26111083G` | 200 une question ; 401 ; 404 « Question introuvable » ; 503 |
 | `GET /metrics` | non | aucun | 200 les mesures pour Prometheus, en texte |
 
 `GET /questions` rend les questions les plus récentes d'abord. Chaque
 question a cinq champs : `reference`, `titre`, `date_publication`,
 `ministere_reponse` (le nom du ministère qui a répondu) et `perimetre` (son
-portefeuille). `GET /questions/{reference}` en rend trois de plus : `nature`
+périmètre). `GET /questions/{reference}` en rend trois de plus : `nature`
 (QE pour une question écrite), `url` (la page du Sénat) et `ministere_depot`.
 Le texte de la question n'est rendu par aucune route.
 
@@ -196,7 +196,7 @@ curl -s "http://localhost:8000/questions?limite=2&perimetre=Int%C3%A9rieur" -H "
 
 ## L'API du modèle
 
-Elle reçoit une question et rend les trois portefeuilles les plus probables.
+Elle reçoit une question et rend les trois périmètres les plus probables.
 
 | Méthode et route | Jeton | Paramètres | Réponses |
 |---|---|---|---|
@@ -244,7 +244,7 @@ format OpenAPI que les deux API.
 | `GET /metrics` | non | aucun | 200 les mesures |
 
 Après `POST /`, seul le titre est gardé dans l'historique, avec le premier
-portefeuille proposé et son score. Si l'API du modèle ne répond pas, la page
+périmètre proposé et son score. Si l'API du modèle ne répond pas, la page
 affiche « Le service de proposition est indisponible. Réessayez dans un instant. »
 
 Exemple réel, la connexion :

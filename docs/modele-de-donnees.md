@@ -21,9 +21,9 @@ PostgreSQL.
 
 | Entité | Ce qu'elle représente | Identifiant | Propriétés |
 |---|---|---|---|
-| MINISTERE | Un ministère, sous le nom publié par le Sénat | id | nom, perimetre (le portefeuille stable, par exemple « Intérieur ») |
+| MINISTERE | Un ministère, sous le nom publié par le Sénat | id | nom, perimetre (le périmètre stable, par exemple « Intérieur ») |
 | QUESTION | Une question parlementaire publiée par le Sénat | reference (par exemple SEQ26111083G) | titre, nature, date_publication, url, texte |
-| PROPOSITION_SERVICE_IA | Le portefeuille que le service d'IA propose pour une question écrite sans réponse, et la décision de la personne qui la relit | id | portefeuille, modele, version_consigne, propose_le, statut (« à valider », « validée » ou « refusée »), decide_le |
+| PROPOSITION_SERVICE_IA | Le périmètre que le service d'IA propose pour une question écrite sans réponse, et la décision de la personne qui la relit | id | perimetre, modele, version_consigne, propose_le, statut (« à valider », « validée » ou « refusée »), decide_le |
 | UTILISATEUR | Un compte de l'application | id | email, mot_de_passe_hache |
 | PREDICTION | Une question posée dans l'application, et le premier ministère proposé | id | titre, perimetre_propose, score, cree_le |
 
@@ -61,7 +61,7 @@ flowchart LR
     MINISTERE["<b>MINISTERE</b><br><u>id</u><br>nom<br>perimetre"]
     DEPOSER(["DÉPOSER"])
     REPONDRE(["RÉPONDRE"])
-    PROPOSITION["<b>PROPOSITION_SERVICE_IA</b><br><u>id</u><br>portefeuille<br>modele<br>version_consigne<br>propose_le<br>statut<br>decide_le"]
+    PROPOSITION["<b>PROPOSITION_SERVICE_IA</b><br><u>id</u><br>perimetre<br>modele<br>version_consigne<br>propose_le<br>statut<br>decide_le"]
     CONCERNER(["CONCERNER"])
     UTILISATEUR["<b>UTILISATEUR</b><br><u>id</u><br>email<br>mot_de_passe_hache"]
     PREDICTION["<b>PREDICTION</b><br><u>id</u><br>titre<br>perimetre_propose<br>score<br>cree_le"]
@@ -88,16 +88,16 @@ des questions et celui de l'application, ne sont pas reliés entre eux.
 
 ### Les choix de modélisation
 
-- **Le portefeuille est une propriété de MINISTERE, pas une entité.** Il
+- **Le périmètre est une propriété de MINISTERE, pas une entité.** Un périmètre est un ministère d'aujourd'hui avec tous ses anciens noms. Il
   n'a pas d'autre propriété que son nom, et il vient de `perimetres.csv`, qui
-  range les 195 noms de ministères connus depuis 2017 dans 24 portefeuilles.
-  Un portefeuille vide veut dire que le nom manque dans `perimetres.csv`
+  range les 195 noms de ministères connus depuis 2017 dans 24 périmètres.
+  Un périmètre vide veut dire que le nom manque dans `perimetres.csv`
   (l'incident du remaniement, `docs/incidents/2026-12-remaniement.md`).
 - **PREDICTION n'est reliée ni à QUESTION ni à MINISTERE.** La question posée
   dans l'application n'est pas encore publiée : elle n'a pas de référence. Le
-  portefeuille proposé est gardé en texte, tel que le modèle l'a rendu.
+  périmètre proposé est gardé en texte, tel que le modèle l'a rendu.
 - **PROPOSITION_SERVICE_IA n'est pas reliée à MINISTERE.** Le service propose
-  un portefeuille, pas un ministère : il est gardé en texte, comme dans
+  un périmètre, pas un ministère : il est gardé en texte, comme dans
   PREDICTION. La personne qui décide n'est pas gardée non plus : seulement la
   décision et sa date.
 - **L'auteur de la question n'est pas une entité.** Le projet ne le collecte
@@ -124,7 +124,7 @@ Notation : la clé primaire est soulignée, une clé étrangère commence par `#
 - **QUESTION** (<u>reference</u>, titre, nature, date_publication, #ministere_depot_id, #ministere_reponse_id, url, texte)
   - `ministere_depot_id` renvoie à MINISTERE.id (DÉPOSER), facultative
   - `ministere_reponse_id` renvoie à MINISTERE.id (RÉPONDRE), facultative
-- **PROPOSITION_SERVICE_IA** (<u>id</u>, #reference, portefeuille, modele, version_consigne, propose_le, statut, decide_le)
+- **PROPOSITION_SERVICE_IA** (<u>id</u>, #reference, perimetre, modele, version_consigne, propose_le, statut, decide_le)
   - `reference` renvoie à QUESTION.reference (CONCERNER), obligatoire et unique
 - **UTILISATEUR** (<u>id</u>, email, mot_de_passe_hache)
 - **PREDICTION** (<u>id</u>, #utilisateur_id, titre, perimetre_propose, score, cree_le)
@@ -151,7 +151,7 @@ Ce que PostgreSQL crée, vérifié contre les deux fichiers SQL le 8 décembre 2
 | question | texte | TEXT | facultatif ; vide pour les questions venues du seul fichier CSV |
 | proposition_service_ia | id | SERIAL | clé primaire |
 | proposition_service_ia | reference | TEXT | obligatoire, unique ; clé étrangère vers `question (reference)` |
-| proposition_service_ia | portefeuille | TEXT | obligatoire ; un des 24 portefeuilles de `perimetres.csv` |
+| proposition_service_ia | perimetre | TEXT | obligatoire ; un des 24 périmètres de `perimetres.csv` |
 | proposition_service_ia | modele | TEXT | obligatoire ; par exemple `mistral-small-2603` |
 | proposition_service_ia | version_consigne | TEXT | obligatoire ; par exemple `consigne-v1` |
 | proposition_service_ia | propose_le | TIMESTAMPTZ | obligatoire ; `now()` par défaut |
@@ -165,8 +165,8 @@ La clé étrangère de `proposition_service_ia` n'a pas de `ON DELETE CASCADE` :
 PostgreSQL refuse d'effacer une question qui a une proposition, tant que la
 proposition n'est pas effacée d'abord (`docs/rgpd.md`, procédure 5 ; essai
 dans `docs/executions/2026-12-08-corrections-bloc1.md`). La liste des 24
-portefeuilles n'est pas une contrainte de la base : c'est le code qui ne range
-qu'un portefeuille de la liste (`bloc2_service_ia/client_mistral.py`,
+périmètres n'est pas une contrainte de la base : c'est le code qui ne range
+qu'un périmètre de la liste (`bloc2_service_ia/client_mistral.py`,
 `classer()`).
 
 ### `bloc3_application/schema_application.sql`
