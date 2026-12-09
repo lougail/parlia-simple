@@ -5,12 +5,15 @@ avec « docker compose up -d db »). Sinon, pytest les saute.
 """
 
 import os
+import zipfile
 from pathlib import Path
 
 import pandas as pd
+import psycopg
 import pytest
+from psycopg import conninfo
 
-from bloc1_donnees import api_donnees, collecte, collecte_base_senat
+from bloc1_donnees import api_donnees, collecte, collecte_base_senat, mettre_a_jour_base_senat
 from bloc2_modele import verifier_les_donnees
 from bloc3_application import app as application
 from bloc3_application import comptes, tri_des_donnees
@@ -245,6 +248,81 @@ def test_lire_les_mesures_du_controle_des_donnees(base_propre, fausse_base_du_se
     finally:
         with connexion() as conn:
             conn.execute("DELETE FROM ministere WHERE nom = 'Ministère inventé pour le contrôle'")
+
+
+def adresse_de_la_copie_d_essai() -> str:
+    """L'adresse d'une base à part, sur le même serveur que DATABASE_URL."""
+    return conninfo.make_conninfo(os.environ["DATABASE_URL"], dbname="senat_source_essai")
+
+
+def la_base_existe(nom: str) -> bool:
+    """Vrai si le serveur a une base de ce nom."""
+    with connexion() as conn:
+        return (
+            conn.execute("SELECT 1 FROM pg_database WHERE datname = %s", (nom,)).fetchone()
+            is not None
+        )
+
+
+def test_mettre_a_jour_cree_restaure_collecte_puis_efface_la_copie(base_propre, monkeypatch):
+    url_source = adresse_de_la_copie_d_essai()
+
+    def fausse_archive(url, dossier):
+        archive = dossier / "questions.zip"
+        with zipfile.ZipFile(archive, "w") as contenu:
+            contenu.writestr("questions.sql", "-- un dump d'essai")
+        return archive
+
+    def fausse_restauration(dump, utilisateur, nom_base):
+        # La vraie passe par psql dans le conteneur ; ici, la même table en SQL.
+        assert la_base_existe(nom_base)
+        with psycopg.connect(url_source) as conn:
+            conn.execute("CREATE SCHEMA questions")
+            conn.execute(
+                """
+                CREATE TABLE questions.tam_questions (
+                    reference TEXT, titre TEXT, txtque TEXT, natquecod TEXT,
+                    datejodepot TIMESTAMP, mindepotlib TEXT, minreplib1 TEXT,
+                    refquerappelee TEXT
+                )
+                """
+            )
+            conn.execute(
+                """
+                INSERT INTO questions.tam_questions VALUES
+                ('SEQTEST1', 'Gare fermée', 'Un texte', 'QE', '2099-01-03',
+                 'Transports', 'Transports', NULL)
+                """
+            )
+
+    monkeypatch.setattr(mettre_a_jour_base_senat, "telecharger_l_archive", fausse_archive)
+    monkeypatch.setattr(mettre_a_jour_base_senat, "restaurer", fausse_restauration)
+    total = mettre_a_jour_base_senat.mettre_a_jour(
+        "http://essai/questions.zip", os.environ["DATABASE_URL"], url_source
+    )
+    assert total == 1
+    assert api_donnees.lire_une_question("SEQTEST1")["perimetre"] == "Transports"
+    assert not la_base_existe("senat_source_essai")  # la copie est effacée
+
+
+def test_une_restauration_vide_est_refusee_et_la_copie_effacee(base_propre, monkeypatch):
+    url_source = adresse_de_la_copie_d_essai()
+
+    def fausse_archive(url, dossier):
+        archive = dossier / "questions.zip"
+        with zipfile.ZipFile(archive, "w") as contenu:
+            contenu.writestr("questions.sql", "-- un dump vide")
+        return archive
+
+    monkeypatch.setattr(mettre_a_jour_base_senat, "telecharger_l_archive", fausse_archive)
+    monkeypatch.setattr(mettre_a_jour_base_senat, "restaurer", lambda *args: None)
+    avant = compter_les_questions()
+    with pytest.raises(mettre_a_jour_base_senat.MiseAJourImpossible, match="incomplète"):
+        mettre_a_jour_base_senat.mettre_a_jour(
+            "http://essai/questions.zip", os.environ["DATABASE_URL"], url_source
+        )
+    assert compter_les_questions() == avant  # la base du projet n'est pas touchée
+    assert not la_base_existe("senat_source_essai")
 
 
 @pytest.fixture

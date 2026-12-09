@@ -261,27 +261,21 @@ Une base créée avant la troisième source n'a pas la colonne `texte` : rejouer
 docker compose exec -T db psql -U parlia -d parlia < bloc1_donnees/schema.sql
 ```
 
-La troisième source, la base complète du Sénat. Une fois : télécharger
-`questions.zip` sur [data.senat.fr](https://data.senat.fr/la-base-questions/),
-le décompresser, puis le restaurer dans une base à part (le détail est dans
-`docs/collecte-et-nettoyage.md`).
+La troisième source, la base complète du Sénat. Une seule commande la
+télécharge (285 Mo), la restaure dans une base à part (`senat_source`) par
+`psql` dans le conteneur `db`, lance la collecte des questions écrites depuis
+2017 avec leur texte, puis efface la copie et les fichiers téléchargés : ils
+contiennent le nom et le groupe politique des sénateurs. La base `db` doit
+tourner. Compter quelques minutes.
 
 ```bash
-docker compose exec -T db psql -U parlia -d parlia -c "CREATE ROLE opendata" -c "CREATE DATABASE senat_source"
+uv run --env-file .env python -m bloc1_donnees.mettre_a_jour_base_senat
 ```
 
-```bash
-docker compose exec -T db psql -U parlia -d senat_source -q < questions.sql
-```
-
-Deux erreurs `role "postgres" does not exist` s'affichent à la fin : elles
-viennent de droits donnés à un rôle absent et ne changent rien aux données.
-
-Puis la collecte, qui range les questions écrites depuis 2017 avec leur texte :
-
-```bash
-uv run --env-file .env python -m bloc1_donnees.collecte_base_senat
-```
+L'adresse du fichier se règle par la variable `URL_DUMP_SENAT` ; sans elle,
+c'est celle du Sénat. Si le téléchargement ou la restauration échoue, la base du
+projet n'est pas touchée, et la commande sort avec le code 1. Le détail :
+`docs/collecte-et-nettoyage.md`.
 
 Les deux autres sources, après, car le fichier est plus récent que le dump :
 l'API de data.gouv.fr, puis le fichier CSV.
