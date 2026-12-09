@@ -147,9 +147,11 @@ def test_vingt_essais_faux_en_meme_temps_ne_donnent_que_cinq_verifications():
     assert codes.count(429) == 15
 
 
-def test_une_memoire_pleine_repond_429_au_nouveau_venu(horloge, monkeypatch):
+def test_une_memoire_pleine_de_blocages_repond_429_au_nouveau_venu(horloge, monkeypatch):
     monkeypatch.setattr(blocage, "COUPLES_AU_PLUS", 1)
-    assert intrus.post("/token", data=FAUX).status_code == 401  # la mémoire est pleine
+    for _ in range(5):
+        assert intrus.post("/token", data=FAUX).status_code == 401
+    # La mémoire ne tient plus qu'un blocage en cours : le nouveau venu attend.
     reponse = client.post("/token", data=BON)
     assert reponse.status_code == 429
     assert reponse.headers["Retry-After"] == "900"
