@@ -209,9 +209,10 @@ Chaque API refuse un appel sans jeton JWT (`commun/securite.py`) :
 4. l'API vérifie la signature et la date avant de répondre. Sinon : 401.
 
 Après cinq mots de passe faux d'affilée pour un même identifiant (le nom
-envoyé à `POST /token`, l'email envoyé à la page de connexion), tout essai est
-refusé pendant 15 minutes, même avec le bon mot de passe, et chaque échec est
-noté dans le journal (`commun/blocage.py`).
+envoyé à `POST /token`, l'email envoyé à la page de connexion), depuis une
+même adresse, tout essai de cette adresse est refusé pendant 15 minutes, même
+avec le bon mot de passe, et chaque échec est noté dans le journal
+(`commun/blocage.py`).
 
 Les secrets sont dans le fichier `.env`, jamais dans le code ni dans Git.
 Les ports ne sont ouverts qu'à cet ordinateur (`127.0.0.1`).
@@ -352,7 +353,8 @@ code du modèle ou `perimetres.csv` change. Le détail : `docs/chaine-du-modele.
   son score (94 sur 100 dans les trois) est plus haut que celui des douze
   derniers mois (92 sur 100), mesuré dans le notebook.
 - Les alertes s'affichent dans Prometheus, sans envoi de message.
-- Le blocage des connexions compte les échecs dans la mémoire de chaque
-  service : il repart de zéro quand le service redémarre.
+- Le blocage des connexions compte les essais dans la mémoire de chaque
+  service : il repart de zéro quand le service redémarre. Et il dépend de
+  l'adresse de l'appelant : un intrus qui change d'adresse recommence à zéro.
 - Après un nouvel entraînement, l'API du modèle doit être redémarrée :
   `docker compose restart api-modele`.

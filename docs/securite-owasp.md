@@ -28,18 +28,19 @@ vraies requêtes, lancées le 8 décembre 2026 sur une pile jetable (une base et
 des ports à part) : `docs/executions/2026-12-08-owasp.md`. Chaque section de
 ce fichier porte le même nom que le risque (« API1 », « A05 »…). Le blocage
 des connexions, ajouté après la revue, a son propre essai :
-`docs/executions/2026-12-08-blocage-des-connexions.md`, appelé plus bas
+`docs/executions/2026-12-09-blocage-des-connexions.md`, appelé plus bas
 « essai du blocage ».
 
 ## Le résultat en bref
 
 La revue n'a trouvé aucune faille grave. Elle a listé neuf limites connues.
 La plus importante était que ni les API ni l'application ne bloquaient après
-plusieurs mots de passe faux. Elle a été traitée le même jour, avec le
-journal des échecs de connexion : après cinq mots de passe faux d'affilée,
-l'identifiant est bloqué 15 minutes, et chaque échec écrit une ligne dans le
-journal (`commun/blocage.py`). Il reste sept limites de la revue, et les
-quatre limites du blocage lui-même, listées à la fin.
+plusieurs mots de passe faux. Elle a été traitée le lendemain, avec le
+journal des échecs de connexion : après cinq mots de passe faux d'affilée
+pour un même identifiant, depuis une même adresse, la connexion est bloquée
+15 minutes, et chaque échec écrit une ligne dans le journal
+(`commun/blocage.py`). Il reste sept limites de la revue, et les cinq
+limites du blocage lui-même, listées à la fin.
 
 ## Première partie · Les API (API Security Top 10, 2023)
 
@@ -76,45 +77,49 @@ identifiant dans l'adresse.
 
 - **Concerné** : oui, chaque API demande un jeton.
 - **Ce que fait le code** (`commun/securite.py`) :
-  - le jeton est signé avec le secret `JWT_SECRET`, lu dans l'environnement (ligne 52) ;
-  - à la lecture, l'algorithme est imposé (`HS256`, ligne 65), l'audience
-    vérifiée (ligne 66), et `sub` et `exp` sont exigés (ligne 67) ;
-  - il dure 30 minutes (ligne 36) ;
+  - le jeton est signé avec le secret `JWT_SECRET`, lu dans l'environnement (ligne 53) ;
+  - à la lecture, l'algorithme est imposé (`HS256`, ligne 66), l'audience
+    vérifiée (ligne 67), et `sub` et `exp` sont exigés (ligne 68) ;
+  - il dure 30 minutes (ligne 37) ;
   - le nom et le mot de passe du service se comparent en temps constant
-    (lignes 86 à 92), et un échec répond 401 sans dire lequel est faux (ligne 119) ;
-  - après cinq échecs d'affilée pour un même nom, `POST /token` répond 429
-    pendant 15 minutes, même avec le bon mot de passe, avec l'en-tête
-    `Retry-After` qui dit combien de secondes attendre (lignes 105 à 112). Un
-    succès avant le cinquième échec remet le compteur à zéro (ligne 120). Le
-    compteur est dans `commun/blocage.py`. Un nom qui n'existe pas se bloque
-    de la même façon : la réponse ne dit pas quel nom est le bon.
+    (lignes 87 à 93), et un échec répond 401 sans dire lequel est faux (ligne 123) ;
+  - après cinq échecs d'affilée pour un même nom, depuis une même adresse,
+    `POST /token` répond 429 pendant 15 minutes, même avec le bon mot de
+    passe, avec l'en-tête `Retry-After` qui dit combien de secondes attendre
+    (lignes 106 à 116). Un succès avant le cinquième échec remet le compteur
+    à zéro (ligne 124). Le compteur est dans `commun/blocage.py` ;
+  - le compteur suit un couple, l'adresse de l'appelant et le nom essayé :
+    un intrus ne bloque que lui-même. Ses mots de passe faux n'empêchent pas
+    l'application, qui appelle depuis sa propre adresse, de recevoir son
+    jeton, et les jetons donnés à l'application ne remettent pas son compteur
+    à zéro ;
+  - l'essai est compté avant que le mot de passe soit vérifié, sous un
+    verrou (ligne 109) : des essais envoyés au même instant ne passent pas
+    tous le contrôle ;
+  - un nom qui n'existe pas se bloque de la même façon : la réponse ne dit
+    pas quel nom est le bon.
 - **Preuve** : sans jeton, avec un jeton signé par un autre secret, expiré,
   sans signature (« none »), ou destiné à l'application : 401 à chaque fois.
   Avec le bon jeton : 200 (section API2). Cinq mots de passe faux puis le
-  bon : cinq fois 401, puis 429 ; quinze minutes plus tard, 200 (essai du
-  blocage, sections 1, 2 et 10).
+  bon : cinq fois 401, puis 429, et 200 depuis une autre adresse ; l'intrus
+  bloqué sur l'API du modèle pendant que l'application reçoit son jeton ;
+  quinze minutes plus tard, 200 (essai du blocage, sections 1, 2, 3 et 11).
 - **Limites** :
-  - le compteur d'échecs vit dans la mémoire du service : il repart de zéro
-    quand le service redémarre, et chaque API a le sien (essai du blocage,
-    sections 2 et 8) ;
-  - le blocage vise un nom, pas un client : qui connaît le nom du compte de
-    service peut le bloquer avec cinq essais faux toutes les 15 minutes, et
-    l'application n'obtient alors plus de jeton de l'API du modèle (essai du
-    blocage, section 6). Les ports ne répondent qu'à l'ordinateur
-    (`127.0.0.1`) ; en ligne, il faudrait aussi limiter par adresse, sur un
-    serveur frontal ;
-  - un succès remet le compteur à zéro, et l'application demande un jeton à
-    l'API du modèle à chaque question, avec le bon mot de passe : tant qu'elle
-    sert des questions, un intrus garde quatre essais entre deux questions,
-    sans jamais atteindre cinq (`tests/test_client_api_modele.py`,
-    `test_l_application_ne_se_bloque_pas_elle_meme`). Sur cette API, c'est
-    donc d'abord le mot de passe du service, long et tiré au hasard, qui
-    protège ; garder le jeton 30 minutes dans l'application, au lieu d'en
-    demander un par question, réduirait ce trou ;
-  - un échec n'est compté qu'après la vérification du mot de passe : des
-    essais envoyés au même instant passent tous avant que le blocage tombe.
-    La borne est alors le nombre de requêtes que le service traite en même
-    temps, pas cinq ;
+  - le compteur vit dans la mémoire du service : il repart de zéro quand le
+    service redémarre, et chaque API a le sien (essai du blocage, section 9) ;
+  - le blocage dépend de l'adresse de l'appelant. Derrière un serveur
+    mandataire, tous les appelants ont la même adresse : le blocage redevient
+    un blocage par nom, et un intrus pourrait de nouveau bloquer le compte de
+    service. Et un intrus qui change d'adresse recommence à zéro : il a cinq
+    essais par adresse et par quart d'heure ;
+  - l'essai est compté avant d'être vérifié : si le même appelant envoyait
+    plus de cinq demandes justes au même instant, la sixième serait refusée
+    à tort, le temps que les premières finissent ;
+  - la mémoire suit 10 000 couples au plus. Pleine, elle oublie d'abord les
+    essais périmés, puis le plus ancien essai non bloqué ; elle n'oublie
+    jamais un blocage en cours (voir la liste à la fin) ;
+  - une attaque répartie sur beaucoup d'adresses contre un même nom n'est
+    pas freinée par le blocage (voir la liste à la fin) ;
   - l'essai de la revue montre l'état d'avant : le 21e essai passait
     (section « API2 · Limite connue ») ;
   - un seul compte de service (`API_UTILISATEUR`) pour tous les clients ;
@@ -140,7 +145,7 @@ identifiant dans l'adresse.
   - `limite` va de 1 à 100 questions (`api_donnees.py`, ligne 114) ;
   - le titre fait de 5 à 500 caractères, le texte 10 000 au plus
     (`api_modele.py`, lignes 74 et 75), et l'application vérifie la même chose
-    avant d'appeler le modèle (`app.py`, lignes 195 à 198) ;
+    avant d'appeler le modèle (`app.py`, lignes 199 à 202) ;
   - un appel à l'API du modèle abandonne après 10 secondes
     (`commun/client_api_modele.py`, ligne 12), une connexion à la base après
     3 secondes (`commun/base_de_donnees.py`, ligne 20).
@@ -214,7 +219,7 @@ Le risque : le client donne une adresse, et le serveur va la chercher à sa plac
     `bloc1_donnees/collecte.py`, lignes 51 et 65) et vérifie le code de
     réponse (`raise_for_status`) ;
   - si l'API du modèle tombe, l'application rattrape l'erreur et affiche un
-    message (`app.py`, lignes 203 à 206) ;
+    message (`app.py`, lignes 207 à 210) ;
   - le fichier du Sénat est lu comme du texte, nettoyé, puis rangé avec des
     requêtes à paramètres.
 - **Preuve** : `tests/test_application.py`, `test_poser_une_question_quand_l_api_ne_repond_pas`
@@ -241,11 +246,11 @@ Le risque : le client donne une adresse, et le serveur va la chercher à sa plac
 ### A01 · Contrôle d'accès cassé (Broken Access Control)
 
 - **Ce que fait le code** : sans cookie valable, la page d'accueil et l'envoi
-  d'une question renvoient vers la connexion (`app.py`, lignes 168-169 et
-  189-190). Le cookie doit porter l'audience « application » (`app.py`,
+  d'une question renvoient vers la connexion (`app.py`, lignes 172-173 et
+  193-194). Le cookie doit porter l'audience « application » (`app.py`,
   ligne 62) : un jeton des API ne sert pas de cookie. L'historique est celui
   de la personne connectée (voir API1). Le cookie est `SameSite=Lax`
-  (`app.py`, ligne 149) : un autre site ne peut pas envoyer de formulaire
+  (`app.py`, ligne 153) : un autre site ne peut pas envoyer de formulaire
   avec lui. La déconnexion se fait par un formulaire, pas par un lien.
 - **Preuve** : sans cookie, et avec un jeton des API en guise de cookie :
   303 vers `/connexion` (section A01) ; `tests/test_application.py`,
@@ -257,7 +262,7 @@ Le risque : le client donne une adresse, et le serveur va la chercher à sa plac
 
 - **Ce que fait le code** : le cookie est `HttpOnly` (le JavaScript de la page
   ne peut pas le lire), `SameSite=Lax`, et `Secure` quand
-  `COOKIE_SECURISE=1`, à mettre en HTTPS (`app.py`, lignes 145 à 152).
+  `COOKIE_SECURISE=1`, à mettre en HTTPS (`app.py`, lignes 149 à 156).
 - **Preuve** : l'en-tête `set-cookie` (section A02).
 - **Limites** : aucun en-tête de sécurité (`Content-Security-Policy`,
   `X-Frame-Options`, `X-Content-Type-Options`) : la page pourrait être
@@ -312,28 +317,34 @@ Le risque : le client donne une adresse, et le serveur va la chercher à sa plac
 ### A07 · Défaillances d'authentification (Authentication Failures)
 
 - **Ce que fait le code** : le même message, « Email ou mot de passe
-  incorrect », que l'email existe ou non (`app.py`, ligne 139). Quand l'email
+  incorrect », que l'email existe ou non (`app.py`, ligne 143). Quand l'email
   est inconnu, bcrypt vérifie quand même le mot de passe contre une empreinte
-  factice (`comptes.py`, ligne 31 ; `app.py`, lignes 132 à 134) : le temps de
+  factice (`comptes.py`, ligne 31 ; `app.py`, lignes 136 à 138) : le temps de
   réponse ne trahit pas un compte. Un mot de passe de plus de 72 octets est
   refusé sans planter (`comptes.py`, lignes 36 et 37). La session dure 30 minutes.
-  Après cinq échecs d'affilée pour un même email, la connexion est refusée
-  pendant 15 minutes, même avec le bon mot de passe : la page répond 429 et
-  affiche « Trop d'essais de connexion avec cet email. Réessayez dans 15
-  minutes. », dans un paragraphe `role="alert"` que les lecteurs d'écran
-  annoncent (`app.py`, lignes 115 à 130). L'email est compté sans ses
-  majuscules, et un email inconnu se bloque de la même façon qu'un vrai.
+  Après cinq échecs d'affilée pour un même email, depuis une même adresse,
+  la connexion est refusée pendant 15 minutes, même avec le bon mot de
+  passe : la page répond 429 et affiche « Trop d'essais de connexion avec cet
+  email. Réessayez dans 15 minutes. », dans un paragraphe `role="alert"` que
+  les lecteurs d'écran annoncent (`app.py`, lignes 116 à 135). L'email est
+  compté sans ses majuscules, et un email inconnu se bloque de la même façon
+  qu'un vrai. Comme pour les API, le compteur suit le couple de l'adresse et
+  de l'email : un intrus qui se trompe cinq fois avec l'email d'une personne
+  se bloque lui-même, pas elle. L'essai est compté avant que bcrypt vérifie
+  le mot de passe (ligne 121) : vingt essais envoyés au même instant ne
+  donnent que cinq vérifications.
 - **Preuve** : un email connu et un email inconnu donnent le même message,
   401, en 0,21 et 0,22 seconde (section A07). Cinq mots de passe faux puis le
-  bon : cinq fois 401, puis 429 et le message ; un autre compte se connecte
-  pendant ce temps ; quinze minutes plus tard, 303 vers l'accueil (essai du
-  blocage, sections 4, 5 et 10).
-- **Limites** : le blocage vise un email, pas un navigateur : qui connaît
-  l'email d'une personne peut bloquer sa connexion en se trompant cinq fois
-  toutes les 15 minutes ; le compteur est en mémoire (voir API2) ; pas de
-  double facteur, pas de changement de mot de passe dans l'application ; la
-  déconnexion efface le cookie, mais un jeton copié avant reste valable
-  jusqu'à sa fin.
+  bon : cinq fois 401, puis 429 et le message ; la même personne se connecte
+  depuis une autre adresse ; vingt essais en même temps : 5 fois 401 et 15
+  fois 429 ; quinze minutes plus tard, 303 vers l'accueil (essai du blocage,
+  sections 5, 6, 7 et 11).
+- **Limites** : derrière un serveur mandataire, ou sur le même réseau que la
+  personne, l'intrus a la même adresse qu'elle et peut encore bloquer sa
+  connexion ; un intrus qui change d'adresse recommence à zéro ; le compteur
+  est en mémoire (voir API2) ; pas de double facteur, pas de changement de
+  mot de passe dans l'application ; la déconnexion efface le cookie, mais un
+  jeton copié avant reste valable jusqu'à sa fin.
 
 ### A08 · Intégrité du logiciel et des données (Software or Data Integrity Failures)
 
@@ -348,16 +359,18 @@ Le risque : le client donne une adresse, et le serveur va la chercher à sa plac
 
 - **Ce que fait le code** : chaque service écrit son journal au même format
   (`commun/journal.py`), sans email, titre, texte, mot de passe ni jeton. Une
-  demande de jeton refusée est notée (`securite.py`, lignes 107 et 117), comme
-  une connexion refusée à l'application (`app.py`, lignes 118 et 136), le
-  début d'un blocage (`commun/blocage.py`, lignes 85 à 89) et une base
+  demande de jeton refusée est notée (`securite.py`, lignes 111 et 121), comme
+  une connexion refusée à l'application (`app.py`, lignes 123 et 140), le
+  début d'un blocage (`commun/blocage.py`, lignes 115 à 119), un refus
+  quand sa mémoire est pleine (ligne 100) et une base
   injoignable. Ces lignes ne disent ni le nom, ni l'email, ni le mot de passe
-  essayés. Prometheus vérifie quatre alertes (`docs/surveillance.md`).
+  essayés, ni l'adresse de l'appelant. Prometheus vérifie quatre alertes
+  (`docs/surveillance.md`).
 - **Preuve** : après les essais, 21 demandes de jeton refusées sont notées, et
   aucun des emails ni des titres essayés n'apparaît dans les trois journaux
   (section A09). Après l'essai du blocage, le journal de l'application compte
-  10 échecs de connexion et 2 blocages, et aucun des noms, des emails ni des
-  mots de passe essayés (essai du blocage, section 7).
+  15 échecs de connexion et 18 essais refusés par le blocage, et aucun des
+  noms, des emails ni des mots de passe essayés (essai du blocage, section 8).
 - **Limites** : aucune alerte ne compte ces lignes : pour voir une attaque sur
   les mots de passe, il faut lire le journal. Les alertes s'affichent dans
   Prometheus, sans envoi de message.
@@ -369,7 +382,7 @@ Le risque : le client donne une adresse, et le serveur va la chercher à sa plac
   contenir l'adresse de la base (`api_donnees.py`, lignes 84 à 89 ; `app.py`,
   lignes 51 à 56). Un modèle absent donne 503 (`api_modele.py`, lignes 100 à
   102). Une API du modèle en panne donne un message à la personne (`app.py`,
-  lignes 203 à 206). Une entrée invalide donne 422.
+  lignes 207 à 210). Une entrée invalide donne 422.
 - **Preuve** : la base mise en pause, l'API de données répond 503 « La base ne
   répond pas », l'application 503 « Le service est indisponible » ; le
   journal note `ConnectionTimeout` ; la base revenue, tout répond 200 (section A10).
@@ -377,11 +390,12 @@ Le risque : le client donne une adresse, et le serveur va la chercher à sa plac
 
 ## Les limites connues, en une liste
 
-Deux limites de la revue ont été traitées le 8 décembre 2026, par
-`commun/blocage.py` (`docs/executions/2026-12-08-blocage-des-connexions.md`) :
+Deux limites de la revue ont été traitées le 9 décembre 2026, par
+`commun/blocage.py` (`docs/executions/2026-12-09-blocage-des-connexions.md`) :
 
-- le blocage après plusieurs mots de passe faux : cinq échecs d'affilée
-  bloquent l'identifiant 15 minutes, sur `/token` et sur `/connexion` ;
+- le blocage après plusieurs mots de passe faux : cinq échecs d'affilée pour
+  un même identifiant, depuis une même adresse, bloquent ce couple 15
+  minutes, sur `/token` et sur `/connexion` ;
 - le journal des échecs de connexion à l'application : chaque échec et chaque
   blocage y écrivent une ligne, sans l'email.
 
@@ -395,23 +409,50 @@ Les sept limites qui restent :
 6. Aucune analyse automatique des failles connues des dépendances.
 7. Le modèle chargé n'est ni signé ni vérifié par une empreinte.
 
-Les quatre limites du blocage, assumées pour garder un code simple :
+Les cinq limites du blocage, assumées pour garder un code simple :
 
 1. Le compteur d'échecs vit dans la mémoire de chaque service : il repart de
    zéro au redémarrage, et chaque service a le sien. Une table dans la base
    tiendrait au redémarrage, mais l'API du modèle n'a pas l'adresse de la
    base, et ne doit pas l'avoir (moindre privilège, `docker-compose.yml`).
-2. Le blocage vise un identifiant, pas un client : qui connaît un email, ou
-   le nom du compte de service, peut le bloquer 15 minutes en se trompant
-   cinq fois. C'est le prix d'un blocage par compte ; en ligne, un serveur
-   frontal limiterait aussi par adresse.
-3. Un succès remet le compteur à zéro. Sur l'API du modèle, l'application
-   demande un jeton à chaque question : tant qu'elle sert, un intrus garde
-   quatre essais entre deux questions. Le blocage protège donc surtout les
-   comptes des personnes ; le compte de service compte d'abord sur son mot
-   de passe, long et tiré au hasard.
-4. Des essais envoyés au même instant passent tous avant que le blocage
-   tombe : la borne est le nombre de requêtes traitées en même temps.
+2. Le blocage suit le couple de l'adresse de l'appelant et de l'identifiant,
+   pour qu'un intrus ne puisse pas bloquer une personne ni l'application.
+   Derrière un serveur mandataire, tous les appelants ont la même adresse :
+   le blocage redevient un blocage par identifiant, et l'intrus peut de
+   nouveau bloquer quelqu'un. Et un intrus qui change d'adresse recommence à
+   zéro : cinq essais par adresse et par quart d'heure.
+3. L'essai est compté avant d'être vérifié, pour que des essais envoyés au
+   même instant ne passent pas tous. Le revers : si un même appelant
+   envoyait plus de cinq demandes justes au même instant, la sixième serait
+   refusée à tort, le temps que les premières finissent.
+4. La mémoire suit 10 000 couples au plus. Quand elle est pleine et qu'un
+   nouveau couple arrive, elle efface d'abord les essais périmés, puis le
+   plus ancien essai qui n'est pas bloqué ; si elle ne tient que des
+   blocages en cours, et seulement alors, le nouveau couple est refusé (429,
+   avec `Retry-After`). En une phrase : « quand la mémoire est pleine,
+   j'oublie d'abord les essais périmés, puis le plus ancien essai non
+   bloqué ; je n'oublie jamais un blocage en cours. » Un intrus ne peut donc
+   pas faire oublier son blocage, et pour fermer la porte aux autres il lui
+   faudrait 10 000 blocages en cours, soit cinq échecs par couple en moins
+   de quinze minutes. Les revers : un intrus qui inonde la mémoire peut
+   faire oublier son propre essai non bloqué et regagner quelques essais,
+   au prix de milliers de demandes ; une mémoire pleine de blocages refuse
+   les nouveaux couples quinze minutes au plus. La vraie réponse aux deux
+   est une limite du nombre d'appels devant les services (limite 1 de la
+   revue), hors du périmètre de ce lot. Il n'y a pas de plafond de couples
+   par adresse : dans Docker, les appelants venus du poste arrivent tous
+   avec l'adresse de la passerelle, et un tel plafond bloquerait tout le
+   monde avec vingt identifiants inventés.
+5. Le couple (adresse, identifiant) est le prix payé pour qu'un tiers ne
+   puisse pas enfermer un compte. Une attaque répartie sur beaucoup
+   d'adresses contre un même compte n'est donc pas freinée : chaque adresse
+   a ses cinq essais par quart d'heure. Et une adresse IPv6 peut changer à
+   l'intérieur d'un même préfixe /64, qu'une seule personne détient souvent.
+   Ce qui borne ce risque : les mots de passe des comptes font 12 caractères
+   au moins (`bloc3_application/comptes.py`), chaque essai passe par bcrypt,
+   lent par construction, chaque échec écrit une ligne dans le journal, et
+   les services ne sont publiés qu'en IPv4, sur `127.0.0.1`
+   (`docker-compose.yml`).
 
 Selon cette revue, aucune n'ouvre l'accès aux données d'une autre personne
 ni ne permet d'exécuter du code. La limite du nombre d'appels par client
