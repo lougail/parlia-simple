@@ -154,7 +154,7 @@ Elle sert les questions du Sénat rangées dans la base : les questions écrites
 |---|---|---|---|
 | `GET /sante` | non | aucun | 200 `{"statut": "ok"}` |
 | `POST /token` | non | formulaire `username`, `password` | 200 le jeton ; 401 ; 429 après cinq échecs d'affilée, avec `Retry-After` ; 422 si un champ manque |
-| `GET /questions` | oui | `limite` : de 1 à 100, 20 par défaut ; `perimetre` : un périmètre, par exemple `Intérieur`, facultatif ; `decalage` : le nombre de questions à sauter, 0 par défaut | 200 une liste de questions, vide au-delà de la fin ; 401 ; 422 si `limite` sort de 1 à 100, ou si `decalage` est négatif ou n'est pas un nombre ; 503 si la base ne répond pas |
+| `GET /questions` | oui | `limite` : de 1 à 100, 20 par défaut ; `perimetre` : un périmètre, par exemple `Intérieur`, facultatif ; `decalage` : le nombre de questions à sauter, de 0 à 1 000 000, 0 par défaut | 200 une liste de questions, vide au-delà de la fin ; 401 ; 422 si `limite` sort de 1 à 100, ou si `decalage` est négatif, dépasse 1 000 000 ou n'est pas un nombre ; 503 si la base ne répond pas |
 | `GET /questions/{reference}` | oui | `reference` dans l'adresse, par exemple `SEQ26111083G` | 200 une question ; 401 ; 404 « Question introuvable » ; 503 |
 | `GET /metrics` | non | aucun | 200 les mesures pour Prometheus, en texte |
 

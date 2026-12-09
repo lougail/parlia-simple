@@ -124,7 +124,8 @@ def questions(
     decalage: int = Query(
         0,
         ge=0,
-        description="Nombre de questions à sauter : 0, puis 100, 200… pour lire la suite",
+        le=1_000_000,  # bien au-delà de la base (48 653 questions) : un nombre absurde est refusé
+        description="Nombre de questions à sauter, de 0 à 1 000 000 : 0, puis 100, 200… pour lire la suite",
     ),
     utilisateur: str = Depends(verifier_jeton),
 ) -> list[dict]:

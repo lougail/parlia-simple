@@ -24,7 +24,7 @@ pytestmark = [
     pytest.mark.skipif("DATABASE_URL" not in os.environ, reason="pas de base PostgreSQL"),
 ]
 
-REFERENCES = ("SEQTEST1", "SEQTEST2", "SEQTEST3")
+REFERENCES = ("SEQTEST1", "SEQTEST2", "SEQTEST3", "SEQTEST7", "SEQTEST8")
 
 
 @pytest.fixture
@@ -91,6 +91,32 @@ def test_charger_puis_relire(base_propre):
     assert [premiere[0]["reference"], seconde[0]["reference"]] == ["SEQTEST1", "SEQTEST2"]
     au_dela = api_donnees.lire_questions(limite=100, perimetre=None, decalage=avant + 2)
     assert au_dela == []
+
+
+def test_deux_questions_du_meme_jour_se_lisent_une_par_page_sans_doublon(base_propre):
+    # Même date : seule la référence les départage. Sans ce départage, deux
+    # pages d'une question pourraient rendre deux fois la même et en oublier une.
+    tableau = pd.DataFrame(
+        [
+            {
+                "reference": reference,
+                "titre": "Même jour",
+                "nature": "QE",
+                "date_publication": "2099-12-31",
+                "ministere_depot": "Transports",
+                "ministere_reponse": None,
+                "url": None,
+            }
+            for reference in ["SEQTEST8", "SEQTEST7"]
+        ]
+    )
+    assert collecte.charger(tableau) == 2
+    for essai in range(3):  # le même ordre à chaque lecture
+        pages = [
+            api_donnees.lire_questions(limite=1, perimetre=None, decalage=decalage)
+            for decalage in [0, 1]
+        ]
+        assert [page[0]["reference"] for page in pages] == ["SEQTEST7", "SEQTEST8"]
 
 
 def test_les_exemples_ne_dependent_pas_de_l_ordre_des_lignes_sur_le_disque(base_propre):

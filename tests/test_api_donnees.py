@@ -55,6 +55,10 @@ def test_questions_avec_un_decalage_qui_n_est_pas_un_nombre_renvoie_422():
     assert client.get("/questions?decalage=dix", headers=entete()).status_code == 422
 
 
+def test_questions_avec_un_decalage_trop_grand_renvoie_422():
+    assert client.get("/questions?decalage=1000001", headers=entete()).status_code == 422
+
+
 def test_questions_au_dela_de_la_fin_rend_une_liste_vide(monkeypatch):
     monkeypatch.setattr(api_donnees, "lire_questions", lambda *args: [])
     reponse = client.get("/questions?decalage=1000000", headers=entete())
