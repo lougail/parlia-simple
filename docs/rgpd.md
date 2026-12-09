@@ -60,7 +60,7 @@ L'auteur n'y sert donc à rien.
 
 | Endroit | Ce qui est fait | Vérifié par |
 |---|---|---|
-| Le fichier CSV, `bloc1_donnees/collecte.py` | Sept colonnes gardées sur vingt et une (`COLONNES`) : ni le nom, ni le prénom, ni la civilité, ni la circonscription, ni le groupe politique du sénateur. Le fichier est lu en mémoire, jamais écrit sur le disque : les colonnes écartées disparaissent à la fin du script | `tests/test_collecte.py`, `test_nettoyer_garde_sept_colonnes_sans_le_nom_du_senateur` |
+| Le fichier CSV, `bloc1_donnees/collecte.py` | Huit colonnes lues sur vingt et une (`COLONNES`), dont sept rangées en base : ni le nom, ni le prénom, ni la civilité, ni la circonscription, ni le groupe politique du sénateur. Le fichier est lu en mémoire, jamais écrit sur le disque : les colonnes écartées disparaissent à la fin du script | `tests/test_collecte.py`, `test_nettoyer_garde_sept_colonnes_sans_le_nom_du_senateur` |
 | La base du Sénat, `bloc1_donnees/requete_base_senat.sql` | Les colonnes de l'auteur et de son groupe politique ne sont pas lues | `tests/test_collecte_base_senat.py`, `test_la_requete_ne_lit_pas_l_auteur` |
 | Le modèle, `bloc2_modele/preparer_texte.py` | La formule d'ouverture (« M. X attire l'attention de M. le ministre… ») est retirée avant l'entraînement et la prédiction | `tests/test_preparer_texte.py` |
 | L'API de données, `bloc1_donnees/api_donnees.py` | Elle ne rend pas le texte, qui commence par le nom de l'auteur | `docs/executions/2026-12-08-owasp.md`, section API3 |

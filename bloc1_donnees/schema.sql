@@ -39,7 +39,7 @@ CREATE INDEX IF NOT EXISTS question_date_idx ON question (date_publication DESC 
 CREATE TABLE IF NOT EXISTS proposition_service_ia (
     id               SERIAL PRIMARY KEY,
     reference        TEXT NOT NULL UNIQUE REFERENCES question (reference),  -- une proposition par question
-    perimetre     TEXT NOT NULL,   -- un des 24 périmètres de perimetres.csv
+    perimetre        TEXT NOT NULL,   -- un des 24 périmètres de perimetres.csv
     modele           TEXT NOT NULL,   -- le modèle appelé, par exemple mistral-small-2603
     version_consigne TEXT NOT NULL,   -- le fichier de consigne utilisé, par exemple consigne-v1
     propose_le       TIMESTAMPTZ NOT NULL DEFAULT now(),

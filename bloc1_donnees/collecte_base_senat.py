@@ -3,7 +3,8 @@
 Lancement :  uv run --env-file .env python -m bloc1_donnees.collecte_base_senat
 
 Le Sénat publie toute sa base des questions sous la forme d'un dump
-PostgreSQL. Restauré dans une base à part, « senat_source », il apporte ce que
+PostgreSQL : la copie complète de la base, écrite dans un fichier. Restauré
+dans une base à part, « senat_source », il apporte ce que
 le fichier CSV n'a pas : le texte complet de chaque question, et les années
 depuis 2017. Le modèle apprend alors sur le titre et le texte, avec dix fois
 plus d'exemples.

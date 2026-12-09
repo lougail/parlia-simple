@@ -153,8 +153,9 @@ def charger(tableau: pd.DataFrame) -> int:
     l'adresse de la page. Les autres (titre, nature, date, ministère de dépôt)
     gardent la valeur de la première collecte. La règle : une valeur vide
     n'efface jamais une valeur déjà là (COALESCE). Le fichier CSV, qui n'a pas
-    de texte, n'efface donc pas celui venu de la base du Sénat ; le dump, qui
-    n'a ni l'adresse ni une réponse arrivée après lui, ne les efface pas non plus.
+    de texte, n'efface donc pas celui venu de la base du Sénat. La base du
+    Sénat, qui n'a ni l'adresse ni une réponse arrivée après sa copie, ne les
+    efface pas non plus.
     """
     perimetres = lire_les_perimetres()
     with connexion() as conn:
