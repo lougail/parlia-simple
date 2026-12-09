@@ -265,6 +265,9 @@ docker compose exec -T db psql -U parlia -d parlia -c "CREATE ROLE opendata" -c 
 docker compose exec -T db psql -U parlia -d senat_source -q < questions.sql
 ```
 
+Deux erreurs `role "postgres" does not exist` s'affichent à la fin : elles
+viennent de droits donnés à un rôle absent et ne changent rien aux données.
+
 Puis la collecte, qui range les questions écrites depuis 2017 avec leur texte :
 
 ```bash
@@ -286,7 +289,15 @@ uv run --env-file .env python -m bloc2_modele.entrainer
 uv run --env-file .env python -m bloc3_application.comptes ton-email@exemple.fr
 ```
 
+La commande demande le mot de passe du compte au clavier (12 caractères au
+moins). Il ne s'affiche pas pendant la frappe.
+
 ### 3. Lancer les sept services
+
+Avant de commencer, vérifier que les ports 3000, 5434, 8000, 8001, 8002, 8501 et
+9090 sont libres, par exemple avec `lsof -nP -iTCP:8000 -sTCP:LISTEN`. Si un
+autre programme en occupe un, Docker démarre quand même le service sans le dire,
+et l'adresse du tableau ci-dessous ouvre l'autre programme.
 
 ```bash
 docker compose up -d --build
