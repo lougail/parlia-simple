@@ -31,7 +31,7 @@ Sénat depuis 2017, sous Licence Ouverte.
 | Bloc | Dossier | Ce qu'il fait | Fichiers à lire |
 |---|---|---|---|
 | 1 · Les données | `bloc1_donnees/` | Collecte des trois sources, base PostgreSQL, API de données | `collecte.py`, `collecte_base_senat.py`, `schema.sql`, `api_donnees.py` |
-| 2 · Le modèle d'IA | `bloc2_modele/` | Préparation du texte, entraînement, API du modèle, prototype Streamlit | `preparer_texte.py`, `entrainer.py`, `api_modele.py`, `prototype_streamlit.py` |
+| 2 · Le modèle d'IA | `bloc2_modele/`, `bloc2_service_ia/` | Préparation du texte, entraînement, API du modèle, prototype Streamlit, service d'IA du marché | `preparer_texte.py`, `entrainer.py`, `api_modele.py`, `prototype_streamlit.py`, `client_mistral.py` |
 | 3 · L'application | `bloc3_application/`, `monitoring/` | Application web, comptes, Prometheus, Grafana | `app.py`, `comptes.py`, `monitoring/alertes.yml` |
 | Partagé | `commun/` | La connexion à la base, la sécurité JWT, le blocage des connexions, l'appel à l'API du modèle | `securite.py`, `blocage.py` |
 
@@ -115,10 +115,12 @@ avec les fonctions de `collecte.py` : les deux sources suivent la même règle.
 Le détail : `docs/collecte-et-nettoyage.md` (les commandes, l'enchaînement, le
 nettoyage) et `docs/requetes-sql.md` (chaque requête et ses index).
 
-**La base** (`schema.sql`) a deux tables. Une question est déposée auprès d'un
-ministère. Elle reçoit sa réponse d'un ministère, parfois d'un autre. Le texte
-vient de la base du Sénat : il reste vide pour les questions qui n'y sont pas
-encore.
+**La base** (`schema.sql`) a trois tables. Les deux premières sont dans le
+schéma ci-dessous. Une question est déposée auprès d'un ministère. Elle reçoit
+sa réponse d'un ministère, parfois d'un autre. Le texte vient de la base du
+Sénat : il reste vide pour les questions qui n'y sont pas encore. La troisième
+table, `proposition_service_ia`, garde les propositions du service d'IA du
+marché (`docs/service-ia.md`).
 
 ```mermaid
 erDiagram
@@ -331,7 +333,7 @@ Collecter la troisième source, la base complète du Sénat. Une seule commande 
 - efface la copie et les fichiers téléchargés, car ils contiennent le nom et
   le groupe politique des sénateurs.
 
-La base `db` doit tourner. Compter quelques minutes.
+La base `db` doit tourner. Compter une dizaine de minutes.
 
 ```bash
 uv run --env-file .env python -m bloc1_donnees.mettre_a_jour_base_senat
@@ -358,7 +360,7 @@ uv run --env-file .env python -m bloc2_modele.entrainer
 Créer un compte pour l'application :
 
 ```bash
-uv run --env-file .env python -m bloc3_application.comptes ton-email@exemple.fr
+uv run --env-file .env python -m bloc3_application.comptes prenom.nom@exemple.fr
 ```
 
 La commande demande le mot de passe du compte au clavier (12 caractères au
@@ -427,8 +429,9 @@ uv run pytest --cov
 Chaque fichier de tests, ce qu'il vise et la lecture du dernier passage :
 `docs/plan-de-tests.md`.
 
-Les tests simulent le réseau et la base. Le test marqué `integration` utilise
-une vraie base : il tourne quand `DATABASE_URL` est donnée, et sur GitHub Actions.
+Les tests simulent le réseau et la base. Les 18 tests marqués `integration`
+utilisent une vraie base : ils tournent quand `DATABASE_URL` est donnée, et sur
+GitHub Actions.
 
 **Sur GitHub.** À chaque pull request, GitHub lance aussi ruff (le style) et
 bandit (la sécurité du code), puis construit l'image Docker
