@@ -20,6 +20,7 @@ header {
 }
 
 header nav { display: flex; align-items: center; gap: 1rem; }
+header a { color: #ffffff; font-weight: bold; }
 .deconnexion button { margin: 0; background: #ffffff; color: #be185d; }
 .marque { margin: 0; font-weight: bold; font-size: 1.3rem; }
 
@@ -31,7 +32,7 @@ main {
 
 label { display: block; font-weight: bold; margin-top: 1rem; }
 
-input, textarea {
+input, textarea, select {
   width: 100%;
   box-sizing: border-box;
   padding: 0.6rem;
@@ -53,13 +54,15 @@ button {
 }
 
 /* Le contour visible quand on navigue au clavier. */
-a:focus-visible, input:focus-visible, textarea:focus-visible, button:focus-visible {
+a:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible,
+button:focus-visible {
   outline: 3px solid #1d4ed8;
   outline-offset: 2px;
 }
 
 .aide { color: #4b5563; font-size: 0.95rem; margin: 0.3rem 0 0; }
 .erreur { color: #991b1b; background: #fee2e2; padding: 0.6rem; border-radius: 6px; }
+.message { color: #166534; background: #dcfce7; padding: 0.6rem; border-radius: 6px; }
 
 .propositions li {
   display: flex;
@@ -79,3 +82,19 @@ th, td { text-align: left; padding: 0.5rem; border-bottom: 1px solid #e5e7eb; }
 /* Le lien « Aller au contenu » n'apparaît qu'au clavier. */
 .lien-evitement { position: absolute; left: -999px; }
 .lien-evitement:focus { left: 1rem; top: 1rem; background: #ffffff; color: #1f2937; padding: 0.5rem; }
+
+/* La page d'administration : un formulaire par ligne du tableau. */
+.dans-le-tableau { display: flex; gap: 0.5rem; align-items: center; }
+.dans-le-tableau select { width: auto; }
+.dans-le-tableau button { margin: 0; }
+.supprimer { background: #991b1b; }
+
+/* Un texte lu par les lecteurs d'écran, mais pas affiché. */
+.visuellement-cache {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

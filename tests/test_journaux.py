@@ -109,6 +109,7 @@ def test_l_application_journalise_l_api_du_modele_en_erreur(monkeypatch, caplog)
 
     monkeypatch.setattr(application, "proposer_des_ministeres", panne)
     monkeypatch.setattr(application, "lire_l_historique", lambda email: [])
+    monkeypatch.setattr(application, "lire_le_role", lambda email: (1, "utilisateur"))
     client = TestClient(application.app)
     client.cookies.set("session", creer_jeton("louis@exemple.fr", audience="application"))
     with caplog.at_level("ERROR", logger="application"):

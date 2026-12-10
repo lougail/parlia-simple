@@ -172,10 +172,221 @@
           }
         }
       }
+    },
+    "/administration": {
+      "get": {
+        "summary": "Administration",
+        "description": "La page d'administration : les comptes, réservée aux administrateurs.",
+        "operationId": "administration_administration_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Le compte connecté n'est pas administrateur"
+          }
+        }
+      }
+    },
+    "/administration/comptes": {
+      "post": {
+        "summary": "Creer Un Compte Depuis L Administration",
+        "description": "Crée un compte avec l'email, le mot de passe et le rôle donnés.",
+        "operationId": "creer_un_compte_depuis_l_administration_administration_comptes_post",
+        "requestBody": {
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_creer_un_compte_depuis_l_administration_administration_comptes_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Email, mot de passe ou rôle refusé"
+          },
+          "403": {
+            "description": "Le compte connecté n'est pas administrateur"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/administration/comptes/{identifiant}/role": {
+      "post": {
+        "summary": "Changer Le Role D Un Compte",
+        "description": "Donne un nouveau rôle à un compte.",
+        "operationId": "changer_le_role_d_un_compte_administration_comptes__identifiant__role_post",
+        "parameters": [
+          {
+            "name": "identifiant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Identifiant"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_changer_le_role_d_un_compte_administration_comptes__identifiant__role_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Rôle inconnu, ou dernier administrateur"
+          },
+          "403": {
+            "description": "Le compte connecté n'est pas administrateur"
+          },
+          "404": {
+            "description": "Compte introuvable"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/administration/comptes/{identifiant}/suppression": {
+      "post": {
+        "summary": "Supprimer Un Compte Depuis L Administration",
+        "description": "Supprime un compte et son historique.",
+        "operationId": "supprimer_un_compte_depuis_l_administration_administration_comptes__identifiant__suppression_post",
+        "parameters": [
+          {
+            "name": "identifiant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Identifiant"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Son propre compte, ou dernier administrateur"
+          },
+          "403": {
+            "description": "Le compte connecté n'est pas administrateur"
+          },
+          "404": {
+            "description": "Compte introuvable"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "Body_changer_le_role_d_un_compte_administration_comptes__identifiant__role_post": {
+        "properties": {
+          "role": {
+            "type": "string",
+            "title": "Role"
+          }
+        },
+        "type": "object",
+        "required": [
+          "role"
+        ],
+        "title": "Body_changer_le_role_d_un_compte_administration_comptes__identifiant__role_post"
+      },
+      "Body_creer_un_compte_depuis_l_administration_administration_comptes_post": {
+        "properties": {
+          "email": {
+            "type": "string",
+            "title": "Email"
+          },
+          "mot_de_passe": {
+            "type": "string",
+            "title": "Mot De Passe"
+          },
+          "role": {
+            "type": "string",
+            "title": "Role"
+          }
+        },
+        "type": "object",
+        "required": [
+          "email",
+          "mot_de_passe",
+          "role"
+        ],
+        "title": "Body_creer_un_compte_depuis_l_administration_administration_comptes_post"
+      },
       "Body_poser_une_question__post": {
         "properties": {
           "titre": {

@@ -33,6 +33,11 @@ def base_simulee(monkeypatch):
         lambda email, titre, proposition: enregistrees.append((email, titre, proposition)),
     )
     monkeypatch.setattr(application, "lire_l_historique", lambda email: [])
+    monkeypatch.setattr(
+        application,
+        "lire_le_role",
+        lambda email: (1, "utilisateur") if email == "louis@exemple.fr" else None,
+    )
     return enregistrees
 
 
