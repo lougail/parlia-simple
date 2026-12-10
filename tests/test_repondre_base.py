@@ -119,3 +119,23 @@ def test_chercher_trouve_la_question_de_meme_sens(trois_questions):
     assert [s.reference for s in sources] == ["SEQRAG1"]
     assert sources[0].score == pytest.approx(1.0)
     assert sources[0].texte_reponse == "Un plan national de lutte est publié."
+
+
+def test_calculer_avec_un_nombre_sur_la_vraie_requete(trois_questions):
+    questions = calculer_les_embeddings.REQUETE_A_CALCULER
+    with connexion() as conn:
+        lignes = conn.execute(
+            questions, {"modele": configuration.MODELE_D_EMBEDDINGS, "nombre": 1}
+        ).fetchall()
+    assert len(lignes) == 1  # LIMIT avec un nombre
+
+
+def test_un_vecteur_abime_est_ignore_a_la_lecture(trois_questions):
+    with connexion() as conn:
+        conn.execute(
+            "INSERT INTO embedding_question VALUES ('SEQRAG1', %s, %s)",
+            (configuration.MODELE_D_EMBEDDINGS, b"trop court"),
+        )
+    references, vecteurs = repondre.lire_les_vecteurs()
+    assert "SEQRAG1" not in references
+    assert vecteurs.shape[1] == configuration.DIMENSION

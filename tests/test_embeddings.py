@@ -80,9 +80,9 @@ def test_les_reglages_des_embeddings():
 
 def test_demander_des_vecteurs_rend_des_vecteurs_normalises_dans_l_ordre(monkeypatch, tmp_path):
     appels = simuler(monkeypatch, FausseReponse(200, vecteurs_de_mistral(2)))
-    vecteurs = client_mistral.demander_des_vecteurs(["un", "deux"], "essai")
+    vecteurs = client_mistral.demander_des_vecteurs(["frelon-secret", "deux"], "essai")
     assert appels[0]["adresse"] == "https://api.eu.mistral.ai/v1/embeddings"
-    assert appels[0]["json"] == {"model": "mistral-embed-2312", "input": ["un", "deux"]}
+    assert appels[0]["json"] == {"model": "mistral-embed-2312", "input": ["frelon-secret", "deux"]}
     assert vecteurs.shape == (2, DIMENSION)
     assert vecteurs.dtype == np.float32
     assert np.linalg.norm(vecteurs, axis=1) == pytest.approx([1.0, 1.0])
@@ -90,7 +90,7 @@ def test_demander_des_vecteurs_rend_des_vecteurs_normalises_dans_l_ordre(monkeyp
     assert "mistral-embed-2312" in lignes[1]
     assert ",vecteurs," in lignes[1]
     assert "0.000044" in lignes[1]  # 400 jetons à 0,11 $ le million
-    assert "un" not in lignes[1].split(",")  # jamais le texte dans le fichier des appels
+    assert "frelon-secret" not in "\n".join(lignes)  # jamais le texte dans le fichier des appels
 
 
 def test_un_lot_vide_n_appelle_pas_mistral(monkeypatch):
@@ -141,8 +141,8 @@ def test_un_vecteur_de_mauvaise_dimension(monkeypatch):
 
 def test_un_vecteur_manquant(monkeypatch):
     simuler(monkeypatch, FausseReponse(200, vecteurs_de_mistral(1)))
-    with pytest.raises(ErreurServiceIA, match="attendus"):
-        client_mistral.demander_des_vecteurs(["un", "deux"], "essai")
+    with pytest.raises(ErreurServiceIA, match="pas de vecteurs"):
+        client_mistral.demander_des_vecteurs(["frelon-secret", "deux"], "essai")
 
 
 def test_un_vecteur_nul(monkeypatch):
@@ -281,3 +281,12 @@ def test_main_quand_la_base_ne_repond_pas(monkeypatch, caplog):
         lancer(monkeypatch)
     assert sortie.value.code == 1
     assert "secret" not in caplog.text
+
+
+def test_des_numeros_de_vecteurs_en_double(monkeypatch):
+    donnees = vecteurs_de_mistral(2)
+    for ligne in donnees["data"]:
+        ligne["index"] = 0
+    simuler(monkeypatch, FausseReponse(200, donnees))
+    with pytest.raises(ErreurServiceIA, match="pas de vecteurs"):
+        client_mistral.demander_des_vecteurs(["un", "deux"], "essai")

@@ -382,8 +382,7 @@ def demander_des_vecteurs(textes: list[str], commande: str) -> np.ndarray:
     Le tableau a une ligne par texte, dans l'ordre des textes, et DIMENSION
     colonnes. Chaque ligne est ramenée à une longueur de 1 (normalisée) : la
     similarité cosinus de deux vecteurs devient alors leur simple produit.
-    Mistral les rend déjà normalisés, d'après sa documentation ; on le refait
-    quand même, cela ne coûte rien.
+    On ne compte pas sur Mistral pour le faire : cela ne coûte rien.
     """
     if not textes:
         return np.zeros((0, configuration.DIMENSION), dtype=np.float32)
@@ -403,6 +402,8 @@ def demander_des_vecteurs(textes: list[str], commande: str) -> np.ndarray:
     try:
         # Mistral numérote chaque vecteur (« index ») : on les remet dans l'ordre des textes.
         lignes = sorted(donnees["data"], key=lambda ligne: ligne["index"])
+        if [ligne["index"] for ligne in lignes] != list(range(len(textes))):
+            raise ValueError("numéros des vecteurs inattendus")
         vecteurs = np.array([ligne["embedding"] for ligne in lignes], dtype=np.float32)
     except (KeyError, TypeError, ValueError) as erreur:
         reponse.statut = "erreur"

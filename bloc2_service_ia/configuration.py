@@ -90,8 +90,10 @@ DIMENSION = 1024
 
 # La fiche du modèle annonce 8 000 jetons par texte. Le guide de Mistral sur
 # Pinecone (docs.mistral.ai/resources/cookbooks/third_party-pinecone) donne une
-# limite de 16 384 jetons par requête. Un texte coupé à 1 500 caractères fait
-# environ 400 jetons : 16 textes par lot restent loin de la limite.
+# limite de 16 384 jetons par requête ; la référence de l'API n'en donne pas.
+# Un texte coupé à 1 500 caractères fait de l'ordre de 400 à 500 jetons, à trois
+# ou quatre caractères par jeton (estimation, pas encore mesurée) : 16 textes
+# par lot restent sous cette limite.
 TAILLE_D_UN_LOT = 16
 LONGUEUR_MAX_DU_TEXTE_POUR_LE_VECTEUR = 1500
 
@@ -144,6 +146,7 @@ def format_de_reponse(perimetres: list[str]) -> dict:
 
 def cout_estime(jetons_entree: int, jetons_sortie: int, modele: str = MODELE) -> float:
     """Le coût en dollars, d'après les jetons comptés par Mistral et le prix public du modèle."""
+    # Deux modèles servent : MODELE (les réponses) et MODELE_D_EMBEDDINGS (les vecteurs).
     if modele == MODELE_D_EMBEDDINGS:  # un vecteur se paie à l'entrée seulement
         return jetons_entree * PRIX_EMBEDDINGS_PAR_MILLION / 1_000_000
     return (

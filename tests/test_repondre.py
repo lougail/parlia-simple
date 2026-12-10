@@ -259,7 +259,7 @@ def test_une_question_vide_est_refusee(monkeypatch):
     assert appels == []
 
 
-def test_sans_question_proche_on_ne_sait_pas_et_mistral_n_est_pas_appele(monkeypatch):
+def test_sans_question_proche_on_ne_sait_pas_et_ne_demande_pas_de_reponse(monkeypatch):
     appels = simuler(monkeypatch)
     trouver(monkeypatch, [])
     resultat = repondre.repondre("Quelle est la recette de la tarte aux pommes ?")

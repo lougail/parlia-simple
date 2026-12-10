@@ -8,7 +8,8 @@ répondre à une question tapée par une personne, en trois temps :
 1. chercher dans la base de ParlIA les questions écrites les plus proches,
    parmi celles qui ont reçu une réponse : celles dont le vecteur (embedding)
    ressemble le plus à celui de la question tapée, c'est-à-dire par le sens ;
-2. si aucune n'est assez proche, dire qu'on ne sait pas, sans appeler Mistral ;
+2. si aucune n'est assez proche, dire qu'on ne sait pas, sans demander de
+   réponse à Mistral (la question tapée lui est déjà partie pour son vecteur) ;
 3. sinon, envoyer à Mistral la question et des extraits de ces questions et de
    leurs réponses, avec une consigne qui lui demande de répondre seulement à
    partir d'eux et de citer la référence de chaque question utilisée.
@@ -47,7 +48,9 @@ log = logging.getLogger("repondre")
 # Les vecteurs de toutes les questions répondues, calculés par
 # calculer_les_embeddings.py avec le modèle d'aujourd'hui.
 REQUETE_LIRE_LES_VECTEURS = """
-    SELECT reference, vecteur FROM embedding_question WHERE modele = %s ORDER BY reference
+    SELECT reference, vecteur FROM embedding_question
+    WHERE modele = %s AND length(vecteur) = 4096  -- 1 024 nombres de 4 octets
+    ORDER BY reference
 """
 
 # Les questions choisies, avec leur réponse.
@@ -187,7 +190,7 @@ def preparer_les_extraits(question: str, sources: list[Source]) -> str:
 def repondre(question: str) -> Resultat:
     """Cherche les questions proches, puis demande au service une réponse tirée d'elles.
 
-    Sans question assez proche, rend REPONSE_SANS_SOURCE sans appeler le service.
+    Sans question assez proche, rend REPONSE_SANS_SOURCE sans demander de réponse au service.
     Lève QuestionVide pour une question vide, AucunVecteur si les vecteurs ne
     sont pas encore calculés, et ErreurServiceIA si le service ne répond pas ou
     rend un texte vide.
