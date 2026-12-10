@@ -34,7 +34,7 @@ Une ligne par traitement.
 
 | Traitement | Personnes concernées | Données | Pourquoi | Base légale | Combien de temps | Où |
 |---|---|---|---|---|---|---|
-| 1 · Les comptes de l'application | Les collaborateurs des sénateurs qui utilisent l'outil | L'email ; l'empreinte bcrypt du mot de passe, jamais le mot de passe | Réserver l'outil aux personnes autorisées | Intérêt légitime du responsable de l'outil (article 6.1.f) ; si le Sénat exploitait l'outil, sa mission d'intérêt public (article 6.1.e) | Tant que la personne utilise l'outil ; effacé à sa demande ou à son départ (procédures 2 et 3) | Table `utilisateur` ; le cookie `session` du navigateur, qui porte l'email dans un jeton signé, 30 minutes |
+| 1 · Les comptes de l'application | Les collaborateurs des sénateurs qui utilisent l'outil | L'email ; l'empreinte bcrypt du mot de passe, jamais le mot de passe ; le rôle (`utilisateur` ou `administrateur`) | Réserver l'outil aux personnes autorisées, et la gestion des comptes aux administrateurs | Intérêt légitime du responsable de l'outil (article 6.1.f) ; si le Sénat exploitait l'outil, sa mission d'intérêt public (article 6.1.e) | Tant que la personne utilise l'outil ; effacé à sa demande ou à son départ (procédures 2 et 3) | Table `utilisateur` ; le cookie `session` du navigateur, qui porte l'email dans un jeton signé, 30 minutes. Les administrateurs voient l'email et le rôle de chaque compte sur la page « Administration » |
 | 2 · L'historique des questions posées | Les mêmes ; et une personne que le titre citerait | Le titre saisi, le premier périmètre proposé, son score, la date, le compte | Montrer à la personne ses dix dernières questions | La même | 12 mois, puis effacé chaque mois (procédure 1) ; avec le compte, s'il est effacé avant | Table `prediction`. Le texte de la question n'est jamais gardé : il sert à la proposition, puis il est oublié (`bloc3_application/app.py`, `poser_une_question`) |
 | 3 · Les questions du Sénat | Les sénateurs, nommés au début du texte ; les personnes que le titre ou le texte citent (un maire, une entreprise) | La référence, le titre, le texte, la nature, la date, les ministères, l'adresse de la page | Apprendre au modèle à proposer un ministère ; servir les questions par l'API de données (une interface que d'autres programmes appellent) | Données publiées par le Sénat sous Licence Ouverte, réutilisées pour un intérêt légitime | Durée du projet. Une question retirée à la demande : procédure 5 | Table `question` |
 | 4 · La copie de la base complète du Sénat | Les sénateurs | Toute la base publiée, dont le nom, le prénom, la circonscription et le groupe politique de l'auteur | Lire le texte et les questions depuis 2017 (la troisième source) | La même | Le temps de la collecte, quelques minutes, puis effacée par la commande elle-même (procédure 4) | La base `senat_source`, et les fichiers `questions.zip` et `questions.sql`, dans un dossier temporaire du poste |
@@ -79,7 +79,7 @@ pas.
 | N° | Quoi | Comment | Quand | Automatique ? |
 |---:|---|---|---|---|
 | 1 | Effacer l'historique de plus de 12 mois | `uv run --env-file .env python -m bloc3_application.tri_des_donnees` | Chaque mois, le 1er à 6 h | Oui, avec une ligne dans `crontab -e` (ci-dessous) |
-| 2 | Effacer un compte, et son historique avec lui | `uv run --env-file .env python -m bloc3_application.tri_des_donnees --compte <email>` | À la demande de la personne, dans le mois ; ou à son départ | Non : l'administrateur la lance |
+| 2 | Effacer un compte, et son historique avec lui | `uv run --env-file .env python -m bloc3_application.tri_des_donnees --compte <email>`, ou le bouton « Supprimer » de la page « Administration » | À la demande de la personne, dans le mois ; ou à son départ | Non : l'administrateur la lance |
 | 3 | Repérer les comptes qui ne servent plus | La requête SQL ci-dessous, puis la procédure 2 pour chaque compte sans question depuis 12 mois | Chaque année, en janvier | Non |
 | 4 | Effacer la copie de la base du Sénat | La dernière étape de `uv run --env-file .env python -m bloc1_donnees.mettre_a_jour_base_senat` : `DROP DATABASE senat_source`, puis le dossier temporaire et ses fichiers | À la fin de chaque mise à jour de la base du Sénat, même ratée | Oui, faite par la commande |
 | 5 | Retirer une question du Sénat, et sa proposition du service d'IA si elle en a une | `DELETE FROM proposition_service_ia WHERE reference = '<référence>';` puis `DELETE FROM question WHERE reference = '<référence>';` | À la demande d'une personne citée, ou si le Sénat retire la question | Non |
@@ -112,6 +112,10 @@ chaque mois à 6 h :
 `prediction` est reliée à `utilisateur` par `ON DELETE CASCADE` : effacer le
 compte efface aussi son historique. Le journal dit « Compte effacé », jamais
 l'email.
+
+Un administrateur peut aussi le faire sur la page « Administration », avec le
+bouton « Supprimer » du compte. L'historique part de la même façon. Le
+journal dit alors le numéro du compte supprimé, jamais son email.
 
 **Le droit d'accès.** Si la personne demande plutôt ce que l'outil garde sur
 elle, cette requête le montre :

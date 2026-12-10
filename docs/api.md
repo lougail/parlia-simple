@@ -114,13 +114,21 @@ puis ajoute le jeton à chaque essai.
    pendant 15 minutes.
 3. Chaque page lit ce cookie. Sans cookie valable, la personne revient à
    `/connexion`.
+4. Chaque page lit aussi, dans la table `utilisateur`, le rôle du compte :
+   `utilisateur` ou `administrateur`. Le rôle n'est pas dans le jeton : un
+   rôle changé compte dès la page suivante. Un compte supprimé revient à
+   `/connexion`.
 
 **Le cookie ne donne pas accès aux API.** Un jeton d'audience `application`
 ne sert pas pour les API. Un jeton d'audience `api` ne sert pas de cookie.
 Un cookie copié depuis le navigateur ne donne donc pas accès aux API.
 
-**Les comptes se créent en ligne de commande, pas par le web :**
-`uv run --env-file .env python -m bloc3_application.comptes <email>`.
+**Les comptes ne se créent pas par une inscription libre.** Le premier
+administrateur se crée en ligne de commande :
+`uv run --env-file .env python -m bloc3_application.comptes <email> --admin`.
+Sans `--admin`, la même commande crée un utilisateur. Ensuite, un
+administrateur crée, change ou supprime les comptes sur la page
+« Administration » (`/administration`).
 
 ### Le blocage après cinq échecs
 
@@ -284,11 +292,21 @@ routes sont décrites dans le même format OpenAPI que les deux API.
 | `POST /deconnexion` | non | aucun | 303 vers `/connexion`, cookie effacé |
 | `GET /` | oui | aucun | 200 le formulaire et les dix dernières questions de la personne ; 303 vers `/connexion` sans cookie valable ; 503 si la base ne répond pas |
 | `POST /` | oui | formulaire `titre` (5 à 500 caractères), `texte` (10 000 au plus, facultatif) | 200 la page avec trois propositions, ou un message d'erreur ; 303 vers `/connexion` sans cookie valable ; 422 si `titre` manque ; 503 si la base ne répond pas |
+| `GET /administration` | oui, d'un administrateur | aucun | 200 la liste des comptes (email, rôle) et le formulaire de création ; 303 vers `/connexion` sans cookie valable ; 403 la page « Accès refusé » pour un compte qui n'est pas administrateur ; 503 si la base ne répond pas |
+| `POST /administration/comptes` | oui, d'un administrateur | formulaire `email`, `mot_de_passe` (12 caractères à 72 octets), `role` (`utilisateur` ou `administrateur`) | 200 la page avec « Compte créé. » ; 400 la page avec le refus (email déjà pris, mot de passe trop court ou trop long, rôle inconnu) ; 303 et 403 comme ci-dessus |
+| `POST /administration/comptes/{identifiant}/role` | oui, d'un administrateur | `identifiant` : le numéro du compte ; formulaire `role` | 200 la page avec « Rôle changé. » ; 303 vers `/` si l'administrateur s'est retiré son propre rôle ; 400 pour un rôle inconnu ou le dernier administrateur ; 404 si le compte n'existe pas ; 422 si le numéro n'est pas un nombre ; 303 et 403 comme ci-dessus |
+| `POST /administration/comptes/{identifiant}/suppression` | oui, d'un administrateur | `identifiant` : le numéro du compte | 200 la page avec « Compte supprimé. » (son historique part avec lui) ; 400 pour son propre compte ou le dernier administrateur ; 404 si le compte n'existe pas ; 422 si le numéro n'est pas un nombre ; 303 et 403 comme ci-dessus |
 | `GET /static/style.css` | non | aucun | 200 la feuille de style |
 | `GET /metrics` | non | aucun | 200 les mesures |
 
 **Ce qui est gardé.** Après `POST /`, seul le titre est gardé dans
 l'historique, avec le premier périmètre proposé et son score.
+
+**Pourquoi `POST` pour supprimer.** Un formulaire HTML ne sait envoyer que
+`GET` et `POST`. Les actions qui changent quelque chose passent par `POST`,
+jamais par un simple lien. Les exemples réels de chaque route de
+l'administration sont dans
+`docs/executions/2026-12-10-roles-et-administration.md`.
 
 **Si l'API du modèle ne répond pas.** La page affiche « Le service de
 proposition est indisponible. Réessayez dans un instant. »

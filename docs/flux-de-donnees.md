@@ -132,7 +132,11 @@ questions. De l'autre, celles de l'application.
 11. **L'application vers ses tables.** L'application vérifie le compte dans
     `utilisateur`. Le mot de passe ne voyage que pour être comparé à son
     empreinte bcrypt. Après une proposition, elle range le titre, le premier
-    périmètre et son score dans `prediction`. Le texte n'est pas gardé.
+    périmètre et son score dans `prediction`. Le texte n'est pas gardé. À
+    chaque page, elle lit aussi le rôle du compte, `utilisateur` ou
+    `administrateur`. Un administrateur lit la liste des comptes (email et
+    rôle) sur la page « Administration », et y crée, change ou supprime des
+    comptes : ces changements vont dans `utilisateur`.
 12. **L'application et l'API du modèle.** L'application demande un jeton.
     Puis elle envoie le titre et le texte à `POST /predire`. Elle reçoit trois
     périmètres avec leur score. Format : JSON.

@@ -21,7 +21,10 @@ la limite connue qui reste. Chaque section porte le même nom que le risque
 `docs/executions/2026-12-08-owasp.md`. Le blocage des connexions a été ajouté
 après la revue. Il a son propre essai,
 `docs/executions/2026-12-09-blocage-des-connexions.md`, appelé plus bas
-« essai du blocage ».
+« essai du blocage ». Les rôles et la page d'administration ont été ajoutés
+le 10 décembre. Ils ont aussi leur essai,
+`docs/executions/2026-12-10-roles-et-administration.md`, appelé plus bas
+« essai des rôles ».
 
 ## Les mots utilisés dans cette page
 
@@ -35,6 +38,8 @@ après la revue. Il a son propre essai,
 | Audience | Le champ du jeton qui dit à quel service il est destiné : `api` ou `application` |
 | En-tête | Une information envoyée avec une requête ou une réponse HTTP, à côté de son contenu |
 | Cookie | Une petite donnée que le navigateur garde et renvoie au site à chaque page |
+| Rôle | Ce qu'un compte a le droit de faire : `utilisateur` (poser des questions) ou `administrateur` (gérer aussi les comptes) |
+| Verrou de ligne (`FOR UPDATE`) | Une ligne de la base réservée par une requête jusqu'à la fin de sa transaction : une autre requête qui la veut attend |
 | Empreinte bcrypt | Le résultat d'un calcul à sens unique sur le mot de passe. On ne peut pas retrouver le mot de passe à partir d'elle |
 | Sel | Une valeur au hasard ajoutée au mot de passe avant le calcul. Deux mêmes mots de passe n'ont pas la même empreinte |
 | Comparer en temps constant | Comparer deux textes en un temps qui ne dépend pas de la première lettre différente |
@@ -44,7 +49,7 @@ après la revue. Il a son propre essai,
 | Pile jetable | Les services lancés pour un essai, avec une base à part, puis effacés |
 | IPv4, IPv6 | Les deux formes d'adresse d'un ordinateur sur un réseau |
 | Conteneur | Un programme lancé à part par Docker, avec ses propres fichiers |
-| Code de réponse | Le nombre que rend un service : 200 tout va bien, 303 aller à une autre page, 401 non authentifié, 404 introuvable, 405 méthode non permise, 422 entrée invalide, 429 trop d'essais, 503 service indisponible |
+| Code de réponse | Le nombre que rend un service : 200 tout va bien, 303 aller à une autre page, 400 demande refusée, 401 non authentifié, 403 interdit à ce compte, 404 introuvable, 405 méthode non permise, 422 entrée invalide, 429 trop d'essais, 503 service indisponible |
 | CORS (Cross-Origin Resource Sharing) | La règle qui dit quels sites peuvent lire une API depuis le navigateur |
 | CSRF (Cross-Site Request Forgery) | Un autre site qui fait envoyer un formulaire par le navigateur d'une personne connectée |
 | SSRF (Server Side Request Forgery) | Un client qui fait appeler par le serveur une adresse de son choix |
@@ -70,7 +75,7 @@ Elles sont listées à la fin.
 | API2 · Authentification cassée | Oui | Jeton JWT signé, daté, avec une audience ; blocage de 15 minutes après cinq échecs |
 | API3 · Champs exposés ou modifiables | Oui | Les réponses listent leurs champs ; le texte n'est pas rendu |
 | API4 · Consommation sans limite | Oui | Tailles bornées ; pas de limite du nombre d'appels |
-| API5 · Fonction d'administration exposée | Non | Aucune fonction d'administration en HTTP |
+| API5 · Fonction d'administration exposée | Oui | La page d'administration vérifie le rôle, lu dans la base, à chaque requête |
 | API6 · Détournement d'un parcours métier | Peu | Le seul parcours, la prédiction, relève d'API4 |
 | API7 · Falsification de requête côté serveur (SSRF) | Non | Aucune adresse fournie par le client n'est appelée |
 | API8 · Mauvaise configuration | Oui | Ports locaux, secrets hors du code ; `/docs` et `/metrics` ouverts |
@@ -86,9 +91,9 @@ les questions du Sénat sont publiques, et tout client authentifié peut toutes
 les lire. C'est voulu.
 
 **Ce qui est fait.** L'historique se lit avec l'email tiré du jeton signé du
-cookie (`bloc3_application/app.py`, lignes 59 à 62). Il ne vient jamais d'un
+cookie (`bloc3_application/app.py`, lignes 75 à 78). Il ne vient jamais d'un
 paramètre que la personne pourrait changer. La requête filtre sur cet email
-(`app.py`, ligne 85).
+(`app.py`, ligne 115).
 
 **La preuve.** Le compte A pose une question. Le compte B ne la voit pas
 (section API1 de l'essai).
@@ -174,7 +179,7 @@ trop souvent.
 **Ce qui est fait.** `limite` va de 1 à 100 questions (`api_donnees.py`, ligne
 122). Le titre fait de 5 à 500 caractères, le texte 10 000 au plus
 (`api_modele.py`, lignes 74 et 75). L'application vérifie la même chose avant
-d'appeler le modèle (`app.py`, lignes 199 à 202). Un appel à l'API du modèle
+d'appeler le modèle (`app.py`, lignes 232 à 235). Un appel à l'API du modèle
 abandonne après 10 secondes (`commun/client_api_modele.py`, ligne 12). Une
 connexion à la base abandonne après 3 secondes (`commun/base_de_donnees.py`,
 ligne 20).
@@ -190,15 +195,45 @@ minute. L'application lit le formulaire en entier avant de vérifier sa taille.
 
 **Le risque.** Un client simple appelle une fonction réservée à
 l'administrateur, comme créer ou effacer un compte.
-**Concerné.** Non. Aucune route ne crée, ne modifie ni n'efface une donnée,
-sauf l'historique de la personne connectée. Les comptes se créent en ligne de
-commande (`bloc3_application/comptes.py`), et s'effacent de même
-(`bloc3_application/tri_des_donnees.py`).
+**Concerné.** Oui, depuis le 10 décembre. L'application a deux rôles,
+`utilisateur` et `administrateur`. La page « Administration »
+(`/administration`) crée un compte, change un rôle, supprime un compte. Les
+API, elles, n'ont toujours aucune fonction d'administration.
+
+**Ce qui est fait.**
+
+- Chaque route de l'administration commence par le même contrôle,
+  `controler_l_administrateur` (`app.py`, lignes 257 à 273). Sans cookie
+  valable : retour à la connexion (303). Avec un compte qui n'est pas
+  administrateur : une page 403 « Accès refusé », et une ligne dans le
+  journal. Le contrôle vaut pour la page et pour chacune de ses trois actions.
+- Le rôle est lu dans la base à chaque requête (`compte_connecte`, `app.py`,
+  lignes 81 à 92), pas dans le jeton. Un rôle retiré, ou un compte supprimé,
+  compte donc dès la requête suivante, même avec un cookie encore valable.
+- La base refuse tout rôle autre que `utilisateur` et `administrateur`
+  (`CHECK`, `bloc3_application/schema_application.sql`). Le code le refuse
+  avant elle (`comptes.py`, `verifier_le_role`).
+- Il reste toujours un administrateur. Le dernier ne peut ni perdre son rôle
+  ni être supprimé, et un administrateur ne peut pas supprimer son propre
+  compte (`comptes.py`, lignes 126 à 162). Les lignes des administrateurs
+  sont verrouillées (`FOR UPDATE`, ligne 121) le temps du changement : deux
+  administrateurs qui se retirent leur rôle au même instant ne laissent pas
+  l'application sans administrateur.
+- Le premier administrateur naît au terminal :
+  `python -m bloc3_application.comptes <email> --admin`. Il n'y a pas
+  d'inscription libre.
 
 **La preuve.** `POST` et `DELETE` sur les questions répondent 405. La route
-`/inscription` n'existe pas : 404 (section API5).
+`/inscription` n'existe pas : 404 (section API5). Pour les rôles : sans
+cookie, 303 vers `/connexion` ; avec le cookie d'un utilisateur, 403 sur la
+page et sur ses trois actions ; avec celui d'un administrateur, 200. Le même
+cookie passe de 403 à 200, puis revient à 403, quand le rôle change. Le
+dernier administrateur garde son rôle (400 et un message) (essai des rôles,
+sections 3 à 8). Et `tests/test_administration.py`,
+`test_un_utilisateur_recoit_403_sur_chaque_route`.
 
-**La limite.** Un seul rôle. L'administrateur passe par le terminal.
+**La limite.** La suppression d'un compte se fait sans demande de
+confirmation : un clic suffit, et elle ne se défait pas.
 
 ### API6 · Détournement d'un parcours métier (Unrestricted Access to Sensitive Business Flows)
 
@@ -232,7 +267,7 @@ sont lus dans l'environnement, jamais écrits dans le code. `.env` est exclu de
 Git (`.gitignore`). Aucune règle CORS n'est ouverte. Un autre site ne peut
 donc pas lire les réponses depuis un navigateur. Une base injoignable donne
 une réponse 503 courte, sans trace technique (`api_donnees.py`, lignes 87 à
-92, et `app.py`, lignes 51 à 56). Le conteneur ne tourne pas en administrateur
+92, et `app.py`, lignes 67 à 72). Le conteneur ne tourne pas en administrateur
 (`Dockerfile`, lignes 26 et 27). Le dossier du modèle lui est prêté en lecture
 seule (`docker-compose.yml`, ligne 60).
 
@@ -272,7 +307,7 @@ réponse (`raise_for_status`). Le téléchargement de la base du Sénat a aussi
 son délai (`bloc1_donnees/mettre_a_jour_base_senat.py`, ligne 66), comme les
 appels au service d'IA (`DELAI_MAX_EN_SECONDES`, dans
 `bloc2_service_ia/configuration.py`). Si l'API du modèle tombe, l'application rattrape
-l'erreur et affiche un message (`app.py`, lignes 207 à 210). Le fichier du
+l'erreur et affiche un message (`app.py`, lignes 240 à 243). Le fichier du
 Sénat est lu comme du texte, nettoyé, puis rangé avec des requêtes à
 paramètres.
 
@@ -288,7 +323,7 @@ que par son nom de fichier (`collecte.py`, ligne 56), pas par son site.
 
 | Risque | Concerné | En une ligne |
 |---|---|---|
-| A01 · Contrôle d'accès cassé | Oui | Sans cookie valable, retour à la connexion |
+| A01 · Contrôle d'accès cassé | Oui | Sans cookie valable, retour à la connexion ; l'administration réservée au rôle `administrateur` |
 | A02 · Mauvaise configuration | Oui | Cookie protégé ; pas d'en-têtes de sécurité |
 | A03 · Chaîne d'approvisionnement logicielle | Oui | Versions verrouillées ; pas d'analyse des dépendances |
 | A04 · Défaillances cryptographiques | Oui | bcrypt, jeton signé ; pas de HTTPS dans la pile |
@@ -305,20 +340,34 @@ que par son nom de fichier (`collecte.py`, ligne 56), pas par son site.
 pas.
 
 **Ce qui est fait.** Sans cookie valable, la page d'accueil et l'envoi d'une
-question renvoient vers la connexion (`app.py`, lignes 172-173 et 193-194). Le
-cookie doit porter l'audience « application » (`app.py`, ligne 62). Un jeton
-des API ne sert donc pas de cookie. L'historique est celui de la personne
-connectée (voir API1). Le cookie est `SameSite=Lax` (`app.py`, ligne 153). Un
-autre site ne peut pas envoyer de formulaire avec lui. La déconnexion se fait
-par un formulaire, pas par un lien.
+question renvoient vers la connexion (`app.py`, lignes 202-203 et 225-226). Le
+cookie doit porter l'audience « application » (`app.py`, ligne 78). Un jeton
+des API ne sert donc pas de cookie. Le compte du cookie doit encore exister
+dans la base : un compte supprimé revient à la connexion. L'historique est
+celui de la personne connectée (voir API1). La page d'administration est
+réservée au rôle `administrateur`, lu dans la base à chaque requête (voir
+API5). Le lien « Administration » n'apparaît dans le menu que pour un
+administrateur (`templates/base.html`). Mais c'est la route qui protège, pas
+le lien caché : un utilisateur qui tape l'adresse reçoit 403. Le cookie est
+`SameSite=Lax` (`app.py`, ligne 183). Un autre site ne peut pas envoyer de
+formulaire avec lui. Chaque action qui change quelque chose passe par
+`POST` : la déconnexion, et les trois actions de l'administration. Un simple
+lien ne peut donc ni déconnecter ni supprimer un compte.
 
 **La preuve.** Sans cookie, et avec un jeton des API en guise de cookie : 303
-vers `/connexion` (section A01). Et le test
+vers `/connexion` (section A01). Un utilisateur reçoit 403 sur
+`/administration` (essai des rôles, section 4). Et les tests
 `test_la_deconnexion_ne_se_fait_pas_par_un_simple_lien`, dans
-`tests/test_application.py`.
+`tests/test_application.py`,
+`test_la_page_d_administration_ne_s_ouvre_pas_par_un_simple_lien_pour_supprimer`
+et `test_un_compte_supprime_entre_temps_est_renvoye_vers_la_connexion`, dans
+`tests/test_administration.py`.
 
 **La limite.** Les formulaires n'ont pas de jeton anti-CSRF. `SameSite=Lax`
-en tient lieu.
+en tient lieu, aussi pour l'administration. Il protège d'un autre site, mais
+pas d'une page d'un sous-domaine du même site : `SameSite` compte le site
+entier, pas l'adresse exacte. Avant une mise en ligne à côté d'autres
+sous-domaines, un jeton anti-CSRF serait à ajouter.
 
 ### A02 · Mauvaise configuration (Security Misconfiguration)
 
@@ -326,7 +375,7 @@ en tient lieu.
 
 **Ce qui est fait.** Le cookie est `HttpOnly` : le JavaScript de la page ne
 peut pas le lire. Il est aussi `SameSite=Lax`, et `Secure` quand
-`COOKIE_SECURISE=1`, à mettre en HTTPS (`app.py`, lignes 149 à 156).
+`COOKIE_SECURISE=1`, à mettre en HTTPS (`app.py`, lignes 179 à 186).
 
 **La preuve.** L'en-tête `set-cookie` (section A02).
 
@@ -358,8 +407,8 @@ version majeure (`@v4`), pas à un commit précis.
 faible ou absent.
 
 **Ce qui est fait.** Les mots de passe sont hachés avec bcrypt, avec un sel
-au hasard (`bloc3_application/comptes.py`, lignes 19 à 25). Ils font
-12 caractères au moins à la création (ligne 15). Les jetons sont signés en
+au hasard (`bloc3_application/comptes.py`, lignes 37 à 43). Ils font
+12 caractères au moins à la création (ligne 32). Les jetons sont signés en
 HS256 avec un secret lu dans l'environnement.
 
 **La preuve.** Les empreintes en base commencent par `$2b$12$`, la marque de
@@ -404,23 +453,23 @@ différentes. Le projet ne collecte pas l'auteur des questions
 en apprenant quels comptes existent.
 
 **Ce qui est fait.** L'application donne le même message, « Email ou mot de
-passe incorrect », que l'email existe ou non (`app.py`, ligne 143). Quand
+passe incorrect », que l'email existe ou non (`app.py`, ligne 173). Quand
 l'email est inconnu, bcrypt vérifie quand même le mot de passe contre une
-empreinte factice (`comptes.py`, ligne 31, et `app.py`, lignes 136 à 138). Le
+empreinte factice (`comptes.py`, ligne 49, et `app.py`, lignes 166 à 168). Le
 temps de réponse ne trahit donc pas un compte. Un mot de passe de plus de
-72 octets est refusé sans planter (`comptes.py`, lignes 36 et 37). La session
+72 octets est refusé sans planter (`comptes.py`, lignes 54 et 55). La session
 dure 30 minutes.
 
 **Le blocage.** Après cinq échecs d'affilée pour un même email, depuis une
 même adresse, la connexion est refusée pendant 15 minutes, même avec le bon
-mot de passe (`app.py`, lignes 116 à 135). La page répond 429 et affiche
+mot de passe (`app.py`, lignes 146 à 165). La page répond 429 et affiche
 « Trop d'essais de connexion avec cet email. Réessayez dans 15 minutes. ». Le
 message est dans un paragraphe `role="alert"`, que les lecteurs d'écran
 annoncent. L'email est compté sans ses majuscules. Un email inconnu se bloque
 de la même façon qu'un vrai. Comme pour les API, le compteur suit le couple
 de l'adresse et de l'email : un intrus qui se trompe cinq fois avec l'email
 d'une personne se bloque lui-même, pas elle. L'essai est compté avant que
-bcrypt vérifie le mot de passe (ligne 121) : vingt essais envoyés au même
+bcrypt vérifie le mot de passe (ligne 151) : vingt essais envoyés au même
 instant ne donnent que cinq vérifications.
 
 **La preuve.** Un email connu et un email inconnu donnent le même message,
@@ -461,20 +510,28 @@ soit prévenu.
 passe, ni jeton. Ces évènements sont notés :
 
 - une demande de jeton refusée (`securite.py`, lignes 111 et 121) ;
-- une connexion refusée à l'application (`app.py`, lignes 123 et 140) ;
+- une connexion refusée à l'application (`app.py`, lignes 153 et 170) ;
+- l'administration refusée à un compte qui n'est pas administrateur
+  (`app.py`, lignes 268 à 270) ;
+- un compte créé, un rôle changé, un compte supprimé (`comptes.py`, lignes
+  87, 142 et 162) ;
 - le début d'un blocage (`commun/blocage.py`, lignes 115 à 119) ;
 - un refus quand la mémoire du blocage est pleine (ligne 100) ;
 - une base injoignable.
 
 Ces lignes ne disent ni le nom, ni l'email, ni le mot de passe essayés, ni
-l'adresse de l'appelant. Prometheus vérifie quatre alertes
+l'adresse de l'appelant. Les lignes des comptes et de l'administration disent
+le numéro du compte, jamais son email. Prometheus vérifie quatre alertes
 (`docs/surveillance.md`).
 
 **La preuve.** Après les essais, 21 demandes de jeton refusées sont notées. Aucun
 des emails ni des titres essayés n'apparaît dans les trois journaux (section
 A09). Après l'essai du blocage, le journal de l'application compte 15 échecs
 de connexion et 18 essais refusés par le blocage. Aucun des noms, des emails
-ni des mots de passe essayés n'y est (essai du blocage, section 8).
+ni des mots de passe essayés n'y est (essai du blocage, section 8). Après
+l'essai des rôles, le journal note la création, les deux changements de rôle
+et la suppression par le numéro du compte, et six refus de l'administration.
+Aucun email ni mot de passe n'y est (essai des rôles, section 10).
 
 **Les limites.** Aucune alerte ne compte ces lignes : pour voir une attaque
 sur les mots de passe, il faut lire le journal. Les alertes s'affichent dans
@@ -488,9 +545,12 @@ lui fait montrer des détails internes.
 **Ce qui est fait.** Une base injoignable donne 503, et une ligne de journal
 qui ne dit que le type d'erreur. Le message de l'erreur n'est pas écrit, parce
 qu'il pourrait contenir l'adresse de la base (`api_donnees.py`, lignes 87 à
-92, et `app.py`, lignes 51 à 56). Un modèle absent donne 503 (`api_modele.py`,
+92, et `app.py`, lignes 67 à 72). Un modèle absent donne 503 (`api_modele.py`,
 lignes 100 à 102). Une API du modèle en panne donne un message à la personne
-(`app.py`, lignes 207 à 210). Une entrée invalide donne 422.
+(`app.py`, lignes 240 à 243). Une entrée invalide donne 422. Sur la page
+d'administration, un email déjà pris, un mot de passe trop court ou trop
+long, un rôle inconnu donnent 400 et un message ; un compte introuvable, 404
+et un message ; jamais une erreur 500 (essai des rôles, sections 6 à 9).
 
 **La preuve.** La base est mise en pause. L'API de données répond 503 « La
 base ne répond pas », l'application 503 « Le service est indisponible ». Le

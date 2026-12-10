@@ -238,6 +238,11 @@ garde que le titre.
   (`HttpOnly`, `SameSite=Lax`).
 - Ce jeton porte l'audience « application ». Copié depuis le navigateur, il ne
   sert donc pas à appeler les API.
+- Deux rôles : `utilisateur` et `administrateur`. Un administrateur voit le
+  lien « Administration » dans le menu. Sur cette page (`/administration`), il
+  voit les comptes, en crée, change leur rôle et les supprime. Un utilisateur
+  qui tape l'adresse reçoit une page 403 « Accès refusé ». Le rôle est lu
+  dans la base à chaque page : un changement compte tout de suite.
 
 **La surveillance** :
 
@@ -357,14 +362,16 @@ Entraîner le modèle :
 uv run --env-file .env python -m bloc2_modele.entrainer
 ```
 
-Créer un compte pour l'application :
+Créer le premier administrateur de l'application :
 
 ```bash
-uv run --env-file .env python -m bloc3_application.comptes prenom.nom@exemple.fr
+uv run --env-file .env python -m bloc3_application.comptes prenom.nom@exemple.fr --admin
 ```
 
-La commande demande le mot de passe du compte au clavier (12 caractères au
-moins). Il ne s'affiche pas pendant la frappe.
+Sans `--admin`, la même commande crée un utilisateur. Elle demande le mot de
+passe du compte au clavier (12 caractères au moins). Il ne s'affiche pas
+pendant la frappe. Les comptes suivants peuvent se créer sur la page
+« Administration » de l'application.
 
 ### 3. Lancer les sept services
 
@@ -429,7 +436,7 @@ uv run pytest --cov
 Chaque fichier de tests, ce qu'il vise et la lecture du dernier passage :
 `docs/plan-de-tests.md`.
 
-Les tests simulent le réseau et la base. Les 18 tests marqués `integration`
+Les tests simulent le réseau et la base. Les 31 tests marqués `integration`
 utilisent une vraie base : ils tournent quand `DATABASE_URL` est donnée, et sur
 GitHub Actions.
 
