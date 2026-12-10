@@ -45,7 +45,13 @@ def cle_d_essai(monkeypatch):
 
 
 def test_acces_verifie(monkeypatch, caplog):
-    liste = {"data": [{"id": "mistral-small-2603", "aliases": []}, {"id": "autre"}]}
+    liste = {
+        "data": [
+            {"id": "mistral-small-2603", "aliases": []},
+            {"id": "mistral-embed-2312"},
+            {"id": "autre"},
+        ]
+    }
     appels = simuler(monkeypatch, FausseReponse(200, liste))
     caplog.set_level("INFO")
     verifier_l_acces.verifier_l_acces()
@@ -56,9 +62,20 @@ def test_acces_verifie(monkeypatch, caplog):
 
 
 def test_le_modele_trouve_par_un_autre_nom(monkeypatch):
-    liste = {"data": [{"id": "mistral-small-latest", "aliases": ["mistral-small-2603"]}]}
+    liste = {
+        "data": [
+            {"id": "mistral-small-latest", "aliases": ["mistral-small-2603"]},
+            {"id": "mistral-embed", "aliases": ["mistral-embed-2312"]},
+        ]
+    }
     simuler(monkeypatch, FausseReponse(200, liste))
     verifier_l_acces.verifier_l_acces()
+
+
+def test_le_modele_d_embeddings_absent_d_europe(monkeypatch):
+    simuler(monkeypatch, FausseReponse(200, {"data": [{"id": "mistral-small-2603"}]}))
+    with pytest.raises(ErreurServiceIA, match="mistral-embed-2312"):
+        verifier_l_acces.verifier_l_acces()
 
 
 def test_le_modele_absent_d_europe(monkeypatch):
@@ -110,5 +127,6 @@ def test_main_sort_en_erreur(monkeypatch):
 
 
 def test_main_reussit(monkeypatch):
-    simuler(monkeypatch, FausseReponse(200, {"data": [{"id": "mistral-small-2603"}]}))
+    liste = {"data": [{"id": "mistral-small-2603"}, {"id": "mistral-embed-2312"}]}
+    simuler(monkeypatch, FausseReponse(200, liste))
     verifier_l_acces.main()

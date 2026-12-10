@@ -4,9 +4,9 @@ Lancement :  uv run --env-file .env python -m bloc2_service_ia.verifier_l_acces
 
 La commande demande au point d'accès européen la liste de ses modèles, avec la
 clé. Elle ne coûte rien : aucune question n'est envoyée. Elle répond :
-- « Accès vérifié » si la clé est acceptée et si mistral-small-2603 est dans la
-  liste (la documentation de Mistral prévient que les modèles servis varient
-  d'une région à l'autre) ;
+- « Accès vérifié » si la clé est acceptée et si mistral-small-2603 et le
+  modèle d'embeddings mistral-embed-2312 sont dans la liste (la documentation
+  de Mistral prévient que les modèles servis varient d'une région à l'autre) ;
 - sinon, l'erreur, et le code de sortie 1.
 
 C'est la première commande à lancer après avoir créé ou changé la clé (C8.1).
@@ -54,13 +54,15 @@ def verifier_l_acces() -> None:
     if not cle:
         raise ErreurServiceIA("La variable MISTRAL_API_KEY est vide : voir docs/service-ia.md")
     modeles = lire_les_modeles(cle)
-    if configuration.MODELE not in modeles:
-        raise ErreurServiceIA(
-            f"{configuration.MODELE} n'est pas servi par {configuration.ADRESSE_DES_MODELES}"
-        )
+    for modele in [configuration.MODELE, configuration.MODELE_D_EMBEDDINGS]:
+        if modele not in modeles:
+            raise ErreurServiceIA(
+                f"{modele} n'est pas servi par {configuration.ADRESSE_DES_MODELES}"
+            )
     log.info(
-        "Accès vérifié : clé acceptée, %s servi par %s (%s modèles)",
+        "Accès vérifié : clé acceptée, %s et %s servis par %s (%s modèles)",
         configuration.MODELE,
+        configuration.MODELE_D_EMBEDDINGS,
         configuration.ADRESSE_DES_MODELES,
         len(modeles),
     )

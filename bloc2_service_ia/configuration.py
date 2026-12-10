@@ -67,6 +67,38 @@ ATTENTE_APRES_429_EN_SECONDES = 10
 FICHIER_CONSIGNE = DOSSIER / "consigne-v1.txt"
 VERSION_CONSIGNE = FICHIER_CONSIGNE.stem  # « consigne-v1 »
 
+# --- Les embeddings : le sens d'un texte, en 1 024 nombres (repondre.py) ---
+#
+# Mistral transforme un texte en vecteur : une liste de 1 024 nombres. Deux
+# textes de sens proche ont des vecteurs proches, même sans mot commun. Sources,
+# lues le 10 décembre 2026 : la page « Text Embeddings »
+# (docs.mistral.ai/inference/embeddings/text-embeddings), la fiche du modèle
+# (docs.mistral.ai/models/mistral-embed-23-12) et la référence de l'API
+# (docs.mistral.ai/api/endpoint/embeddings).
+
+# Le même point d'accès européen que pour les réponses. La documentation ne dit
+# pas quels modèles chaque région sert : verifier_l_acces.py vérifie que celui-ci
+# est dans la liste avant le premier calcul.
+ADRESSE_DES_EMBEDDINGS = "https://api.eu.mistral.ai/v1/embeddings"
+
+# Mistral Embed, version 23.12, sous son nom figé (fiche du modèle).
+MODELE_D_EMBEDDINGS = "mistral-embed-2312"
+
+# « The mistral-embed model generates embedding vectors of dimension 1024 »
+# (page « Text Embeddings »). Chaque nombre est rangé sur 4 octets (float32).
+DIMENSION = 1024
+
+# La fiche du modèle annonce 8 000 jetons par texte. Le guide de Mistral sur
+# Pinecone (docs.mistral.ai/resources/cookbooks/third_party-pinecone) donne une
+# limite de 16 384 jetons par requête. Un texte coupé à 1 500 caractères fait
+# environ 400 jetons : 16 textes par lot restent loin de la limite.
+TAILLE_D_UN_LOT = 16
+LONGUEUR_MAX_DU_TEXTE_POUR_LE_VECTEUR = 1500
+
+# 0,10 $ par million de jetons en entrée (fiche du modèle), plus 10 % pour le
+# point d'accès européen (page « Regional inference »).
+PRIX_EMBEDDINGS_PAR_MILLION = 0.10 * 1.1
+
 # Le prix public de Mistral Small 4, en dollars par million de jetons (fiche du
 # modèle : 0,15 $ en entrée et 0,60 $ en sortie), plus 10 % pour le point
 # d'accès européen (page « Regional inference »).
@@ -110,8 +142,10 @@ def format_de_reponse(perimetres: list[str]) -> dict:
     }
 
 
-def cout_estime(jetons_entree: int, jetons_sortie: int) -> float:
-    """Le coût en dollars, d'après les jetons comptés par Mistral et le prix public."""
+def cout_estime(jetons_entree: int, jetons_sortie: int, modele: str = MODELE) -> float:
+    """Le coût en dollars, d'après les jetons comptés par Mistral et le prix public du modèle."""
+    if modele == MODELE_D_EMBEDDINGS:  # un vecteur se paie à l'entrée seulement
+        return jetons_entree * PRIX_EMBEDDINGS_PAR_MILLION / 1_000_000
     return (
         jetons_entree * PRIX_ENTREE_PAR_MILLION + jetons_sortie * PRIX_SORTIE_PAR_MILLION
     ) / 1_000_000
@@ -132,12 +166,10 @@ JETONS_MAX_POUR_UNE_REPONSE = 600
 # réponses, assez peu pour que le service les lise toutes.
 NOMBRE_DE_SOURCES = 5
 
-# En dessous de ce score, une question n'est pas assez proche, et on ne l'envoie
-# pas. Mesuré le 10 décembre 2026 sur douze questions
-# (docs/executions/2026-12-10-recherche-des-questions-proches.md) : la meilleure
-# question trouvée avait au moins 0,049 pour les questions du domaine, et au
-# plus 0,035 pour les questions hors sujet (une recette, la météo…).
-SEUIL_DE_PROXIMITE = 0.04
+# En dessous de cette similarité, une question n'est pas assez proche, et on ne
+# l'envoie pas. La similarité va de -1 à 1 : 1 pour deux textes de même sens.
+# À 0, toute question au sens un tant soit peu proche est gardée.
+SEUIL_DE_PROXIMITE = 0.0
 
 # Chaque extrait (une question, ou une réponse) est coupé à 1 500 caractères.
 # Le message envoyé ne dépasse donc pas 17 000 caractères environ ; sur l'essai,
