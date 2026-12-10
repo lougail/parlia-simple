@@ -2,8 +2,8 @@
 
 Pourquoi : sans lui, un programme peut essayer des milliers de mots de passe
 sur POST /token (les deux API) ou sur POST /connexion (l'application), jusqu'à
-tomber sur le bon. L'OWASP demande de limiter ces essais
-(docs/securite-owasp.md, API2 et A07).
+tomber sur le bon. L'OWASP, la référence en sécurité web, demande de
+limiter ces essais (docs/securite-owasp.md, API2 et A07).
 
 Ce qui est compté : les essais d'un couple, l'adresse de l'appelant et
 l'identifiant qu'il essaie (le nom du compte de service, ou l'email). Avec
