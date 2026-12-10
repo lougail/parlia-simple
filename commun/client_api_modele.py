@@ -27,7 +27,7 @@ def demander_un_jeton() -> str:
         },
         timeout=DELAI_SECONDES,
     )
-    reponse.raise_for_status()  # lève une erreur si la réponse n'est pas 200
+    reponse.raise_for_status()  # lève une erreur si le code de réponse est 4xx ou 5xx
     return reponse.json()["access_token"]
 
 
