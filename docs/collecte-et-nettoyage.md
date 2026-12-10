@@ -200,6 +200,7 @@ doublons entre sources »). Chaque commande peut se relancer.
 |---|---|---|
 | Lire le fichier en Windows-1252, séparé par des points-virgules | `telecharger()` | C'est le format du Sénat. En UTF-8, les accents seraient faux |
 | Lire 8 colonnes sur 21 (fichier) ou sur 58 (base), en ranger 7 | `COLONNES`, `requete_base_senat.sql` | On ne garde que ce qui sert. Jamais l'auteur ni son groupe politique (RGPD, minimisation). La huitième, la référence de la question rappelée, ne sert qu'à écarter les rappels |
+| Lire la réponse du ministre (base du Sénat seulement) et la ranger dans la table `reponse` | `requete_base_senat.sql`, `ranger_la_reponse()` | Le service d'IA répond à partir des réponses déjà publiées (`docs/service-ia.md`). Une question a au plus une réponse ; un erratum est ajouté à la fin du texte. Une réponse vide n'est pas rangée |
 | Donner aux colonnes le nom de la base (`reference`, `titre`…) | `nettoyer()`, `AS` dans la requête | Les deux sources arrivent sous la même forme |
 | Enlever les espaces au début et à la fin | `nettoyer_les_lignes()` | La base du Sénat écrit parfois « Intérieur » avec une espace à la fin. Sans cette règle, ce serait un autre ministère |
 | Une case vide ou faite d'espaces devient `None` | `nettoyer_les_lignes()` | PostgreSQL la range en `NULL` |

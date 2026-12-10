@@ -115,12 +115,13 @@ avec les fonctions de `collecte.py` : les deux sources suivent la même règle.
 Le détail : `docs/collecte-et-nettoyage.md` (les commandes, l'enchaînement, le
 nettoyage) et `docs/requetes-sql.md` (chaque requête et ses index).
 
-**La base** (`schema.sql`) a trois tables. Les deux premières sont dans le
+**La base** (`schema.sql`) a quatre tables. Les deux premières sont dans le
 schéma ci-dessous. Une question est déposée auprès d'un ministère. Elle reçoit
 sa réponse d'un ministère, parfois d'un autre. Le texte vient de la base du
-Sénat : il reste vide pour les questions qui n'y sont pas encore. La troisième
-table, `proposition_service_ia`, garde les propositions du service d'IA du
-marché (`docs/service-ia.md`).
+Sénat : il reste vide pour les questions qui n'y sont pas encore. La table
+`reponse` garde le texte de la réponse du ministre, lui aussi venu de la base
+du Sénat. La table `proposition_service_ia` garde les propositions du service
+d'IA du marché (`docs/service-ia.md`).
 
 ```mermaid
 erDiagram
@@ -224,8 +225,14 @@ texte facultatif. Elle rend trois ministères. Elle demande un jeton.
 
 **Le service d'IA du marché** (`bloc2_service_ia/`) : Mistral Small 4. Il
 propose un périmètre pour les questions sans réponse, et une personne valide
-chaque proposition. Sa clé est `MISTRAL_API_KEY`. Tout est dans
-`docs/service-ia.md`.
+chaque proposition. Il sait aussi répondre à une question à partir des
+réponses déjà publiées par les ministres, en citant ses sources :
+
+```bash
+uv run --env-file .env python -m bloc2_service_ia.repondre "Que fait l'État contre le frelon asiatique ?"
+```
+
+Sa clé est `MISTRAL_API_KEY`. Tout est dans `docs/service-ia.md`.
 
 ## Bloc 3 · L'application
 
@@ -330,8 +337,9 @@ Démarrer la base :
 docker compose up -d db
 ```
 
-Rejouer `schema.sql`. Sur une base créée avant la troisième source, cela
-ajoute la colonne `texte`, sans rien effacer. À faire avant les collectes.
+Rejouer `schema.sql`. Sur une base plus ancienne, cela ajoute ce qui manque
+(la colonne `texte`, la table `reponse`, la colonne `recherche` et son index),
+sans rien effacer. À faire avant les collectes.
 
 ```bash
 docker compose exec -T db psql -U parlia -d parlia < bloc1_donnees/schema.sql
