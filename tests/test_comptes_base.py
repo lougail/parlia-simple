@@ -175,3 +175,14 @@ def test_avec_deux_administrateurs_l_un_peut_perdre_son_role(seul_administrateur
     # Il ne reste que le second : il est maintenant le dernier.
     with pytest.raises(ValueError, match="dernier administrateur"):
         comptes.supprimer_un_compte(second, demandeur=seul_administrateur)
+
+
+def test_deux_changements_en_meme_temps_attendent_l_un_l_autre(base_propre):
+    comptes.creer_un_compte("test-roles-admin@exemple.fr", MOT_DE_PASSE, "administrateur")
+    # La première connexion tient le verrou des administrateurs, sans finir sa transaction.
+    with connexion() as premiere, connexion() as seconde:
+        comptes.verrouiller_les_administrateurs(premiere)
+        seconde.execute("SET lock_timeout = '200ms'")
+        # La seconde doit attendre : au bout de 200 ms, PostgreSQL abandonne.
+        with pytest.raises(psycopg.errors.LockNotAvailable):
+            comptes.verrouiller_les_administrateurs(seconde)
