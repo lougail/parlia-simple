@@ -29,7 +29,7 @@ FICHIER_SCORES = Path("modele/scores.json")
 # faisait 0,653 (docs/executions/2026-12-07-essai-complet.md). C'est le plancher,
 # arrondi à 0,65 : un nouveau modèle qui fait moins bien que le premier est refusé.
 # Pour comparaison, le 8 décembre, sur les seules questions écrites : 0,74 avec
-# le fichier d'un an (la chaîne), 0,937 avec la base complète (le poste).
+# le fichier d'un an (la chaîne), 0,937 avec la base complète (l'ordinateur du développeur).
 SEUIL_TOP_3 = 0.65
 
 

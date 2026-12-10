@@ -122,5 +122,5 @@ def obtenir_un_jeton(request: Request, formulaire: OAuth2PasswordRequestForm = D
         noter_un_echec(adresse, formulaire.username)
         raise HTTPException(status_code=401, detail="Nom ou mot de passe incorrect")
     noter_un_succes(adresse, formulaire.username)
-    # « bearer » est le type de jeton défini par OAuth2, pas un mot de passe.
+    # « bearer » : un type de jeton (OAuth2), pas un mot de passe. « nosec » le dit à bandit.
     return {"access_token": creer_jeton(formulaire.username), "token_type": "bearer"}  # nosec B105

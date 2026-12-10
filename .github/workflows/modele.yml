@@ -6,7 +6,7 @@
 #
 # Les données : le fichier CSV public du Sénat (un an de questions, titre seul).
 # La base complète du Sénat (285 Mo à télécharger, environ 1 Go à restaurer) est trop lourde
-# pour cette chaîne : le modèle complet s'entraîne sur le poste (voir le README).
+# pour cette chaîne : le modèle complet s'entraîne sur l'ordinateur du développeur (voir le README).
 #
 # Documentation : docs/chaine-du-modele.md
 
@@ -31,7 +31,7 @@ on:
       - "bloc1_donnees/perimetres.csv"
       - ".github/workflows/modele.yml"
 
-# La chaîne lit le dépôt, et n'écrit nulle part ailleurs que dans ses artefacts.
+# La chaîne lit le dépôt. Elle n'écrit que ses artefacts : les fichiers gardés à la fin.
 permissions:
   contents: read
 

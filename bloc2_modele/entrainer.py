@@ -103,7 +103,7 @@ def entrainer_et_evaluer(exemples: pd.DataFrame) -> tuple[Pipeline, dict]:
         "exactitude_top_3": round(
             top_k_accuracy_score(perimetres_test, probabilites, k=3, labels=modele.classes_), 3
         ),
-        # La moyenne des F1 de chaque périmètre : un petit périmètre raté fait baisser ce score.
+        # Le F1 mêle précision et rappel. Moyenne par périmètre : un petit pèse autant qu'un grand.
         "f1_macro": round(f1_score(perimetres_test, predictions, average="macro"), 3),
         # Le score moyen du premier ministère proposé : il sert de repère à l'alerte
         # « confiance basse » de Prometheus (monitoring/alertes.yml).

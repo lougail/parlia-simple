@@ -114,13 +114,24 @@ puis ajoute le jeton à chaque essai.
    pendant 15 minutes.
 3. Chaque page lit ce cookie. Sans cookie valable, la personne revient à
    `/connexion`.
+4. Chaque page lit aussi, dans la table `utilisateur`, le rôle du compte :
+   `utilisateur` ou `administrateur`. Le rôle n'est pas dans le jeton : un
+   rôle changé compte dès la page suivante. Un compte supprimé revient à
+   `/connexion`.
 
 **Le cookie ne donne pas accès aux API.** Un jeton d'audience `application`
 ne sert pas pour les API. Un jeton d'audience `api` ne sert pas de cookie.
 Un cookie copié depuis le navigateur ne donne donc pas accès aux API.
 
-**Les comptes se créent en ligne de commande, pas par le web :**
-`uv run --env-file .env python -m bloc3_application.comptes <email>`.
+**Trois façons de créer un compte.**
+
+- Une personne crée elle-même son compte sur la page « Créer un compte »
+  (`/inscription`). Ce compte a toujours le rôle `utilisateur`.
+- Le premier administrateur se crée en ligne de commande :
+  `uv run --env-file .env python -m bloc3_application.comptes <email> --admin`.
+  Sans `--admin`, la même commande crée un utilisateur.
+- Un administrateur crée, change ou supprime les comptes sur la page
+  « Administration » (`/administration`).
 
 ### Le blocage après cinq échecs
 
@@ -129,6 +140,8 @@ série jusqu'à tomber sur le bon.
 
 **Où.** Le code est dans `commun/blocage.py`. Il est partagé par
 `POST /token` des deux API et `POST /connexion` de l'application.
+`POST /inscription` s'en sert aussi, autrement : voir « Le frein de
+l'inscription », plus bas.
 
 | Règle | Valeur |
 |---|---|
@@ -139,7 +152,19 @@ série jusqu'à tomber sur le bon.
 | La réponse des API | 429, `{"detail": "Trop d'échecs pour ce nom. Réessayez plus tard."}`, et l'en-tête `Retry-After` : le nombre de secondes à attendre |
 | La réponse de l'application | 429, la page de connexion avec « Trop d'essais de connexion avec cet email. Réessayez dans 15 minutes. » (les minutes qui restent), et le même en-tête |
 | La remise à zéro | Une connexion réussie du même couple avant le cinquième échec ; ou 15 minutes sans essai |
-| Un identifiant qui n'existe pas | Il se bloque de la même façon : la réponse ne dit pas si le compte existe |
+| Un identifiant qui n'existe pas | Il se bloque de la même façon : la réponse de la connexion ne dit pas si le compte existe. La page d'inscription, elle, laisse tester une adresse (voir le frein, plus bas) |
+
+**Le frein de l'inscription.** `POST /inscription` compte chaque envoi du
+formulaire, réussi ou refusé, pour l'adresse de l'appelant, avec
+l'identifiant fixe `inscription`. Un succès ne remet pas ce compteur à
+zéro. Au-delà de cinq envois en quinze minutes depuis une même adresse, la
+page répond 429, « Trop d'essais. Réessayez dans 15 minutes. », avec
+`Retry-After`, sans lire la base ni créer de compte. Ce compteur est à part
+de celui de la connexion : cinq inscriptions ne bloquent pas la connexion
+depuis le même poste, et l'inverse. Une seule exception, sans effet sur un
+vrai compte : une connexion essayée avec le faux email `inscription`, qui
+n'a pas de « @ », partage le compteur de l'inscription, depuis la même
+adresse.
 
 **Un client honnête ne se bloque pas.** Un mot de passe juste remet le
 compteur à zéro. Un client qui donne le bon mot de passe à chaque appel ne
@@ -279,16 +304,33 @@ routes sont décrites dans le même format OpenAPI que les deux API.
 | Méthode et route | Cookie | Paramètres | Réponses |
 |---|---|---|---|
 | `GET /sante` | non | aucun | 200 `{"statut": "ok"}` |
-| `GET /connexion` | non | aucun | 200 le formulaire de connexion |
+| `GET /connexion` | non | `compte` (facultatif) | 200 le formulaire de connexion, et un lien « Créer un compte ». Avec `?compte=cree`, la page dit aussi « Compte créé. Vous pouvez vous connecter. » |
 | `POST /connexion` | non | formulaire `email`, `mot_de_passe` | 303 vers `/`, avec le cookie ; 401 la page de connexion avec « Email ou mot de passe incorrect. » ; 429 la même page avec « Trop d'essais de connexion avec cet email. », après cinq échecs d'affilée |
 | `POST /deconnexion` | non | aucun | 303 vers `/connexion`, cookie effacé |
+| `GET /inscription` | non | aucun | 200 le formulaire « Créer un compte » (email, mot de passe, confirmation) ; 303 vers `/` pour une personne déjà connectée |
+| `POST /inscription` | non | formulaire `email`, `mot_de_passe` (12 caractères à 72 octets), `confirmation` ; aucun champ de rôle | 303 vers `/connexion?compte=cree`, compte créé avec le rôle `utilisateur` ; 400 la page avec le refus (mots de passe différents, trop court ou trop long, email invalide), l'email gardé dans le champ ; 400 « Inscription impossible avec cet email et ce mot de passe. » pour un email déjà pris ; 429 après cinq envois depuis la même adresse ; 303 vers `/` pour une personne déjà connectée ; 503 si la base ne répond pas |
 | `GET /` | oui | aucun | 200 le formulaire et les dix dernières questions de la personne ; 303 vers `/connexion` sans cookie valable ; 503 si la base ne répond pas |
 | `POST /` | oui | formulaire `titre` (5 à 500 caractères), `texte` (10 000 au plus, facultatif) | 200 la page avec trois propositions, ou un message d'erreur ; 303 vers `/connexion` sans cookie valable ; 422 si `titre` manque ; 503 si la base ne répond pas |
+| `GET /administration` | oui, d'un administrateur | aucun | 200 la liste des comptes (email, rôle) et le formulaire de création ; 303 vers `/connexion` sans cookie valable ; 403 la page « Accès refusé » pour un compte qui n'est pas administrateur ; 503 si la base ne répond pas |
+| `POST /administration/comptes` | oui, d'un administrateur | formulaire `email`, `mot_de_passe` (12 caractères à 72 octets), `role` (`utilisateur` ou `administrateur`) | 200 la page avec « Compte créé. » ; 400 la page avec le refus (email déjà pris, mot de passe trop court ou trop long, rôle inconnu) ; 303 et 403 comme ci-dessus |
+| `POST /administration/comptes/{identifiant}/role` | oui, d'un administrateur | `identifiant` : le numéro du compte ; formulaire `role` | 200 la page avec « Rôle changé. » ; 303 vers `/` si l'administrateur s'est retiré son propre rôle ; 400 pour un rôle inconnu ou le dernier administrateur ; 404 si le compte n'existe pas ; 422 si le numéro n'est pas un nombre ; 303 et 403 comme ci-dessus |
+| `POST /administration/comptes/{identifiant}/suppression` | oui, d'un administrateur | `identifiant` : le numéro du compte | 200 la page avec « Compte supprimé. » (son historique part avec lui) ; 400 pour son propre compte ou le dernier administrateur ; 404 si le compte n'existe pas ; 422 si le numéro n'est pas un nombre ; 303 et 403 comme ci-dessus |
 | `GET /static/style.css` | non | aucun | 200 la feuille de style |
 | `GET /metrics` | non | aucun | 200 les mesures |
 
 **Ce qui est gardé.** Après `POST /`, seul le titre est gardé dans
 l'historique, avec le premier périmètre proposé et son score.
+
+**Un champ `role` ajouté à `POST /inscription`.** Il n'est pas lu : la
+route ne déclare que `email`, `mot_de_passe` et `confirmation`, et crée
+toujours un `utilisateur`. Les exemples réels de l'inscription sont dans
+`docs/executions/2026-12-10-page-inscription.md`.
+
+**Pourquoi `POST` pour supprimer.** Un formulaire HTML ne sait envoyer que
+`GET` et `POST`. Les actions qui changent quelque chose passent par `POST`,
+jamais par un simple lien. Les exemples réels de chaque route de
+l'administration sont dans
+`docs/executions/2026-12-10-roles-et-administration.md`.
 
 **Si l'API du modèle ne répond pas.** La page affiche « Le service de
 proposition est indisponible. Réessayez dans un instant. »

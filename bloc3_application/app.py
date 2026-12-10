@@ -10,9 +10,18 @@ L'application ne contient pas le modèle : elle appelle l'API du modèle (bloc 2
 Après cinq mots de passe faux d'affilée pour un même email, depuis une même
 adresse, la connexion est refusée pendant 15 minutes (commun/blocage.py).
 
+Une personne crée elle-même son compte sur la page « Créer un compte »
+(/inscription) : il a toujours le rôle « utilisateur ».
+
+Deux rôles : « utilisateur » et « administrateur ». Seul un administrateur
+ouvre la page « Administration » (/administration), où il gère les comptes.
+Le rôle est lu dans la base à chaque requête, pas dans le jeton : un rôle
+changé ou un compte supprimé compte dès la requête suivante.
+
 Le journal dit quand l'application démarre, quand une connexion est refusée,
-quand l'API du modèle est en erreur, et quand la base ne répond pas. Jamais
-l'email de la personne, ni ce qu'elle a écrit, ni son mot de passe.
+quand une inscription réussit ou est refusée, quand l'administration est
+refusée à un compte, quand l'API du modèle est en erreur, et quand la base
+ne répond pas. Jamais l'email de la personne, ni son texte, ni son mot de passe.
 """
 
 import logging
@@ -22,13 +31,24 @@ from pathlib import Path
 
 import psycopg
 import requests
-from fastapi import FastAPI, Form, Request
+from fastapi import FastAPI, Form, Request, Response
 from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from prometheus_fastapi_instrumentator import Instrumentator
 
-from bloc3_application.comptes import EMPREINTE_FACTICE, mot_de_passe_correct, trouver_un_compte
+from bloc3_application.comptes import (
+    EMPREINTE_FACTICE,
+    ROLES,
+    EmailDejaPris,
+    changer_le_role,
+    creer_un_compte,
+    lire_le_role,
+    lister_les_comptes,
+    mot_de_passe_correct,
+    supprimer_un_compte,
+    trouver_un_compte,
+)
 from commun.base_de_donnees import connexion
 from commun.blocage import compter_un_essai, noter_un_echec, noter_un_succes
 from commun.client_api_modele import proposer_des_ministeres
@@ -60,6 +80,20 @@ def utilisateur_connecte(request: Request) -> str | None:
     """Rend l'email de la personne connectée, ou None si elle ne l'est pas."""
     jeton = request.cookies.get(NOM_DU_COOKIE)
     return lire_jeton(jeton, audience="application") if jeton else None
+
+
+def compte_connecte(request: Request) -> tuple[int, str, str] | None:
+    """Rend (id, email, rôle) de la personne connectée, ou None.
+
+    Le cookie dit qui elle est. Le rôle, lui, est lu dans la base à chaque
+    requête : un compte supprimé entre-temps est traité comme non connecté.
+    """
+    email = utilisateur_connecte(request)
+    compte = lire_le_role(email) if email else None
+    if compte is None:
+        return None
+    identifiant, role = compte
+    return identifiant, email, role
 
 
 def enregistrer_la_prediction(email: str, titre: str, proposition: dict) -> None:
@@ -97,9 +131,14 @@ def sante() -> dict:
 
 
 @app.get("/connexion", response_class=HTMLResponse)
-def page_de_connexion(request: Request):
-    """Affiche le formulaire de connexion."""
-    return pages.TemplateResponse(request, "connexion.html", {"erreur": None})
+def page_de_connexion(request: Request, compte: str | None = None):
+    """Affiche le formulaire de connexion.
+
+    Après une inscription, l'adresse est /connexion?compte=cree : la page dit
+    alors que le compte est créé.
+    """
+    message = "Compte créé. Vous pouvez vous connecter." if compte == "cree" else None
+    return pages.TemplateResponse(request, "connexion.html", {"erreur": None, "message": message})
 
 
 @app.post(
@@ -165,14 +204,101 @@ def se_deconnecter():
     return reponse
 
 
+# Le message d'un email déjà pris, sur la page d'inscription. Il ne dit pas
+# que l'email a un compte. Le code de réponse, lui, diffère d'une création
+# réussie (400 contre 303) : le frein de cinq envois limite ces essais.
+INSCRIPTION_IMPOSSIBLE = "Inscription impossible avec cet email et ce mot de passe."
+
+
+def page_d_inscription(
+    request: Request, email_saisi: str = "", erreur: str | None = None, status_code: int = 200
+) -> HTMLResponse:
+    """Affiche le formulaire d'inscription, avec l'email déjà tapé et un message s'il y en a un.
+
+    Le mot de passe n'est jamais renvoyé dans la page.
+    """
+    contexte = {"email_saisi": email_saisi, "erreur": erreur}
+    return pages.TemplateResponse(request, "inscription.html", contexte, status_code=status_code)
+
+
+@app.get("/inscription", response_class=HTMLResponse)
+def inscription(request: Request):
+    """Affiche le formulaire de création de compte. Déjà connecté : retour à l'accueil."""
+    if compte_connecte(request) is not None:
+        return RedirectResponse("/", status_code=303)
+    return page_d_inscription(request)
+
+
+@app.post(
+    "/inscription",
+    response_class=HTMLResponse,
+    responses={
+        400: {"description": "Email ou mot de passe refusé, ou inscription impossible"},
+        429: {"description": "Cinq envois depuis cette adresse : bloqué 15 minutes"},
+    },
+)
+def s_inscrire(
+    request: Request,
+    email: str = Form(""),
+    mot_de_passe: str = Form(""),
+    confirmation: str = Form(""),
+):
+    """Crée un compte avec le rôle « utilisateur », puis renvoie vers la connexion.
+
+    Le rôle n'est pas lu dans le formulaire : un champ « role » ajouté à la
+    main n'a aucun effet. Un refus réaffiche la page avec un message et le
+    code 400. Déjà connecté : retour à l'accueil, sans rien créer.
+
+    Chaque envoi, réussi ou non, compte pour l'adresse de l'appelant : après
+    cinq envois, la réponse est 429 pendant 15 minutes, sans lire la base.
+    """
+    adresse = request.client.host if request.client else "inconnue"
+    # Le même compteur que la connexion, mais avec l'identifiant « inscription » :
+    # les deux comptes ne se mélangent pas. Il n'est jamais remis à zéro par un
+    # succès : il freine aussi celui qui teste des emails pour savoir s'ils ont un compte.
+    attente = compter_un_essai(adresse, "inscription")
+    if attente > 0:
+        log.warning("Inscription refusée : adresse bloquée après trop d'envois")
+        minutes = math.ceil(attente / 60)
+        erreur = f"Trop d'essais. Réessayez dans {minutes} minute{'s' if minutes > 1 else ''}."
+        return pages.TemplateResponse(
+            request,
+            "inscription.html",
+            {"email_saisi": email, "erreur": erreur},
+            status_code=429,
+            headers={"Retry-After": str(attente)},  # le nombre de secondes à attendre
+        )
+    # Au cinquième envoi, le journal dit que le blocage commence.
+    noter_un_echec(adresse, "inscription")
+    if compte_connecte(request) is not None:
+        return RedirectResponse("/", status_code=303)
+    if mot_de_passe != confirmation:
+        erreur = "Les deux mots de passe ne sont pas les mêmes."
+    else:
+        try:
+            identifiant = creer_un_compte(email, mot_de_passe, "utilisateur")
+        except EmailDejaPris:
+            erreur = INSCRIPTION_IMPOSSIBLE
+        except ValueError as refus:
+            erreur = str(refus)
+        else:
+            log.info("Inscription réussie : compte %s créé", identifiant)
+            return RedirectResponse("/connexion?compte=cree", status_code=303)
+    # Ces messages ne contiennent ni l'email ni le mot de passe.
+    log.warning("Inscription refusée : %s", erreur)
+    return page_d_inscription(request, email_saisi=email, erreur=erreur, status_code=400)
+
+
 @app.get("/", response_class=HTMLResponse)
 def accueil(request: Request):
     """La page principale : le formulaire et l'historique."""
-    email = utilisateur_connecte(request)
-    if email is None:
+    compte = compte_connecte(request)
+    if compte is None:
         return RedirectResponse("/connexion", status_code=303)
+    _, email, role = compte
     contexte = {
         "email": email,
+        "administrateur": role == "administrateur",  # le lien « Administration » du menu
         "propositions": None,
         "titre": "",
         "texte": "",
@@ -189,9 +315,10 @@ def poser_une_question(request: Request, titre: str = Form(...), texte: str = Fo
     Puis affiche les trois ministères proposés. Seul le titre est gardé dans
     l'historique : le texte ne sert qu'à la proposition.
     """
-    email = utilisateur_connecte(request)
-    if email is None:
+    compte = compte_connecte(request)
+    if compte is None:
         return RedirectResponse("/connexion", status_code=303)
+    _, email, role = compte
 
     # Le navigateur envoie chaque retour à la ligne en deux caractères (\r\n) : on n'en garde qu'un.
     titre, texte = titre.strip(), texte.replace("\r\n", "\n").strip()
@@ -211,6 +338,7 @@ def poser_une_question(request: Request, titre: str = Form(...), texte: str = Fo
 
     contexte = {
         "email": email,
+        "administrateur": role == "administrateur",
         "propositions": propositions,
         "titre": titre,
         "texte": texte,
@@ -218,3 +346,144 @@ def poser_une_question(request: Request, titre: str = Form(...), texte: str = Fo
         "historique": lire_l_historique(email),
     }
     return pages.TemplateResponse(request, "accueil.html", contexte)
+
+
+def controler_l_administrateur(request: Request) -> tuple[int, str] | Response:
+    """Rend (id, email) de l'administrateur connecté, ou la réponse qui refuse l'accès.
+
+    Non connecté : retour à la page de connexion. Connecté sans être
+    administrateur : une page 403 « Accès refusé ».
+    """
+    compte = compte_connecte(request)
+    if compte is None:
+        return RedirectResponse("/connexion", status_code=303)
+    identifiant, email, role = compte
+    if role != "administrateur":
+        log.warning(
+            "Administration refusée au compte %s : il n'est pas administrateur", identifiant
+        )
+        contexte = {"email": email, "administrateur": False}
+        return pages.TemplateResponse(request, "interdit.html", contexte, status_code=403)
+    return identifiant, email
+
+
+def page_d_administration(
+    request: Request,
+    mon_identifiant: int,
+    mon_email: str,
+    message: str | None = None,
+    erreur: str | None = None,
+    status_code: int = 200,
+) -> HTMLResponse:
+    """Affiche la liste des comptes et le formulaire de création, avec un message s'il y en a un."""
+    contexte = {
+        "email": mon_email,
+        "administrateur": True,
+        "mon_identifiant": mon_identifiant,  # pas de bouton « Supprimer » sur son propre compte
+        "comptes": lister_les_comptes(),
+        "roles": ROLES,
+        "message": message,
+        "erreur": erreur,
+    }
+    return pages.TemplateResponse(request, "administration.html", contexte, status_code=status_code)
+
+
+@app.get(
+    "/administration",
+    response_class=HTMLResponse,
+    responses={403: {"description": "Le compte connecté n'est pas administrateur"}},
+)
+def administration(request: Request):
+    """La page d'administration : les comptes, réservée aux administrateurs."""
+    acces = controler_l_administrateur(request)
+    if isinstance(acces, Response):
+        return acces
+    mon_identifiant, mon_email = acces
+    return page_d_administration(request, mon_identifiant, mon_email)
+
+
+@app.post(
+    "/administration/comptes",
+    response_class=HTMLResponse,
+    responses={
+        400: {"description": "Email, mot de passe ou rôle refusé"},
+        403: {"description": "Le compte connecté n'est pas administrateur"},
+    },
+)
+def creer_un_compte_depuis_l_administration(
+    request: Request,
+    email: str = Form(...),
+    mot_de_passe: str = Form(...),
+    role: str = Form(...),
+):
+    """Crée un compte avec l'email, le mot de passe et le rôle donnés."""
+    acces = controler_l_administrateur(request)
+    if isinstance(acces, Response):
+        return acces
+    mon_identifiant, mon_email = acces
+    try:
+        creer_un_compte(email, mot_de_passe, role)
+    except ValueError as refus:
+        return page_d_administration(
+            request, mon_identifiant, mon_email, erreur=str(refus), status_code=400
+        )
+    return page_d_administration(request, mon_identifiant, mon_email, message="Compte créé.")
+
+
+@app.post(
+    "/administration/comptes/{identifiant}/role",
+    response_class=HTMLResponse,
+    responses={
+        400: {"description": "Rôle inconnu, ou dernier administrateur"},
+        403: {"description": "Le compte connecté n'est pas administrateur"},
+        404: {"description": "Compte introuvable"},
+    },
+)
+def changer_le_role_d_un_compte(request: Request, identifiant: int, role: str = Form(...)):
+    """Donne un nouveau rôle à un compte."""
+    acces = controler_l_administrateur(request)
+    if isinstance(acces, Response):
+        return acces
+    mon_identifiant, mon_email = acces
+    try:
+        changer_le_role(identifiant, role)
+    except LookupError as absent:
+        return page_d_administration(
+            request, mon_identifiant, mon_email, erreur=str(absent), status_code=404
+        )
+    except ValueError as refus:
+        return page_d_administration(
+            request, mon_identifiant, mon_email, erreur=str(refus), status_code=400
+        )
+    if identifiant == mon_identifiant and role != "administrateur":
+        # L'administrateur vient de se retirer son rôle : la page ne lui est plus ouverte.
+        return RedirectResponse("/", status_code=303)
+    return page_d_administration(request, mon_identifiant, mon_email, message="Rôle changé.")
+
+
+@app.post(
+    "/administration/comptes/{identifiant}/suppression",
+    response_class=HTMLResponse,
+    responses={
+        400: {"description": "Son propre compte, ou dernier administrateur"},
+        403: {"description": "Le compte connecté n'est pas administrateur"},
+        404: {"description": "Compte introuvable"},
+    },
+)
+def supprimer_un_compte_depuis_l_administration(request: Request, identifiant: int):
+    """Supprime un compte et son historique."""
+    acces = controler_l_administrateur(request)
+    if isinstance(acces, Response):
+        return acces
+    mon_identifiant, mon_email = acces
+    try:
+        supprimer_un_compte(identifiant, demandeur=mon_identifiant)
+    except LookupError as absent:
+        return page_d_administration(
+            request, mon_identifiant, mon_email, erreur=str(absent), status_code=404
+        )
+    except ValueError as refus:
+        return page_d_administration(
+            request, mon_identifiant, mon_email, erreur=str(refus), status_code=400
+        )
+    return page_d_administration(request, mon_identifiant, mon_email, message="Compte supprimé.")

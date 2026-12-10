@@ -34,7 +34,7 @@ Une ligne par traitement.
 
 | Traitement | Personnes concernées | Données | Pourquoi | Base légale | Combien de temps | Où |
 |---|---|---|---|---|---|---|
-| 1 · Les comptes de l'application | Les collaborateurs des sénateurs qui utilisent l'outil | L'email ; l'empreinte bcrypt du mot de passe, jamais le mot de passe | Réserver l'outil aux personnes autorisées | Intérêt légitime du responsable de l'outil (article 6.1.f) ; si le Sénat exploitait l'outil, sa mission d'intérêt public (article 6.1.e) | Tant que la personne utilise l'outil ; effacé à sa demande ou à son départ (procédures 2 et 3) | Table `utilisateur` ; le cookie `session` du navigateur, qui porte l'email dans un jeton signé, 30 minutes |
+| 1 · Les comptes de l'application | Les collaborateurs des sénateurs qui utilisent l'outil. Chacun crée son compte sur la page « Créer un compte », ou un administrateur le crée pour lui | L'email ; l'empreinte bcrypt du mot de passe, jamais le mot de passe ; le rôle (`utilisateur` ou `administrateur`) | Réserver l'outil aux personnes autorisées, et la gestion des comptes aux administrateurs | Intérêt légitime du responsable de l'outil (article 6.1.f) ; si le Sénat exploitait l'outil, sa mission d'intérêt public (article 6.1.e) | Tant que la personne utilise l'outil ; effacé à sa demande ou à son départ (procédures 2 et 3) | Table `utilisateur` ; le cookie `session` du navigateur, qui porte l'email dans un jeton signé, 30 minutes. Les administrateurs voient l'email et le rôle de chaque compte sur la page « Administration » |
 | 2 · L'historique des questions posées | Les mêmes ; et une personne que le titre citerait | Le titre saisi, le premier périmètre proposé, son score, la date, le compte | Montrer à la personne ses dix dernières questions | La même | 12 mois, puis effacé chaque mois (procédure 1) ; avec le compte, s'il est effacé avant | Table `prediction`. Le texte de la question n'est jamais gardé : il sert à la proposition, puis il est oublié (`bloc3_application/app.py`, `poser_une_question`) |
 | 3 · Les questions du Sénat | Les sénateurs, nommés au début du texte ; les personnes que le titre ou le texte citent (un maire, une entreprise) | La référence, le titre, le texte, la nature, la date, les ministères, l'adresse de la page | Apprendre au modèle à proposer un ministère ; servir les questions par l'API de données (une interface que d'autres programmes appellent) | Données publiées par le Sénat sous Licence Ouverte, réutilisées pour un intérêt légitime | Durée du projet. Une question retirée à la demande : procédure 5 | Table `question` |
 | 4 · La copie de la base complète du Sénat | Les sénateurs | Toute la base publiée, dont le nom, le prénom, la circonscription et le groupe politique de l'auteur | Lire le texte et les questions depuis 2017 (la troisième source) | La même | Le temps de la collecte, quelques minutes, puis effacée par la commande elle-même (procédure 4) | La base `senat_source`, et les fichiers `questions.zip` et `questions.sql`, dans un dossier temporaire du poste |
@@ -42,11 +42,19 @@ Une ligne par traitement.
 | 6 · Le modèle gardé par la chaîne GitHub | Les personnes citées dans les titres et les textes | Le vocabulaire du modèle : les mots et paires de mots vus au moins deux fois | Garder le modèle et ses scores pour les comparer | La même | 30 jours, puis GitHub l'efface (`retention-days: 30`, `.github/workflows/modele.yml`) | Les artefacts de la chaîne du modèle, c'est-à-dire les fichiers qu'elle garde après chaque passage |
 | 7 · L'envoi d'une question au service d'IA du marché (Mistral, sous-traitant ; son contrat reste à vérifier, voir les limites connues) | Les personnes que le titre ou le texte citent (un maire, une entreprise). Le sénateur auteur, quand son nom n'est pas reconnu. Le ministre choisi au dépôt, quand la formule d'ouverture n'est pas reconnue (0,78 % des textes) | Le titre et le texte d'une question écrite, sans la formule d'ouverture ni le nom de l'auteur quand ils sont reconnus ; avec eux, la consigne et la liste des 24 périmètres. Jamais la référence, la date ni le ministère qui a répondu | Faire proposer un périmètre pour une question écrite sans réponse. Mesurer le service sur 96 questions au plus (4 par périmètre) dont la réponse est connue. Rien ne part tout seul : seulement quand une personne lance `bloc2_service_ia.etiqueter` ou `bloc2_service_ia.mesurer` | Celle du traitement 3 : des données publiées sous Licence Ouverte, réutilisées pour un intérêt légitime | Chez Mistral, d'après sa politique de confidentialité telle que `docs/service-ia.md` la cite : le temps de produire la réponse, puis 30 jours glissants pour contrôler les abus, sauf si la conservation nulle (ZDR, « zero data retention ») est activée. Sur le poste : pas de tri automatique, les fichiers s'effacent à la main | Le point d'accès européen de Mistral, `api.eu.mistral.ai` : le traitement a lieu dans l'Union européenne et l'AELE (Association européenne de libre-échange). Sur le poste, le dossier `resultats/`, hors de Git : la réponse du service pour chaque question mesurée, avec sa référence, et le fichier des appels, sans titre ni texte |
 | 8 · Les propositions du service d'IA | Aucune directement : la table ne garde ni titre, ni texte, ni nom, ni la personne qui a décidé. Par la référence, chaque ligne renvoie à une question du traitement 3 | La référence de la question, le périmètre proposé, le modèle et la version de la consigne, la date de la proposition, le statut (« à valider », « validée » ou « refusée ») et la date de la décision | Faire valider ou refuser chaque proposition par une personne (`bloc2_service_ia.valider`) | Celle du traitement 3 | Tant que la question est en base, donc la durée du projet. Pas de tri automatique : une proposition part avec sa question (procédure 5) | Table `proposition_service_ia` |
-| 9 · Le blocage des connexions | Les personnes qui essaient de se connecter, avec un compte ou non | Une empreinte SHA-256, calculée sur l'adresse IP de l'appelant et l'email essayé (ou le nom envoyé à une API) ; le nombre d'essais et l'heure du dernier. Jamais l'adresse, l'email ni le mot de passe eux-mêmes. Une empreinte reste une donnée personnelle : qui connaît l'adresse et l'email peut la recalculer | Empêcher qu'un programme essaie des mots de passe en série | Intérêt légitime : la sécurité de l'outil (article 6.1.f) | Un essai ne compte plus 15 minutes après. Son empreinte quitte la mémoire à l'essai de connexion suivant, de qui que ce soit, à une connexion réussie du même couple, ou au redémarrage du service. Sans nouvel essai, elle peut donc y rester plus de 15 minutes. 10 000 empreintes au plus | La mémoire du service, jamais la base ni le disque (`commun/blocage.py`) |
+| 9 · Le blocage des connexions | Les personnes qui essaient de se connecter, avec un compte ou non, et celles qui envoient le formulaire « Créer un compte » | Une empreinte SHA-256, calculée sur l'adresse IP de l'appelant et l'email essayé (ou le nom envoyé à une API, ou le mot fixe `inscription` pour la page « Créer un compte » : là, qui connaît l'adresse IP seule peut recalculer l'empreinte) ; le nombre d'essais et l'heure du dernier. Jamais l'adresse, l'email ni le mot de passe eux-mêmes. Une empreinte reste une donnée personnelle : qui connaît l'adresse et l'email peut la recalculer | Empêcher qu'un programme essaie des mots de passe en série ; freiner la création de comptes en masse et le test d'adresses sur la page « Créer un compte » | Intérêt légitime : la sécurité de l'outil (article 6.1.f) | Un essai ne compte plus 15 minutes après. Son empreinte quitte la mémoire à l'essai suivant, connexion ou inscription, de qui que ce soit, à une connexion réussie du même couple, ou au redémarrage du service. Sans nouvel essai, elle peut donc y rester plus de 15 minutes. 10 000 empreintes au plus | La mémoire du service, jamais la base ni le disque (`commun/blocage.py`) |
 
 **Mistral, sous-traitant.** Ce que Mistral reçoit, où et combien de temps :
 `docs/service-ia.md`, section « Les données envoyées ». Ce qui reste à
 vérifier est dans les limites connues, à la fin de cette page.
+
+**L'information de la personne qui crée son compte.** Sous le formulaire
+« Créer un compte », une phrase lui dit ce que l'application garde : son
+email, une empreinte de son mot de passe (jamais le mot de passe lui-même)
+et le titre des questions qu'elle pose, environ 12 mois. Elle dit aussi
+qu'un administrateur peut supprimer son compte, et son historique avec lui
+(`bloc3_application/templates/inscription.html`). Ce sont les traitements 1
+et 2 de ce registre.
 
 **Les mesures de Prometheus.** Elles ne contiennent aucune donnée
 personnelle. Leurs étiquettes sont un périmètre, une route et un code de
@@ -79,7 +87,7 @@ pas.
 | N° | Quoi | Comment | Quand | Automatique ? |
 |---:|---|---|---|---|
 | 1 | Effacer l'historique de plus de 12 mois | `uv run --env-file .env python -m bloc3_application.tri_des_donnees` | Chaque mois, le 1er à 6 h | Oui, avec une ligne dans `crontab -e` (ci-dessous) |
-| 2 | Effacer un compte, et son historique avec lui | `uv run --env-file .env python -m bloc3_application.tri_des_donnees --compte <email>` | À la demande de la personne, dans le mois ; ou à son départ | Non : l'administrateur la lance |
+| 2 | Effacer un compte, et son historique avec lui | `uv run --env-file .env python -m bloc3_application.tri_des_donnees --compte <email>`, ou le bouton « Supprimer » de la page « Administration » | À la demande de la personne, dans le mois ; ou à son départ | Non : l'administrateur la lance |
 | 3 | Repérer les comptes qui ne servent plus | La requête SQL ci-dessous, puis la procédure 2 pour chaque compte sans question depuis 12 mois | Chaque année, en janvier | Non |
 | 4 | Effacer la copie de la base du Sénat | La dernière étape de `uv run --env-file .env python -m bloc1_donnees.mettre_a_jour_base_senat` : `DROP DATABASE senat_source`, puis le dossier temporaire et ses fichiers | À la fin de chaque mise à jour de la base du Sénat, même ratée | Oui, faite par la commande |
 | 5 | Retirer une question du Sénat, et sa proposition du service d'IA si elle en a une | `DELETE FROM proposition_service_ia WHERE reference = '<référence>';` puis `DELETE FROM question WHERE reference = '<référence>';` | À la demande d'une personne citée, ou si le Sénat retire la question | Non |
@@ -112,6 +120,10 @@ chaque mois à 6 h :
 `prediction` est reliée à `utilisateur` par `ON DELETE CASCADE` : effacer le
 compte efface aussi son historique. Le journal dit « Compte effacé », jamais
 l'email.
+
+Un administrateur peut aussi le faire sur la page « Administration », avec le
+bouton « Supprimer » du compte. L'historique part de la même façon. Le
+journal dit alors le numéro du compte supprimé, jamais son email.
 
 **Le droit d'accès.** Si la personne demande plutôt ce que l'outil garde sur
 elle, cette requête le montre :
@@ -221,6 +233,18 @@ n'existe pas encore.
 l'adresse IP de l'appelant. Docker garde ce journal tant que le conteneur
 existe, sans limite de taille ni de durée. Une option `logging` dans
 `docker-compose.yml` (par exemple `max-size`) la bornerait.
+
+**L'email n'est pas vérifié à l'inscription.** L'application n'envoie aucun
+email. Elle ne vérifie donc pas que la personne qui crée un compte possède
+l'adresse qu'elle tape. Quelqu'un peut créer un compte avec l'adresse d'un
+autre. Un administrateur peut supprimer ce compte (procédure 2).
+
+**L'information donnée à l'inscription est courte.** La phrase sous le
+formulaire dit ce qui est gardé, pas tout ce que demande l'article 13 du
+RGPD : le nom du responsable, la base légale, la durée de garde du compte,
+les droits de la personne et le moyen de les exercer. Une page « Données
+personnelles », reliée au formulaire, serait à écrire avant une mise en
+ligne.
 
 **La date de dernière connexion n'est pas gardée.** La revue des comptes
 s'appuie sur la date de la dernière question.

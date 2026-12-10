@@ -3,7 +3,7 @@
 
 FROM python:3.13-slim
 
-# Relie l'image publiée sur ghcr.io à son dépôt GitHub : elle en prend les droits d'accès.
+# Relie l'image publiée sur ghcr.io, le registre d'images de GitHub, à son dépôt : elle en prend les droits d'accès.
 LABEL org.opencontainers.image.source=https://github.com/lougail/parlia-simple
 
 # uv installe les dépendances, aux versions exactes de uv.lock.

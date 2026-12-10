@@ -127,12 +127,20 @@ questions. De l'autre, celles de l'application.
    jeton, puis reçoit les questions en JSON (`docs/api.md`). Le texte des
    questions n'est pas rendu.
 10. **La personne vers l'application.** Dans son navigateur, le collaborateur
-    se connecte avec son email et son mot de passe. Puis il écrit le titre
+    crée son compte, une seule fois, sur la page « Créer un compte » : son
+    email et son mot de passe, tapé deux fois. Puis il se connecte avec son
+    email et son mot de passe. Puis il écrit le titre
     d'une question, et son texte s'il l'a. Format : formulaires HTML.
-11. **L'application vers ses tables.** L'application vérifie le compte dans
-    `utilisateur`. Le mot de passe ne voyage que pour être comparé à son
-    empreinte bcrypt. Après une proposition, elle range le titre, le premier
-    périmètre et son score dans `prediction`. Le texte n'est pas gardé.
+11. **L'application vers ses tables.** À l'inscription, l'application range
+    dans `utilisateur` l'email, l'empreinte bcrypt du mot de passe et le rôle
+    `utilisateur`, toujours celui-là. À la connexion, elle vérifie le compte dans
+    `utilisateur`. Le mot de passe ne voyage que pour être calculé en
+    empreinte, ou comparé à elle. Après une proposition, elle range le titre, le premier
+    périmètre et son score dans `prediction`. Le texte n'est pas gardé. À
+    chaque page, elle lit aussi le rôle du compte, `utilisateur` ou
+    `administrateur`. Un administrateur lit la liste des comptes (email et
+    rôle) sur la page « Administration », et y crée, change ou supprime des
+    comptes : ces changements vont dans `utilisateur`.
 12. **L'application et l'API du modèle.** L'application demande un jeton.
     Puis elle envoie le titre et le texte à `POST /predire`. Elle reçoit trois
     périmètres avec leur score. Format : JSON.

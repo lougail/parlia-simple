@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block titre %}Administration{% endblock %}
+{% block contenu %}
+<h1>Administration</h1>
+
+{% if message %}<p class="message" role="status">{{ message }}</p>{% endif %}
+{% if erreur %}<p class="erreur" role="alert">{{ erreur }}</p>{% endif %}
+
+<section aria-labelledby="titre-comptes">
+  <h2 id="titre-comptes">Les comptes</h2>
+  <p class="aide">Supprimer un compte efface aussi son historique, sans retour possible.</p>
+  <table>
+    <thead>
+      <tr><th scope="col">Email</th><th scope="col">Rôle</th><th scope="col">Changer le rôle</th><th scope="col">Supprimer</th></tr>
+    </thead>
+    <tbody>
+      {% for identifiant, email_du_compte, role in comptes %}
+      <tr>
+        <td>{{ email_du_compte }}</td>
+        <td>{{ role }}</td>
+        <td>
+          <form method="post" action="/administration/comptes/{{ identifiant }}/role" class="dans-le-tableau">
+            <label for="role-{{ identifiant }}" class="visuellement-cache">Nouveau rôle de {{ email_du_compte }}</label>
+            <select id="role-{{ identifiant }}" name="role">
+              {% for possible in roles %}
+              <option value="{{ possible }}"{% if possible == role %} selected{% endif %}>{{ possible }}</option>
+              {% endfor %}
+            </select>
+            <button type="submit">Changer<span class="visuellement-cache"> le rôle de {{ email_du_compte }}</span></button>
+          </form>
+        </td>
+        <td>
+          {% if identifiant == mon_identifiant %}
+          Votre compte
+          {% else %}
+          <form method="post" action="/administration/comptes/{{ identifiant }}/suppression" class="dans-le-tableau">
+            <button type="submit" class="supprimer">Supprimer<span class="visuellement-cache"> le compte {{ email_du_compte }}</span></button>
+          </form>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+<section aria-labelledby="titre-creer">
+  <h2 id="titre-creer">Créer un compte</h2>
+  <form method="post" action="/administration/comptes">
+    <label for="email">Email</label>
+    <input id="email" name="email" type="email" autocomplete="off" maxlength="254" required>
+    <label for="mot_de_passe">Mot de passe</label>
+    <input id="mot_de_passe" name="mot_de_passe" type="password" autocomplete="new-password"
+           minlength="12" required aria-describedby="aide-mot-de-passe">
+    <p id="aide-mot-de-passe" class="aide">12 caractères au moins, 72 octets au plus.</p>
+    <label for="role">Rôle</label>
+    <select id="role" name="role">
+      {% for possible in roles %}
+      <option value="{{ possible }}">{{ possible }}</option>
+      {% endfor %}
+    </select>
+    <button type="submit">Créer le compte</button>
+  </form>
+</section>
+{% endblock %}

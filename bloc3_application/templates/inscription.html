@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block titre %}Créer un compte{% endblock %}
+{% block contenu %}
+<h1>Créer un compte</h1>
+{% if erreur %}<p class="erreur" role="alert">{{ erreur }}</p>{% endif %}
+<form method="post" action="/inscription">
+  <label for="email">Email</label>
+  <input id="email" name="email" type="email" autocomplete="username" maxlength="254" required
+         value="{{ email_saisi }}">
+  <label for="mot_de_passe">Mot de passe</label>
+  <input id="mot_de_passe" name="mot_de_passe" type="password" autocomplete="new-password"
+         minlength="12" required aria-describedby="aide-mot-de-passe">
+  <p id="aide-mot-de-passe" class="aide">12 caractères au moins, 72 octets au plus.</p>
+  <label for="confirmation">Confirmation du mot de passe</label>
+  <input id="confirmation" name="confirmation" type="password" autocomplete="new-password"
+         minlength="12" required aria-describedby="aide-confirmation">
+  <p id="aide-confirmation" class="aide">Le même mot de passe, une seconde fois.</p>
+  <button type="submit">Créer mon compte</button>
+</form>
+<p class="aide">L'application garde votre email, une empreinte de votre mot de passe (jamais le
+mot de passe lui-même) et le titre des questions que vous posez (environ 12 mois). Un
+administrateur peut supprimer votre compte, et son historique avec lui.</p>
+<p><a href="/connexion">J'ai déjà un compte</a></p>
+{% endblock %}

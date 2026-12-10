@@ -5,9 +5,10 @@ ce qu'il vise, ce qu'il couvre et comment il s'y prend. Elle dit ensuite
 comment installer l'environnement de test, lancer les tests, calculer la
 couverture, et lire le résultat d'un passage.
 
-Le dernier passage complet date du 9 décembre 2026 : 364 tests réussis, aucun
-échec, 97 % du code couvert (`docs/executions/2026-12-09-base-du-jour.md`,
-section 9).
+Le dernier passage complet date du 10 décembre 2026 : 456 tests réussis,
+aucun échec, 98 % du code couvert
+(`docs/executions/2026-12-10-page-inscription.md`, section 9). Sans
+base, 423 tests réussissent et les 33 tests d'intégration sont sautés.
 
 ## Les mots utilisés dans cette page
 
@@ -24,7 +25,7 @@ section 9).
 | HTTP | Le protocole du web |
 | Route | Une adresse d'un service, avec son verbe, par exemple `GET /questions` |
 | Jeton JWT (JSON Web Token) | Un jeton signé qui prouve qu'on s'est identifié |
-| Code de réponse | Le nombre que rend un service : 200 tout va bien, 303 aller à une autre page, 401 non authentifié, 404 introuvable, 422 entrée invalide, 429 trop d'essais, 503 service indisponible |
+| Code de réponse | Le nombre que rend un service : 200 tout va bien, 303 aller à une autre page, 400 demande refusée, 401 non authentifié, 403 interdit à ce compte, 404 introuvable, 422 entrée invalide, 429 trop d'essais, 503 service indisponible |
 | Couple | L'adresse de l'appelant et l'identifiant essayé, pris ensemble par le blocage des connexions |
 | Fausse horloge | Une heure que le test avance à la main, pour ne pas attendre 15 minutes pour de vrai |
 | Chaîne GitHub | Les contrôles que GitHub lance seul à chaque pull request (`docs/ci-cd.md`) |
@@ -50,6 +51,7 @@ si `DATABASE_URL` est donnée. Sans elle, pytest les saute.
 
 | Fichier | Ce qu'il vise | Périmètre | Stratégie | Tests |
 |---|---|---|---|---:|
+| `tests/test_administration.py` | Les rôles et la page d'administration | Les quatre routes de l'administration : non connecté (303), utilisateur (403), administrateur (200) ; créer, changer le rôle, supprimer, avec leurs refus (400, 404, 422) ; le rôle lu à chaque requête ; le lien du menu ; la base en panne (503) ; les règles de `comptes.py` vérifiées avant d'ouvrir la base ; la commande avec et sans `--admin` | Simulé : la base est remplacée | 47 |
 | `tests/test_api_donnees.py` | L'API de données | Ses routes : `/sante`, `/questions` (avec `limite` et `decalage`), `/questions/{reference}`, `/metrics` ; 401, 404, 422 | Simulé : la lecture en base est remplacée | 14 |
 | `tests/test_application.py` | L'application web et les comptes | Connexion, blocage après cinq échecs, cookie, déconnexion, accueil, question posée, historique, erreurs ; hachage bcrypt | Simulé : la base et l'API du modèle sont remplacées | 35 |
 | `tests/test_base.py` | Le SQL sur une vraie base | Collecte puis relecture par l'API, rattachement des ministères, troisième source, comptes et historique, tri RGPD | Intégration | 15 |
@@ -59,6 +61,8 @@ si `DATABASE_URL` est donnée. Sans elle, pytest les saute.
 | `tests/test_client_api_modele.py` | L'appel de l'application à l'API du modèle | `POST /token` puis `POST /predire`, avec le jeton ; réseau en panne ; mauvais mot de passe ; vingt jetons de suite pendant qu'un intrus se bloque | Simulé : les appels HTTP sont remplacés | 5 |
 | `tests/test_collecte.py` | La collecte du fichier CSV | L'API de data.gouv.fr, le téléchargement, le nettoyage (dont les questions de rappel écartées), les périmètres | Simulé : le réseau est remplacé | 13 |
 | `tests/test_collecte_base_senat.py` | La troisième source | La requête (sans l'auteur ni les rappels), la lecture par lots, la lecture seule, les erreurs | Simulé : les connexions sont remplacées | 12 |
+| `tests/test_comptes_base.py` | Les rôles et l'inscription sur une vraie base | La colonne `role` ajoutée sans rien effacer, le schéma rejoué, le `CHECK`, l'email en double, le changement de rôle, la suppression avec l'historique, le dernier administrateur, deux changements au même instant, le journal sans email ; l'inscription qui crée un `utilisateur` malgré un champ `role` forgé, puis la connexion, le 403 de l'administration et la seconde inscription refusée | Intégration | 15 |
+| `tests/test_inscription.py` | La page « Créer un compte » | Le formulaire (labels, `autocomplete`, aides, aucun champ de rôle, les liens), la phrase sur les données gardées ; la création d'un `utilisateur`, même avec un champ `role` forgé ; les refus (formulaire vide ou incomplet, mots de passe différents, trop court, trop long, email invalide, caractère nul, email déjà pris avec un message général) en 400, l'email gardé, jamais le mot de passe ; la personne déjà connectée ; la base en panne (503) ; le journal sans email ; le frein de cinq envois (429), à part du compteur de la connexion | Simulé : la base est remplacée | 30 |
 | `tests/test_mettre_a_jour_base_senat.py` | La mise à jour de la base du Sénat | Téléchargement (réseau en panne, 404), archive sans `questions.sql`, abîmée ou tronquée, restauration ratée, table vide ou absente, ordre des étapes, effacement de la copie et des fichiers même en cas d'erreur, base du projet refusée comme copie, code de sortie 1 | Simulé : le réseau, `docker compose` et les connexions sont remplacés | 34 |
 | `tests/test_journaux.py` | Les journaux des trois services | Ce qu'ils écrivent, et jamais un titre, un email ou un nom essayé ; les connexions refusées et les blocages | Simulé | 9 |
 | `tests/test_modele.py` | Le modèle et son API | Entraînement, scores, `/predire`, `/token` et son blocage, `/sante`, `/metrics` | Unitaire, sur un petit modèle entraîné dans le test | 18 |
@@ -232,6 +236,12 @@ un passage plus ancien.
 | `test_une_base_en_panne_ne_compte_pas_comme_un_echec` | `test_application.py` | Panne : six réponses 503 ne bloquent pas le compte |
 | `test_un_nom_bloque_est_journalise_sans_le_nom_ni_le_mot_de_passe` | `test_journaux.py` | Cinq échecs, un blocage, un essai refusé : sept lignes, sans le nom |
 | `test_une_connexion_refusee_est_journalisee_sans_l_email_ni_le_mot_de_passe` | `test_journaux.py` | La même chose pour l'application, sans l'email |
+| `test_le_sixieme_envoi_est_bloque_sans_creer_de_compte` | `test_inscription.py` | `/inscription` : cinq comptes créés, puis 429, `Retry-After: 900`, sans lire la base |
+| `test_les_refus_comptent_aussi_et_le_frein_part_apres_quinze_minutes` | `test_inscription.py` | Cinq refus bloquent aussi ; « Réessayez dans 1 minute. » à 14 minutes 30, puis 303 |
+| `test_le_blocage_est_journalise_sans_l_email` | `test_inscription.py` | Le début du blocage et l'envoi refusé écrivent une ligne, sans l'email |
+| `test_une_autre_adresse_n_est_pas_bloquee` | `test_inscription.py` | Une adresse bloquée, une autre crée son compte |
+| `test_cinq_inscriptions_ne_bloquent_pas_la_connexion` | `test_inscription.py` | L'inscription bloquée, la connexion du même poste passe |
+| `test_cinq_connexions_ratees_ne_bloquent_pas_l_inscription` | `test_inscription.py` | La connexion bloquée, l'inscription du même poste passe |
 
 ## Chaque point d'entrée et son test
 
@@ -254,11 +264,17 @@ un passage plus ancien.
 | Route | Tests |
 |---|---|
 | `GET /sante`, `GET /metrics` | `test_application.py`, `test_sante_de_l_application`, `test_metrics_de_l_application` |
-| `GET /connexion` | `test_page_de_connexion` |
+| `GET /connexion` | `test_page_de_connexion` ; le lien « Créer un compte », le message après une inscription et son absence sinon (`test_inscription.py`) |
 | `POST /connexion` | réussie (cookie `HttpOnly`, `SameSite`), mauvais mot de passe, email inconnu ; base en panne (503, `test_journaux.py`) ; le blocage après cinq échecs (429) : onze cas dans `test_application.py` |
 | `POST /deconnexion` | le cookie part ; un simple lien ne déconnecte pas |
-| `GET /` | sans cookie, cookie abîmé, jeton des API : retour à la connexion ; connecté, avec et sans historique |
+| `GET /inscription` | dans `test_inscription.py` : le formulaire et ses labels, la phrase sur les données, déjà connecté (303 vers `/`), cookie d'un compte supprimé (le formulaire), base en panne (503) |
+| `POST /inscription` | dans `test_inscription.py` : compte créé (303 vers `/connexion?compte=cree`), champ `role` forgé, sept refus (400), email déjà pris (400, message général), email gardé et échappé, déjà connecté (303), base en panne (503), le journal, le frein (429) ; sur une vraie base, `test_comptes_base.py` |
+| `GET /` | sans cookie, cookie abîmé, jeton des API, compte supprimé entre-temps : retour à la connexion ; connecté, avec et sans historique ; le lien « Administration » pour un administrateur seulement (`test_administration.py`) |
 | `POST /` | question posée, avec le texte, titre trop court, texte trop long, retour à la ligne, sans connexion, API du modèle en panne ou en 503 |
+| `GET /administration` | dans `test_administration.py` : sans connexion (303), utilisateur (403, et la ligne du journal), administrateur (200, le tableau et les labels), le rôle relu à chaque requête, compte supprimé entre-temps ; base en panne (503), pour cette route et les trois suivantes |
+| `POST /administration/comptes` | sans connexion (303), utilisateur (403), compte créé, email déjà pris, mot de passe trop court, rôle inconnu (400) ; sur une vraie base, `test_comptes_base.py` |
+| `POST /administration/comptes/{identifiant}/role` | sans connexion (303), utilisateur (403), rôle changé, compte introuvable (404), dernier administrateur et rôle inconnu (400), l'administrateur qui se retire son rôle (303 vers `/`) |
+| `POST /administration/comptes/{identifiant}/suppression` | sans connexion (303), utilisateur (403), compte supprimé, introuvable (404), son propre compte et dernier administrateur (400), numéro qui n'est pas un nombre (422), un simple lien ne supprime pas (405) |
 
 L'application utilise deux routes de l'API du modèle, `POST /token` et
 `POST /predire`, par `commun/client_api_modele.py`.
@@ -286,6 +302,11 @@ modèle sur la pile lancée, est montré dans `docs/executions/2026-12-08-owasp.
 - les jetons : `test_securite.py` ;
 - le blocage après cinq échecs : `test_blocage.py` ;
 - la connexion, le cookie et la déconnexion : `test_application.py` ;
+- les deux rôles et la page d'administration : `test_administration.py` ;
+- la page « Créer un compte » et son frein : `test_inscription.py` ;
+- les garde-fous des comptes (dernier administrateur, email en double,
+  colonne `role` ajoutée sans rien effacer) sur une vraie base :
+  `test_comptes_base.py` ;
 - le compte et l'historique sur une vraie base : `test_base.py`,
   `test_compte_puis_historique`.
 
@@ -368,19 +389,23 @@ Le 8 décembre 2026, avec une base jetable (`docs/executions/2026-12-08-tests.md
   80 % exigés. Les routes des trois services (`api_donnees.py`,
   `api_modele.py` sauf une ligne, `app.py`) et la sécurité (`securite.py`)
   sont couvertes à 100 %.
-- **Les lignes non couvertes** servent à lancer les scripts depuis le
-  terminal :
+- **Les lignes non couvertes**, ce 8 décembre, servent à lancer les scripts
+  depuis le terminal :
   - la ligne `if __name__ == "__main__"` de chaque script ;
   - la fin de `main()` dans `collecte.py` (lignes 187 à 190) et
     `entrainer.py` (lignes 117 à 122) ;
-  - la création d'un compte au clavier dans `comptes.py` (lignes 64 à 68) ;
+  - la création d'un compte au clavier dans `comptes.py` (`main()`) ;
   - le message d'un modèle absent au démarrage (`api_modele.py`, ligne 43).
 
   La collecte et l'entraînement ont tourné pour de vrai, pour préparer la
   pile de la revue OWASP (`docs/executions/2026-12-08-owasp.md`, en tête).
-- **Une seule règle n'a pas de test.** C'est le refus, à la création d'un
-  compte, d'un mot de passe de plus de 72 octets (`comptes.py`, ligne 46). La
-  connexion, elle, refuse un tel mot de passe, et ce cas est testé.
+- **Une seule règle n'a pas de test, ce 8 décembre.** C'est le refus, à la
+  création d'un compte, d'un mot de passe de plus de 72 octets (`comptes.py`,
+  `creer_un_compte`). La connexion, elle, refuse un tel mot de passe, et ce
+  cas est testé.
+- **Ce qui a changé depuis.** Le 10 décembre, la création d'un compte au
+  clavier et le refus d'un mot de passe de plus de 72 octets ont reçu leurs
+  tests, dans `tests/test_administration.py`.
 - **Deux avertissements**, retirés de la sortie gardée. L'un vient de
   Starlette, qui annonce un changement de son client de test. L'autre vient
   de scikit-learn. Il signale que « le bon dans les trois » vaut toujours 1

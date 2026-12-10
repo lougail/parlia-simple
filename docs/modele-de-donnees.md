@@ -45,7 +45,7 @@ Il y a cinq entités, toutes dans la même base PostgreSQL :
 | MINISTERE | Un ministère, sous le nom publié par le Sénat | id | nom, perimetre (le périmètre stable, par exemple « Intérieur ») |
 | QUESTION | Une question parlementaire publiée par le Sénat | reference (par exemple SEQ26111083G) | titre, nature, date_publication, url, texte |
 | PROPOSITION_SERVICE_IA | Le périmètre que le service d'IA propose pour une question écrite sans réponse, et la décision de la personne qui la relit | id | perimetre, modele, version_consigne, propose_le, statut (« à valider », « validée » ou « refusée »), decide_le |
-| UTILISATEUR | Un compte de l'application | id | email, mot_de_passe_hache |
+| UTILISATEUR | Un compte de l'application | id | email, mot_de_passe_hache, role (« utilisateur » ou « administrateur ») |
 | PREDICTION | Une question posée dans l'application, et le premier ministère proposé | id | titre, perimetre_propose, score, cree_le |
 
 ### Les associations et leurs cardinalités
@@ -91,7 +91,7 @@ flowchart LR
     REPONDRE(["RÉPONDRE"])
     PROPOSITION["<b>PROPOSITION_SERVICE_IA</b><br><u>id</u><br>perimetre<br>modele<br>version_consigne<br>propose_le<br>statut<br>decide_le"]
     CONCERNER(["CONCERNER"])
-    UTILISATEUR["<b>UTILISATEUR</b><br><u>id</u><br>email<br>mot_de_passe_hache"]
+    UTILISATEUR["<b>UTILISATEUR</b><br><u>id</u><br>email<br>mot_de_passe_hache<br>role"]
     PREDICTION["<b>PREDICTION</b><br><u>id</u><br>titre<br>perimetre_propose<br>score<br>cree_le"]
     POSER(["POSER"])
 
@@ -164,14 +164,14 @@ par `#`.
   - `ministere_reponse_id` renvoie à MINISTERE.id (RÉPONDRE), facultative
 - **PROPOSITION_SERVICE_IA** (<u>id</u>, #reference, perimetre, modele, version_consigne, propose_le, statut, decide_le)
   - `reference` renvoie à QUESTION.reference (CONCERNER), obligatoire et unique
-- **UTILISATEUR** (<u>id</u>, email, mot_de_passe_hache)
+- **UTILISATEUR** (<u>id</u>, email, mot_de_passe_hache, role)
 - **PREDICTION** (<u>id</u>, #utilisateur_id, titre, perimetre_propose, score, cree_le)
   - `utilisateur_id` renvoie à UTILISATEUR.id (POSER), obligatoire
 
 ## Le modèle physique (MPD)
 
 Ce que PostgreSQL crée, vérifié contre les deux fichiers SQL le 8 décembre
-2026.
+2026, et le 10 décembre pour la colonne `role`.
 
 ### `bloc1_donnees/schema.sql`
 
@@ -217,12 +217,23 @@ code qui ne range qu'un périmètre de la liste
 | utilisateur | id | SERIAL | clé primaire |
 | utilisateur | email | TEXT | obligatoire, unique |
 | utilisateur | mot_de_passe_hache | TEXT | obligatoire ; l'empreinte bcrypt |
+| utilisateur | role | TEXT | obligatoire ; `'utilisateur'` par défaut ; `CHECK` : « utilisateur » ou « administrateur » |
 | prediction | id | SERIAL | clé primaire |
 | prediction | utilisateur_id | INTEGER | obligatoire ; clé étrangère vers `utilisateur (id)`, `ON DELETE CASCADE` |
 | prediction | titre | TEXT | obligatoire |
 | prediction | perimetre_propose | TEXT | obligatoire |
 | prediction | score | REAL | obligatoire |
 | prediction | cree_le | TIMESTAMPTZ | obligatoire ; `now()` par défaut |
+
+**Le rôle s'ajoute sans rien effacer.** La colonne `role` est arrivée après
+la table. Elle s'ajoute par `ALTER TABLE ... ADD COLUMN IF NOT EXISTS`. Sur
+une base qui a déjà des comptes, chacun reçoit `'utilisateur'`, et rien n'est
+effacé. Le fichier se rejoue sans erreur (essai dans
+`docs/executions/2026-12-10-roles-et-administration.md`, section 1).
+
+**Le rôle est une colonne, pas une table.** Il n'y a que deux rôles, et un
+compte en a un seul. Une table des rôles n'apporterait rien de plus que la
+contrainte `CHECK`.
 
 **`ON DELETE CASCADE` traduit la cardinalité « 1,1 ».** Une prédiction ne
 reste pas sans son compte. C'est ce qui permet d'effacer un compte et son

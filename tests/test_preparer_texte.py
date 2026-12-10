@@ -59,7 +59,7 @@ def test_retirer_la_formule_avec_qu_apostrophe():
 
 
 def test_que_coupe_avant_un_sur_place_dans_le_sujet():
-    # Avant, la coupe tombait sur le « sur » du sujet, et en perdait le début.
+    # Le « que » de la formule passe avant le « sur » du sujet : le sujet reste entier.
     texte = (
         "M. Jean Exemple expose à M. le ministre du travail que le code du travail "
         "reste muet sur les astreintes."

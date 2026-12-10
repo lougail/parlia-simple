@@ -12,6 +12,10 @@
     <p class="marque">ParlIA</p>
     {% if email %}
     <nav aria-label="Compte">
+      {% if administrateur %}
+      <a href="/">Accueil</a>
+      <a href="/administration">Administration</a>
+      {% endif %}
       <span>{{ email }}</span>
       <form method="post" action="/deconnexion" class="deconnexion">
         <button type="submit">Se déconnecter</button>
