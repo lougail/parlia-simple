@@ -231,7 +231,10 @@ def inscription(request: Request):
 @app.post(
     "/inscription",
     response_class=HTMLResponse,
-    responses={400: {"description": "Email ou mot de passe refusé, ou inscription impossible"}},
+    responses={
+        400: {"description": "Email ou mot de passe refusé, ou inscription impossible"},
+        429: {"description": "Cinq envois depuis cette adresse : bloqué 15 minutes"},
+    },
 )
 def s_inscrire(
     request: Request,
@@ -244,7 +247,29 @@ def s_inscrire(
     Le rôle n'est pas lu dans le formulaire : un champ « role » ajouté à la
     main n'a aucun effet. Un refus réaffiche la page avec un message et le
     code 400. Déjà connecté : retour à l'accueil, sans rien créer.
+
+    Chaque envoi, réussi ou non, compte pour l'adresse de l'appelant : après
+    cinq envois, la réponse est 429 pendant 15 minutes, sans lire la base.
     """
+    adresse = request.client.host if request.client else "inconnue"
+    # Le même compteur que la connexion, mais avec l'identifiant « inscription » :
+    # les deux comptes ne se mélangent pas. Il n'est jamais remis à zéro par un
+    # succès : il freine aussi celui qui teste des emails pour savoir s'ils ont un compte.
+    attente = compter_un_essai(adresse, "inscription")
+    if attente > 0:
+        log.warning("Inscription refusée : adresse bloquée après trop d'envois")
+        minutes = math.ceil(attente / 60)
+        erreur = f"Trop d'essais. Réessayez dans {minutes} minute{'s' if minutes > 1 else ''}."
+        return pages.TemplateResponse(
+            request,
+            "inscription.html",
+            {"email_saisi": email, "erreur": erreur},
+            status_code=429,
+            headers={"Retry-After": str(attente)},  # le nombre de secondes à attendre
+        )
+    noter_un_echec(
+        adresse, "inscription"
+    )  # au cinquième envoi, le journal dit que le blocage commence
     if compte_connecte(request) is not None:
         return RedirectResponse("/", status_code=303)
     if mot_de_passe != confirmation:

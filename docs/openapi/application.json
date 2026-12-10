@@ -165,7 +165,7 @@
       },
       "post": {
         "summary": "S Inscrire",
-        "description": "Crée un compte avec le rôle « utilisateur », puis renvoie vers la connexion.\n\nLe rôle n'est pas lu dans le formulaire : un champ « role » ajouté à la\nmain n'a aucun effet. Un refus réaffiche la page avec un message et le\ncode 400. Déjà connecté : retour à l'accueil, sans rien créer.",
+        "description": "Crée un compte avec le rôle « utilisateur », puis renvoie vers la connexion.\n\nLe rôle n'est pas lu dans le formulaire : un champ « role » ajouté à la\nmain n'a aucun effet. Un refus réaffiche la page avec un message et le\ncode 400. Déjà connecté : retour à l'accueil, sans rien créer.\n\nChaque envoi, réussi ou non, compte pour l'adresse de l'appelant : après\ncinq envois, la réponse est 429 pendant 15 minutes, sans lire la base.",
         "operationId": "s_inscrire_inscription_post",
         "requestBody": {
           "content": {
@@ -189,6 +189,9 @@
           },
           "400": {
             "description": "Email ou mot de passe refusé, ou inscription impossible"
+          },
+          "429": {
+            "description": "Cinq envois depuis cette adresse : bloqué 15 minutes"
           },
           "422": {
             "description": "Validation Error",

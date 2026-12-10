@@ -224,3 +224,86 @@ def test_sans_base_la_page_avec_un_cookie_repond_503(monkeypatch):
     en_panne = TestClient(application.app, raise_server_exceptions=False)
     en_panne.cookies.set("session", creer_jeton("louis@exemple.fr", audience="application"))
     assert en_panne.get("/inscription").status_code == 503
+
+
+# Le frein : cinq envois du formulaire par adresse et par quart d'heure.
+
+
+def test_le_sixieme_envoi_est_bloque_sans_creer_de_compte(base_simulee, horloge, monkeypatch):
+    for numero in range(5):
+        formulaire = {**FORMULAIRE, "email": f"essai-{numero}@exemple.fr"}
+        assert (
+            client.post("/inscription", data=formulaire, follow_redirects=False).status_code == 303
+        )
+    assert len(base_simulee) == 5
+
+    # Pendant le blocage, la base n'est même pas lue.
+    refuser(monkeypatch, "creer_un_compte", AssertionError("base ouverte"))
+    refuser(monkeypatch, "lire_le_role", AssertionError("base ouverte"))
+    reponse = client.post("/inscription", data=FORMULAIRE, follow_redirects=False)
+    assert reponse.status_code == 429
+    assert reponse.headers["retry-after"] == "900"  # 15 minutes, en secondes
+    message = "Trop d&#39;essais. Réessayez dans 15 minutes."
+    assert f'<p class="erreur" role="alert">{message}</p>' in reponse.text
+    assert 'value="nouveau@exemple.fr"' in reponse.text  # le formulaire reste là
+
+
+def test_les_refus_comptent_aussi_et_le_frein_part_apres_quinze_minutes(base_simulee, horloge):
+    differents = {**FORMULAIRE, "confirmation": "un-autre-mot-de-passe"}
+    for _ in range(5):
+        assert client.post("/inscription", data=differents).status_code == 400
+    assert client.post("/inscription", data=FORMULAIRE).status_code == 429
+    horloge.avancer(minutes=14, secondes=30)
+    assert "Réessayez dans 1 minute." in client.post("/inscription", data=FORMULAIRE).text
+    horloge.avancer(secondes=30)
+    assert client.post("/inscription", data=FORMULAIRE, follow_redirects=False).status_code == 303
+    assert base_simulee == [("nouveau@exemple.fr", "utilisateur")]
+
+
+def test_le_blocage_est_journalise_sans_l_email(base_simulee, caplog):
+    with caplog.at_level("WARNING"):
+        for _ in range(6):
+            client.post("/inscription", data=FORMULAIRE, follow_redirects=False)
+    assert "Identifiant bloqué pour 15 minutes" in caplog.text
+    assert "Inscription refusée : adresse bloquée après trop d'envois" in caplog.text
+    assert "nouveau@exemple.fr" not in caplog.text
+
+
+def test_une_autre_adresse_n_est_pas_bloquee(base_simulee):
+    autre_poste = TestClient(application.app, client=("192.0.2.66", 50000))
+    for _ in range(6):
+        client.post("/inscription", data=FORMULAIRE, follow_redirects=False)
+    reponse = autre_poste.post("/inscription", data=FORMULAIRE, follow_redirects=False)
+    assert reponse.status_code == 303
+
+
+@pytest.fixture
+def connexion_simulee(monkeypatch):
+    """Un compte louis@exemple.fr, dont le mot de passe est MOT_DE_PASSE."""
+    empreinte = comptes.hacher(MOT_DE_PASSE)
+    monkeypatch.setattr(
+        application,
+        "trouver_un_compte",
+        lambda email: (1, empreinte) if email == "louis@exemple.fr" else None,
+    )
+
+
+BONNE_CONNEXION = {"email": "louis@exemple.fr", "mot_de_passe": MOT_DE_PASSE}
+
+
+def test_cinq_inscriptions_ne_bloquent_pas_la_connexion(base_simulee, connexion_simulee):
+    for _ in range(6):
+        client.post("/inscription", data=FORMULAIRE, follow_redirects=False)
+    assert client.post("/inscription", data=FORMULAIRE).status_code == 429
+    reponse = client.post("/connexion", data=BONNE_CONNEXION, follow_redirects=False)
+    assert reponse.status_code == 303
+
+
+def test_cinq_connexions_ratees_ne_bloquent_pas_l_inscription(base_simulee, connexion_simulee):
+    faux = {"email": "louis@exemple.fr", "mot_de_passe": "faux"}
+    for _ in range(5):
+        assert client.post("/connexion", data=faux).status_code == 401
+    assert client.post("/connexion", data=faux).status_code == 429
+    client.cookies.clear()
+    reponse = client.post("/inscription", data=FORMULAIRE, follow_redirects=False)
+    assert reponse.status_code == 303
