@@ -1,5 +1,5 @@
 /* Le style de l'application : simple, lisible, accessible.
-   Les couleurs gardent un contraste d'au moins 4,5 pour 1 avec le fond (RGAA). */
+   Les couleurs gardent un contraste d'au moins 4,5 pour 1 avec le fond (RGAA, référentiel d'accessibilité). */
 
 body {
   margin: 0;

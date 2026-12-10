@@ -1,6 +1,6 @@
 """Bloc 3 — Les comptes de l'application : créer un compte, vérifier un mot de passe.
 
-Créer un compte :  uv run --env-file .env python -m bloc3_application.comptes louis@exemple.fr
+Créer un compte :  uv run --env-file .env python -m bloc3_application.comptes prenom.nom@exemple.fr
 Le mot de passe est demandé au clavier, sans s'afficher, et n'est jamais enregistré :
 la base ne garde que son hachage bcrypt.
 """
@@ -19,8 +19,8 @@ LONGUEUR_MAXIMUM = 72  # bcrypt ne lit pas plus de 72 octets
 def hacher(mot_de_passe: str) -> str:
     """Transforme le mot de passe en une empreinte qu'on ne peut pas inverser.
 
-    bcrypt ajoute un sel au hasard : deux comptes avec le même mot de passe
-    n'ont pas la même empreinte.
+    bcrypt y mêle un sel, des octets tirés au hasard : deux comptes avec le
+    même mot de passe n'ont donc pas la même empreinte.
     """
     return bcrypt.hashpw(mot_de_passe.encode(), bcrypt.gensalt()).decode()
 

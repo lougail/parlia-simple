@@ -6,7 +6,7 @@ Deux gestes, décrits dans docs/rgpd.md :
        uv run --env-file .env python -m bloc3_application.tri_des_donnees
 2. sur demande de la personne, ou à son départ, effacer son compte. Son
    historique part avec lui (ON DELETE CASCADE, schema_application.sql) :
-       uv run --env-file .env python -m bloc3_application.tri_des_donnees --compte louis@exemple.fr
+       uv run --env-file .env python -m bloc3_application.tri_des_donnees --compte nom@exemple.fr
 
 Pourquoi 12 mois : l'historique sert à retrouver une question posée récemment.
 Au-delà d'un an, il ne sert plus, et le RGPD demande de ne pas garder une donnée
