@@ -6,8 +6,8 @@ Le Sénat a déjà posé des dizaines de milliers de questions écrites au
 Gouvernement, et les ministres y ont répondu. Cette commande s'en sert pour
 répondre à une question tapée par une personne, en trois temps :
 1. chercher dans la base de ParlIA les questions écrites les plus proches,
-   parmi celles qui ont reçu une réponse (recherche en texte intégral de
-   PostgreSQL) ;
+   parmi celles qui ont reçu une réponse : celles dont le vecteur (embedding)
+   ressemble le plus à celui de la question tapée, c'est-à-dire par le sens ;
 2. si aucune n'est assez proche, dire qu'on ne sait pas, sans appeler Mistral ;
 3. sinon, envoyer à Mistral la question et des extraits de ces questions et de
    leurs réponses, avec une consigne qui lui demande de répondre seulement à
@@ -17,7 +17,8 @@ La commande affiche la réponse, puis la liste des sources, pour que la personne
 puisse vérifier chaque phrase. Une question, une réponse : rien n'est gardé
 d'une question à l'autre.
 
-Ce qui part chez Mistral : la question tapée, et pour chaque source le titre,
+Ce qui part chez Mistral : la question tapée, deux fois (pour son vecteur,
+puis avec les extraits), et pour chaque source le titre,
 le début du texte de la question sans le nom de son auteur, et le début de la
 réponse du ministre. Le journal ne garde ni la question tapée ni la réponse.
 """
@@ -28,51 +29,34 @@ import sys
 from dataclasses import dataclass
 from datetime import date
 
+import numpy as np
 import psycopg
 
 from bloc2_service_ia import configuration
-from bloc2_service_ia.client_mistral import ErreurServiceIA, demander_un_texte, preparer_le_message
+from bloc2_service_ia.client_mistral import (
+    ErreurServiceIA,
+    demander_des_vecteurs,
+    demander_un_texte,
+    preparer_le_message,
+)
 from commun.base_de_donnees import connexion
 from commun.journal import configurer_le_journal
 
 log = logging.getLogger("repondre")
 
-# La recherche des questions proches, en SQL écrit à la main.
-#
-# La colonne question.recherche (schema.sql) range les mots de chaque question
-# sous leur forme racine (« apiculteurs » devient « apiculteur ») : le titre
-# avec le poids A, le texte avec le poids D. Un mot du titre compte donc dix
-# fois plus qu'un mot du texte, car le titre résume la question.
-#
-# question_tapee est un tableau d'une ligne, calculé une fois au début (WITH) :
-# les mots de la question tapée.
-#
-# plainto_tsquery découpe la question tapée de la même façon, en enlevant les
-# mots vides de la liste « french » (« de », « la »), mais relie les
-# mots par « et » (&) : une question devrait alors contenir tous les mots, et on
-# ne trouverait presque jamais rien. On remplace donc « et » par « ou » (|) :
-# une question qui partage au moins un mot est candidate.
-#
-# ts_rank classe les candidates : plus elles partagent de mots, surtout dans le
-# titre, plus le score monte. L'option 1 divise le score par 1 + le logarithme
-# de la longueur du texte, pour qu'un long texte ne gagne pas seulement parce
-# qu'il contient beaucoup de mots.
-#
-# La jointure avec reponse garde les questions qui ont reçu une réponse.
-REQUETE_QUESTIONS_PROCHES = """
-    WITH question_tapee AS (
-        SELECT replace(plainto_tsquery('french', %(question)s)::text, ' & ', ' | ')::tsquery
-               AS mots
-    )
+# Les vecteurs de toutes les questions répondues, calculés par
+# calculer_les_embeddings.py avec le modèle d'aujourd'hui.
+REQUETE_LIRE_LES_VECTEURS = """
+    SELECT reference, vecteur FROM embedding_question WHERE modele = %s ORDER BY reference
+"""
+
+# Les questions choisies, avec leur réponse.
+REQUETE_LIRE_LES_SOURCES = """
     SELECT question.reference, question.titre, question.date_publication, question.url,
-           question.texte, reponse.date_publication, reponse.texte,
-           ts_rank(question.recherche, question_tapee.mots, 1) AS score
+           question.texte, reponse.date_publication, reponse.texte
     FROM question
     JOIN reponse ON reponse.reference = question.reference
-    CROSS JOIN question_tapee
-    WHERE question.recherche @@ question_tapee.mots
-    ORDER BY score DESC, question.reference
-    LIMIT %(nombre)s
+    WHERE question.reference = ANY(%s)
 """
 
 # Ce que la commande affiche quand aucune question n'est assez proche.
@@ -86,6 +70,10 @@ class QuestionVide(ValueError):
     """La question tapée est vide, ou faite seulement d'espaces."""
 
 
+class AucunVecteur(Exception):
+    """La base n'a encore aucun vecteur : calculer_les_embeddings n'a pas tourné."""
+
+
 @dataclass
 class Source:
     """Une question écrite proche, avec la réponse du ministre."""
@@ -97,7 +85,7 @@ class Source:
     texte_question: str | None
     date_reponse: date | None
     texte_reponse: str
-    score: float
+    score: float  # la similarité avec la question tapée, de -1 à 1
 
 
 @dataclass
@@ -116,22 +104,61 @@ def tronquer(texte: str | None, longueur: int) -> str:
     return texte[:longueur].rstrip() + " …"
 
 
+def lire_les_vecteurs() -> tuple[list[str], np.ndarray]:
+    """Les références et les vecteurs de la base, dans un tableau numpy d'une ligne par question.
+
+    Les octets de toutes les questions sont mis bout à bout, puis np.frombuffer
+    les relit comme des nombres float32, rangés par lignes de DIMENSION nombres.
+    """
+    with connexion() as conn:
+        lignes = conn.execute(
+            REQUETE_LIRE_LES_VECTEURS, (configuration.MODELE_D_EMBEDDINGS,)
+        ).fetchall()
+    references = [reference for reference, _ in lignes]
+    octets = b"".join(bytes(vecteur) for _, vecteur in lignes)
+    vecteurs = np.frombuffer(octets, dtype=np.float32).reshape(-1, configuration.DIMENSION)
+    return references, vecteurs
+
+
+def lire_les_sources(similarites: dict[str, float]) -> list[Source]:
+    """Les questions choisies et leurs réponses, de la plus proche à la moins proche."""
+    with connexion() as conn:
+        lignes = conn.execute(REQUETE_LIRE_LES_SOURCES, (list(similarites),)).fetchall()
+    sources = [Source(*ligne, similarites[ligne[0]]) for ligne in lignes]
+    return sorted(sources, key=lambda source: source.score, reverse=True)
+
+
 def chercher_les_questions_proches(
     question: str,
     nombre: int = configuration.NOMBRE_DE_SOURCES,
     seuil: float = configuration.SEUIL_DE_PROXIMITE,
 ) -> list[Source]:
-    """Les questions répondues les plus proches, de la plus proche à la moins proche.
+    """Les questions répondues les plus proches par le sens, de la plus proche à la moins proche.
 
-    Une question dont le score est sous le seuil n'est pas gardée : elle partage
-    seulement des mots courants avec la question tapée.
+    1. lire les vecteurs de la base (sans vecteur : AucunVecteur, et Mistral
+       n'est pas appelé) ;
+    2. demander à Mistral le vecteur de la question tapée ;
+    3. multiplier : vecteurs @ vecteur_de_la_question donne, d'un coup, la
+       similarité de chaque question avec la question tapée ;
+    4. garder les « nombre » plus grandes, au-dessus du seuil.
     """
-    with connexion() as conn:
-        lignes = conn.execute(
-            REQUETE_QUESTIONS_PROCHES, {"question": question, "nombre": nombre}
-        ).fetchall()
-    sources = [Source(*ligne) for ligne in lignes]
-    return [source for source in sources if source.score >= seuil]
+    references, vecteurs = lire_les_vecteurs()
+    if not references:
+        raise AucunVecteur(
+            "Aucune question n'a encore de vecteur : lancer d'abord "
+            "python -m bloc2_service_ia.calculer_les_embeddings"
+        )
+    vecteur_de_la_question = demander_des_vecteurs([question], "repondre")[0]
+    similarites = vecteurs @ vecteur_de_la_question
+    # argsort range les indices de la plus petite à la plus grande valeur : le signe moins
+    # inverse l'ordre, et on garde les « nombre » premiers.
+    meilleures = np.argsort(-similarites)[:nombre]
+    gardees = {references[i]: float(similarites[i]) for i in meilleures if similarites[i] >= seuil}
+    for reference, similarite in gardees.items():
+        log.info("Source %s : similarité %.3f", reference, similarite)
+    if not gardees:
+        return []
+    return lire_les_sources(gardees)
 
 
 def preparer_les_extraits(question: str, sources: list[Source]) -> str:
@@ -158,8 +185,9 @@ def repondre(question: str) -> Resultat:
     """Cherche les questions proches, puis demande au service une réponse tirée d'elles.
 
     Sans question assez proche, rend REPONSE_SANS_SOURCE sans appeler le service.
-    Lève QuestionVide pour une question vide, et ErreurServiceIA si le service
-    ne répond pas ou rend un texte vide.
+    Lève QuestionVide pour une question vide, AucunVecteur si les vecteurs ne
+    sont pas encore calculés, et ErreurServiceIA si le service ne répond pas ou
+    rend un texte vide.
     """
     question = tronquer(question, configuration.LONGUEUR_MAX_DE_LA_QUESTION)
     if not question:
@@ -205,6 +233,9 @@ def main() -> None:
         resultat = repondre(" ".join(sys.argv[1:]))
     except QuestionVide:
         log.error('Il manque la question : python -m bloc2_service_ia.repondre "ma question"')
+        sys.exit(1)
+    except AucunVecteur as erreur:
+        log.error("%s", erreur)
         sys.exit(1)
     except psycopg.Error as erreur:
         # Le type seul : le message peut contenir un morceau de l'adresse, donc du mot de passe.
