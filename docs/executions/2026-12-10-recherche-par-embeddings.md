@@ -137,6 +137,11 @@ else:
     )
 ```
 
+Chaque ligne `$ essai_faux_vecteurs.py …` ci-dessous est lancée depuis le
+dépôt par `PYTHONPATH=. DATABASE_URL=… .venv/bin/python essai_faux_vecteurs.py …`,
+et le tableau vient de
+`psql -d parlia -c "SELECT count(*), count(DISTINCT modele), min(length(vecteur)), max(length(vecteur)), pg_size_pretty(pg_total_relation_size('embedding_question')) FROM embedding_question"`.
+
 Un premier passage court sur 100 questions, puis tout le reste, puis la
 commande relancée, qui n'a plus rien à faire. Enfin cinq lectures des
 vecteurs, chacune suivie du produit, du tri et de la lecture des cinq
@@ -177,9 +182,9 @@ chercher_les_questions_proches, en entier : 5 sources en 712 ms
   pèse 171 Mo pour 31 647 vecteurs, index compris.
 - Sans Mistral, ranger 31 547 vecteurs prend 27,7 secondes : le temps de la
   base seule. Avec Mistral, il faudra ajouter la durée des 1 978 appels.
-- Une recherche lit 129 Mo de vecteurs en 0,5 à 0,8 seconde. Le produit
+- Une recherche lit 129 Mo de vecteurs en 0,55 à 0,84 seconde. Le produit
   matrice-vecteur et le tri prennent de 4 à 12 millisecondes, et la lecture
-  des cinq sources de 6 à 16 millisecondes. `chercher_les_questions_proches`
+  des cinq sources de 7 à 16 millisecondes. `chercher_les_questions_proches`
   prend 712 millisecondes en tout. La lecture des vecteurs coûte presque tout
   le temps ; c'est acceptable pour une commande lancée à la main.
 - Avec des vecteurs au hasard, les plus grandes similarités sont d'environ

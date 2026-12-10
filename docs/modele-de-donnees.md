@@ -198,7 +198,7 @@ par `#`.
 ## Le modèle physique (MPD)
 
 Ce que PostgreSQL crée, vérifié contre les deux fichiers SQL le 8 décembre
-2026, et le 10 décembre pour la colonne `role`.
+2026, et le 10 décembre pour la colonne `role` et la table `embedding_question`.
 
 ### `bloc1_donnees/schema.sql`
 

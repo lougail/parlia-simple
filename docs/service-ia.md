@@ -275,7 +275,9 @@ La première ligne fait un premier passage court, sur cent questions. La
 seconde calcule tout le reste. Elle envoie les questions par lots de seize,
 et range chaque lot aussitôt : si elle s'arrête en route, la relancer reprend
 là où elle s'était arrêtée. Après une nouvelle collecte, elle ne calcule que
-les questions nouvelles.
+les questions nouvellement répondues. Une question déjà calculée dont le texte
+changerait garde son ancien vecteur : pour la recalculer, il faut effacer sa
+ligne d'`embedding_question` et relancer.
 
 **La recherche.** Pour une question tapée, `repondre` demande à Mistral son
 vecteur, puis lit tous les vecteurs de la base dans un tableau numpy. Les
@@ -283,7 +285,7 @@ vecteurs ont tous une longueur de 1 : la similarité de deux questions est
 alors le produit de leurs vecteurs, entre -1 et 1. Un seul produit
 matrice-vecteur donne la similarité de la question tapée avec chacune des
 31 647 questions, et on garde les cinq plus grandes. Sur la base de l'essai,
-avec de faux vecteurs, la lecture prend de 0,5 à 0,8 seconde, le calcul
+avec de faux vecteurs, la lecture prend de 0,55 à 0,84 seconde, le calcul
 moins de 12 millisecondes (`docs/executions/2026-12-10-recherche-par-embeddings.md`).
 Le journal écrit la similarité de chaque source trouvée, sans le texte de la
 question : c'est ce qui sert à régler le seuil.
