@@ -15,6 +15,11 @@ Le besoin : proposer un des 24 périmètres de perimetres.csv pour une question
 - un modèle figé : mistral-small-2603, et non « mistral-small-latest », qui
   peut changer de version sans prévenir.
 
+Un second besoin, en fin de fichier : répondre à une question à partir des
+réponses déjà publiées par les ministres (repondre.py). Ses réglages disent
+combien de sources envoyer, à partir de quel score une question est assez
+proche, et où couper les extraits.
+
 Les sources, lues le 8 décembre 2026 sur docs.mistral.ai : la fiche du modèle
 (models/mistral-small-4-0-26-03), l'inférence régionale (inference/regional-inference),
 les sorties structurées (inference/conversations/structured-output/custom) et la
@@ -110,3 +115,34 @@ def cout_estime(jetons_entree: int, jetons_sortie: int) -> float:
     return (
         jetons_entree * PRIX_ENTREE_PAR_MILLION + jetons_sortie * PRIX_SORTIE_PAR_MILLION
     ) / 1_000_000
+
+
+# --- Répondre à une question à partir des réponses déjà publiées (repondre.py) ---
+
+# La consigne de cette commande, à part de celle des périmètres : elle demande
+# une réponse en texte, tirée seulement des extraits envoyés.
+FICHIER_CONSIGNE_REPONSE = DOSSIER / "consigne-reponse-v1.txt"
+VERSION_CONSIGNE_REPONSE = FICHIER_CONSIGNE_REPONSE.stem  # « consigne-reponse-v1 »
+
+# Une réponse de quelques paragraphes, avec ses références : 600 jetons suffisent,
+# et bornent le prix d'un appel.
+JETONS_MAX_POUR_UNE_REPONSE = 600
+
+# On envoie les 5 questions les plus proches : assez pour croiser plusieurs
+# réponses, assez peu pour que le service les lise toutes.
+NOMBRE_DE_SOURCES = 5
+
+# En dessous de ce score, une question n'est pas assez proche, et on ne l'envoie
+# pas. Mesuré le 10 décembre 2026 sur douze questions
+# (docs/executions/2026-12-10-recherche-des-questions-proches.md) : la meilleure
+# question trouvée avait au moins 0,047 pour les questions du domaine, et au
+# plus 0,035 pour les questions hors sujet (une recette, la météo…).
+SEUIL_DE_PROXIMITE = 0.04
+
+# Chaque extrait (une question, ou une réponse) est coupé à 1 500 caractères,
+# environ 400 jetons : cinq sources coûtent au plus 4 000 jetons en entrée.
+# Le début d'une réponse dit en général l'essentiel.
+LONGUEUR_MAX_D_UN_EXTRAIT = 1500
+
+# La question tapée est coupée à la même longueur, pour la même raison.
+LONGUEUR_MAX_DE_LA_QUESTION = 1500

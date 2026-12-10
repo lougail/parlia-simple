@@ -1,0 +1,344 @@
+"""Tests de la commande repondre (bloc 2), sans base et sans réseau.
+
+La recherche dans la base est remplacée par une fausse fonction, et
+requests.post par une fausse réponse : aucun appel ne part chez Mistral.
+Le test de la recherche sur une vraie base est dans test_repondre_base.py.
+"""
+
+import datetime
+
+import psycopg
+import pytest
+import requests
+
+from bloc2_service_ia import client_mistral, configuration, repondre
+from bloc2_service_ia.client_mistral import ErreurServiceIA, ServiceInutilisable
+from bloc2_service_ia.repondre import QuestionVide, Resultat, Source
+
+
+class FausseReponse:
+    """Imite la réponse de requests.post, sans passer par Internet."""
+
+    def __init__(self, statut=200, donnees=None):
+        self.status_code = statut
+        self._donnees = donnees
+
+    def json(self):
+        if self._donnees is None:
+            raise ValueError("pas du JSON")
+        return self._donnees
+
+
+def reponse_de_mistral(contenu, entree: int = 2000, sortie: int = 120) -> dict:
+    """Le JSON que rend Mistral, avec le texte donné."""
+    return {
+        "id": "rep123",
+        "usage": {"prompt_tokens": entree, "completion_tokens": sortie},
+        "choices": [{"index": 0, "finish_reason": "stop", "message": {"content": contenu}}],
+    }
+
+
+def une_source(reference: str = "SEQ230305618", score: float = 0.06, **champs) -> Source:
+    """Une question proche inventée, avec sa réponse."""
+    valeurs = {
+        "reference": reference,
+        "titre": "Lutte contre le frelon asiatique",
+        "date_question": datetime.date(2023, 3, 2),
+        "url": None,
+        "texte_question": "M. Jean Dupont attire l'attention de M. le ministre sur le frelon.",
+        "date_reponse": datetime.date(2023, 6, 1),
+        "texte_reponse": "Un plan national de lutte a été publié.",
+        "score": score,
+    }
+    valeurs.update(champs)
+    return Source(**valeurs)
+
+
+@pytest.fixture(autouse=True)
+def sans_reseau(monkeypatch, tmp_path):
+    """Une clé d'essai, pas d'attente réelle, et le fichier des appels dans un dossier temporaire."""
+    monkeypatch.setenv("MISTRAL_API_KEY", "cle-de-test")
+    monkeypatch.setattr(client_mistral.time, "sleep", lambda secondes: None)
+    monkeypatch.setattr(client_mistral, "FICHIER_DES_APPELS", tmp_path / "appels.csv")
+
+
+def simuler(monkeypatch, *reponses):
+    """Remplace requests.post : chaque appel rend la réponse suivante. Rend la liste des appels."""
+    appels = []
+    file = list(reponses)
+
+    def faux_post(adresse, json, headers, timeout):
+        appels.append({"adresse": adresse, "json": json})
+        suivante = file.pop(0)
+        if isinstance(suivante, Exception):
+            raise suivante
+        return suivante
+
+    monkeypatch.setattr(client_mistral.requests, "post", faux_post)
+    return appels
+
+
+def trouver(monkeypatch, sources):
+    """Remplace la recherche dans la base : elle rend les sources données."""
+    monkeypatch.setattr(repondre, "chercher_les_questions_proches", lambda question: sources)
+
+
+# --- Les réglages et la consigne ---
+
+
+def test_la_consigne_demande_de_citer_les_references():
+    consigne = configuration.lire_la_consigne(configuration.FICHIER_CONSIGNE_REPONSE)
+    assert "uniquement à partir de ces extraits" in consigne
+    assert "référence" in consigne
+    assert configuration.VERSION_CONSIGNE_REPONSE == "consigne-reponse-v1"
+
+
+# --- tronquer ---
+
+
+def test_tronquer_un_texte_court_le_garde():
+    assert repondre.tronquer("  Bonjour  ", 10) == "Bonjour"
+
+
+def test_tronquer_un_texte_long_le_coupe_et_le_marque():
+    assert repondre.tronquer("a" * 20, 5) == "aaaaa …"
+
+
+def test_tronquer_none_rend_un_texte_vide():
+    assert repondre.tronquer(None, 5) == ""
+
+
+# --- chercher_les_questions_proches, sans base ---
+
+
+class FausseConnexion:
+    """Imite connexion() : rend les lignes données, et garde la requête et ses valeurs."""
+
+    def __init__(self, lignes):
+        self.lignes = lignes
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *erreur):
+        return False
+
+    def execute(self, requete, valeurs):
+        self.requete, self.valeurs = requete, valeurs
+        return self
+
+    def fetchall(self):
+        return self.lignes
+
+
+def test_chercher_garde_seulement_les_questions_au_dessus_du_seuil(monkeypatch):
+    date = datetime.date(2023, 1, 1)
+    lignes = [
+        ("SEQ1", "Frelon", date, None, "Texte", date, "Réponse", 0.07),
+        ("SEQ2", "Maison", date, None, "Texte", date, "Réponse", 0.01),
+    ]
+    conn = FausseConnexion(lignes)
+    monkeypatch.setattr(repondre, "connexion", lambda: conn)
+    sources = repondre.chercher_les_questions_proches("frelon", nombre=5, seuil=0.04)
+    assert [s.reference for s in sources] == ["SEQ1"]
+    assert conn.valeurs == {"question": "frelon", "nombre": 5}  # la question part en paramètre
+
+
+def test_chercher_sans_resultat(monkeypatch):
+    monkeypatch.setattr(repondre, "connexion", lambda: FausseConnexion([]))
+    assert repondre.chercher_les_questions_proches("wifi") == []
+
+
+def test_la_requete_cherche_en_ou_et_classe_par_score():
+    requete = repondre.REQUETE_QUESTIONS_PROCHES
+    assert "plainto_tsquery('french'" in requete
+    assert "' & ', ' | '" in requete  # « et » devient « ou »
+    assert "ts_rank(question.recherche" in requete
+    assert "JOIN reponse" in requete  # seulement les questions qui ont une réponse
+    assert "ORDER BY score DESC" in requete
+
+
+# --- preparer_les_extraits ---
+
+
+def test_les_extraits_portent_la_reference_sans_le_nom_de_l_auteur():
+    message = repondre.preparer_les_extraits("Que faire contre le frelon ?", [une_source()])
+    assert message.startswith("Question : Que faire contre le frelon ?")
+    assert "[SEQ230305618] question publiée le 2023-03-02" in message
+    assert "Un plan national de lutte a été publié." in message
+    assert "Dupont" not in message  # le nom de l'auteur ne part pas chez Mistral
+
+
+def test_les_extraits_sont_coupes(monkeypatch):
+    monkeypatch.setattr(configuration, "LONGUEUR_MAX_D_UN_EXTRAIT", 30)
+    message = repondre.preparer_les_extraits("Q", [une_source(texte_reponse="x" * 500)])
+    assert "x" * 31 not in message
+    assert "x" * 30 + " …" in message
+
+
+def test_un_extrait_sans_texte_de_reponse(monkeypatch):
+    source = une_source(texte_reponse="", texte_question=None, date_reponse=None)
+    message = repondre.preparer_les_extraits("Q", [source])
+    assert "(pas de texte)" in message
+    assert "date inconnue" in message
+
+
+# --- repondre ---
+
+
+def test_une_question_vide_est_refusee(monkeypatch):
+    appels = simuler(monkeypatch)
+    with pytest.raises(QuestionVide):
+        repondre.repondre("   ")
+    assert appels == []
+
+
+def test_sans_question_proche_on_ne_sait_pas_et_mistral_n_est_pas_appele(monkeypatch):
+    appels = simuler(monkeypatch)
+    trouver(monkeypatch, [])
+    resultat = repondre.repondre("Quelle est la recette de la tarte aux pommes ?")
+    assert resultat == Resultat(repondre.REPONSE_SANS_SOURCE, [])
+    assert appels == []
+
+
+def test_repondre_envoie_la_question_et_les_extraits(monkeypatch):
+    texte = "Un plan national a été publié [SEQ230305618]."
+    appels = simuler(monkeypatch, FausseReponse(200, reponse_de_mistral(texte)))
+    trouver(monkeypatch, [une_source()])
+    resultat = repondre.repondre("Que faire contre le frelon ?")
+    assert resultat.texte == texte
+    assert [s.reference for s in resultat.sources] == ["SEQ230305618"]
+    corps = appels[0]["json"]
+    assert corps["temperature"] == 0
+    assert "response_format" not in corps  # une réponse en texte, pas en JSON
+    assert "uniquement à partir de ces extraits" in corps["messages"][0]["content"]
+    assert "[SEQ230305618]" in corps["messages"][1]["content"]
+
+
+def test_repondre_note_l_appel_avec_sa_consigne(monkeypatch, tmp_path):
+    simuler(monkeypatch, FausseReponse(200, reponse_de_mistral("Oui [SEQ1].")))
+    trouver(monkeypatch, [une_source("SEQ1")])
+    repondre.repondre("Q ?")
+    lignes = (tmp_path / "appels.csv").read_text(encoding="utf-8").splitlines()
+    assert "consigne-reponse-v1" in lignes[1]
+    assert ",réponse," in lignes[1]
+    assert "Q ?" not in lignes[1]  # jamais la question dans le fichier des appels
+
+
+def test_une_reponse_vide_de_mistral_est_une_erreur(monkeypatch):
+    simuler(monkeypatch, FausseReponse(200, reponse_de_mistral("   ")))
+    trouver(monkeypatch, [une_source()])
+    with pytest.raises(ErreurServiceIA, match="vide"):
+        repondre.repondre("Q ?")
+
+
+def test_une_reponse_sans_texte_est_une_erreur(monkeypatch):
+    simuler(monkeypatch, FausseReponse(200, {"id": "x", "choices": []}))
+    trouver(monkeypatch, [une_source()])
+    with pytest.raises(ErreurServiceIA, match="vide"):
+        repondre.repondre("Q ?")
+
+
+def test_une_cle_refusee_401(monkeypatch):
+    simuler(monkeypatch, FausseReponse(401))
+    trouver(monkeypatch, [une_source()])
+    with pytest.raises(ServiceInutilisable, match="401"):
+        repondre.repondre("Q ?")
+
+
+def test_trop_de_requetes_429_deux_fois(monkeypatch):
+    appels = simuler(monkeypatch, FausseReponse(429), FausseReponse(429))
+    trouver(monkeypatch, [une_source()])
+    with pytest.raises(ErreurServiceIA, match="429"):
+        repondre.repondre("Q ?")
+    assert len(appels) == 2  # un seul nouvel essai
+
+
+def test_le_reseau_coupe(monkeypatch):
+    simuler(monkeypatch, requests.ConnectionError("réseau coupé"))
+    trouver(monkeypatch, [une_source()])
+    with pytest.raises(ErreurServiceIA, match="injoignable"):
+        repondre.repondre("Q ?")
+
+
+def test_sans_cle_on_n_appelle_pas(monkeypatch):
+    monkeypatch.delenv("MISTRAL_API_KEY")
+    appels = simuler(monkeypatch)
+    trouver(monkeypatch, [une_source()])
+    with pytest.raises(ServiceInutilisable, match="MISTRAL_API_KEY"):
+        repondre.repondre("Q ?")
+    assert appels == []
+
+
+# --- mettre_en_forme ---
+
+
+def test_mettre_en_forme_liste_les_sources_avec_leur_adresse():
+    adresse = "http://www.senat.fr/questions/base/2023/qSEQ230305618.html"
+    resultat = Resultat("La réponse.", [une_source(url=adresse), une_source("SEQ2")])
+    texte = repondre.mettre_en_forme(resultat)
+    assert texte.startswith("La réponse.\n\nSources :")
+    assert (
+        f"- SEQ230305618 · Lutte contre le frelon asiatique · question du 2023-03-02 · {adresse}"
+        in texte
+    )
+    assert texte.endswith("question du 2023-03-02")  # SEQ2 n'a pas d'adresse
+
+
+def test_mettre_en_forme_sans_source():
+    assert repondre.mettre_en_forme(Resultat("Je ne sais pas.", [])) == "Je ne sais pas."
+
+
+# --- main ---
+
+
+def lancer(monkeypatch, *arguments):
+    """Lance main() avec les arguments donnés, comme depuis le terminal."""
+    monkeypatch.setattr(repondre.sys, "argv", ["repondre", *arguments])
+    repondre.main()
+
+
+def test_main_affiche_la_reponse(monkeypatch, capsys):
+    monkeypatch.setenv("DATABASE_URL", "postgresql://essai")
+    monkeypatch.setattr(repondre, "repondre", lambda question: Resultat(f"Vu : {question}", []))
+    lancer(monkeypatch, "le", "frelon")
+    assert capsys.readouterr().out == "Vu : le frelon\n"
+
+
+def test_main_sans_question(monkeypatch):
+    monkeypatch.setenv("DATABASE_URL", "postgresql://essai")
+    with pytest.raises(SystemExit) as sortie:
+        lancer(monkeypatch)
+    assert sortie.value.code == 1
+
+
+def test_main_sans_adresse_de_la_base(monkeypatch):
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    with pytest.raises(SystemExit) as sortie:
+        lancer(monkeypatch, "frelon")
+    assert sortie.value.code == 1
+
+
+def test_main_quand_la_base_ne_repond_pas(monkeypatch, caplog):
+    def panne(question):
+        raise psycopg.OperationalError('could not translate host name "secret@db"')
+
+    monkeypatch.setenv("DATABASE_URL", "postgresql://essai")
+    monkeypatch.setattr(repondre, "repondre", panne)
+    with pytest.raises(SystemExit) as sortie:
+        lancer(monkeypatch, "frelon")
+    assert sortie.value.code == 1
+    assert "OperationalError" in caplog.text
+    assert "secret" not in caplog.text
+
+
+def test_main_quand_le_service_echoue(monkeypatch, caplog):
+    def echec(question):
+        raise ErreurServiceIA("Service d'IA : erreur 503")
+
+    monkeypatch.setenv("DATABASE_URL", "postgresql://essai")
+    monkeypatch.setattr(repondre, "repondre", echec)
+    with pytest.raises(SystemExit) as sortie:
+        lancer(monkeypatch, "frelon")
+    assert sortie.value.code == 1
+    assert "503" in caplog.text
