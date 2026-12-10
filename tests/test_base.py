@@ -29,7 +29,8 @@ REFERENCES = ("SEQTEST1", "SEQTEST2", "SEQTEST3", "SEQTEST7", "SEQTEST8")
 
 
 def effacer_les_questions_de_test(conn: psycopg.Connection) -> None:
-    """Efface les questions de test, et d'abord leurs réponses, qui renvoient à elles."""
+    """Efface les questions de test, et d'abord leurs vecteurs et réponses, qui renvoient à elles."""
+    conn.execute("DELETE FROM embedding_question WHERE reference = ANY(%s)", (list(REFERENCES),))
     conn.execute("DELETE FROM reponse WHERE reference = ANY(%s)", (list(REFERENCES),))
     conn.execute("DELETE FROM question WHERE reference = ANY(%s)", (list(REFERENCES),))
 

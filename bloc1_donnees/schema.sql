@@ -60,6 +60,19 @@ ALTER TABLE question ADD COLUMN IF NOT EXISTS recherche tsvector
 -- la recherche ne lit plus toute la table quand les mots sont rares.
 CREATE INDEX IF NOT EXISTS question_recherche_idx ON question USING GIN (recherche);
 
+-- Le vecteur (embedding) de chaque question qui a une réponse, calculé une fois
+-- par Mistral (bloc2_service_ia/calculer_les_embeddings.py). Deux questions de
+-- sens proche ont des vecteurs proches : la commande repondre.py s'en sert pour
+-- trouver les questions proches d'une question tapée.
+-- Le vecteur est rangé en octets : 1 024 nombres de 4 octets (float32), déjà
+-- ramenés à une longueur de 1. Le nom du modèle est gardé : un vecteur ne se
+-- compare qu'à un vecteur du même modèle.
+CREATE TABLE IF NOT EXISTS embedding_question (
+    reference TEXT PRIMARY KEY REFERENCES question (reference),
+    modele    TEXT NOT NULL,   -- par exemple mistral-embed-2312
+    vecteur   BYTEA NOT NULL   -- 4 096 octets
+);
+
 -- Bloc 2 — Les propositions du service d'IA du marché (Mistral Small 4, bloc2_service_ia/).
 -- Le service propose un périmètre pour une question écrite encore sans réponse ;
 -- une personne valide ou refuse chaque proposition (bloc2_service_ia/valider.py).
