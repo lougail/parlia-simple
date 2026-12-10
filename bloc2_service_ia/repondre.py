@@ -124,7 +124,10 @@ def lire_les_sources(similarites: dict[str, float]) -> list[Source]:
     """Les questions choisies et leurs réponses, de la plus proche à la moins proche."""
     with connexion() as conn:
         lignes = conn.execute(REQUETE_LIRE_LES_SOURCES, (list(similarites),)).fetchall()
-    sources = [Source(*ligne, similarites[ligne[0]]) for ligne in lignes]
+    sources = [
+        Source(reference, titre, date_q, url, texte_q, date_r, texte_r, similarites[reference])
+        for reference, titre, date_q, url, texte_q, date_r, texte_r in lignes
+    ]
     return sorted(sources, key=lambda source: source.score, reverse=True)
 
 
