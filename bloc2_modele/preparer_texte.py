@@ -41,7 +41,7 @@ DEBUT_MAX_DE_LA_CIVILITE = 300
 # Le mot qui ferme la formule et ouvre le sujet, cherché dans les 400 caractères
 # après la civilité (la formule en fait une centaine, d'après la mesure).
 # « que » et « qu' » : « M. X expose à M. le ministre de Y que les communes… ».
-# Sans eux, la formule restait dans 1,5 % des textes, ou la coupe tombait sur un
+# Sans eux, la formule resterait dans 1,5 % des textes, ou la coupe tomberait sur un
 # « sur » plus loin, au milieu du sujet (docs/executions/2026-12-09-base-du-jour.md).
 # Sauf « alors que », « ainsi que », « tandis que » : ils sont au milieu d'une
 # phrase, pas à la fin de la formule (« … des AESH, alors que la rentrée
