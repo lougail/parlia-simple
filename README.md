@@ -2,12 +2,29 @@
 
 Proposer le ministère compétent pour une question écrite du Sénat.
 
-Un collaborateur de sénateur écrit le titre d'une question, et son texte s'il l'a.
-L'application propose les trois ministères les plus probables, avec un score.
-Il garde la décision. Les données sont publiques : les questions écrites publiées
-par le Sénat depuis 2017, sous Licence Ouverte.
+Un collaborateur de sénateur écrit le titre d'une question, et son texte s'il
+l'a. L'application propose les trois ministères les plus probables, chacun avec
+un score. La décision reste à la personne.
+
+Les données sont publiques : ce sont les questions écrites publiées par le
+Sénat depuis 2017, sous Licence Ouverte.
 
 ![Architecture de ParlIA en trois blocs](docs/architecture.png)
+
+## Les mots utilisés dans cette page
+
+| Mot | Ce qu'il veut dire |
+|---|---|
+| Question écrite | Une question qu'un sénateur pose par écrit à un ministre. Elle est publiée au Journal officiel, avec la réponse du ministère |
+| Périmètre | Un ministère d'aujourd'hui, avec tous ses anciens noms. Le modèle en connaît 24 |
+| API | Un service qu'un programme appelle pour obtenir des données ou une réponse |
+| JSON | Un format de texte pour échanger des données entre programmes |
+| Jeton JWT | Un petit texte signé que l'API remet après la connexion. Il prouve qui appelle, pendant un temps limité |
+| Dump | La copie complète d'une base de données, écrite dans un fichier pour être restaurée ailleurs |
+| Conteneur | Un programme lancé par Docker dans un espace isolé |
+| Notebook | Un cahier où le code et ses résultats se lisent ensemble, dans `notebooks/` |
+| Pull request | Une demande de fusion d'un changement dans la branche principale, sur GitHub |
+| Chaîne GitHub | Une suite de vérifications que GitHub lance seul, décrite dans `.github/workflows/` |
 
 ## Le projet, rangé comme la certification
 
@@ -69,32 +86,39 @@ sont dans `docs/executions/`, datées.
 | Le fichier CSV du Sénat | un fichier de données | les questions de l'année écoulée | `collecte.py` |
 | La base complète du Sénat | une base de données PostgreSQL | le texte de chaque question, et les années depuis 2017 | `mettre_a_jour_base_senat.py`, qui lance `collecte_base_senat.py` |
 
-`collecte.py` fait quatre étapes :
+**Le fichier CSV.** `collecte.py` fait quatre étapes :
 
-1. elle demande à l'API de data.gouv.fr l'adresse du fichier des questions ;
-2. elle télécharge ce fichier CSV sur le site du Sénat ;
-3. elle le nettoie avec pandas : sept colonnes gardées, sans le nom du sénateur,
+1. il demande à l'API de data.gouv.fr l'adresse du fichier des questions ;
+2. il télécharge ce fichier CSV sur le site du Sénat ;
+3. il le nettoie avec pandas : sept colonnes gardées, sans le nom du sénateur,
    et sans les questions de rappel ;
-4. elle range chaque question dans PostgreSQL.
+4. il range chaque question dans PostgreSQL.
 
 Le fichier est en Windows-1252, avec des points-virgules : c'est écrit dans le code.
 
-`mettre_a_jour_base_senat.py` télécharge le dump publié par le Sénat, le
-restaure dans une base à part (`senat_source`), lance la collecte, puis
-efface la copie. `collecte_base_senat.py` y lit les questions : une requête SQL commentée (`requete_base_senat.sql`)
-choisit les questions écrites depuis 2017, sans l'auteur. Le script les lit par
-lots de 5 000, et les nettoie et les range avec les fonctions de `collecte.py` :
-une seule règle pour les deux sources. Une question présente dans les deux
-sources n'est rangée qu'une fois. Une question de rappel (un sénateur
-redépose une question restée sans réponse, sous le même titre) n'est pas
-rangée : 5 950 des 53 505 questions écrites depuis 2017 le 9 décembre 2026.
+**La base complète du Sénat.** `mettre_a_jour_base_senat.py` télécharge le
+dump publié par le Sénat et le restaure dans une base à part (`senat_source`).
+Il lance ensuite la collecte, puis efface la copie.
+
+`collecte_base_senat.py` lit les questions dans cette copie. Une requête SQL
+commentée (`requete_base_senat.sql`) choisit les questions écrites depuis 2017,
+sans l'auteur. Le script les lit par lots de 5 000. Il les nettoie et les range
+avec les fonctions de `collecte.py` : les deux sources suivent la même règle.
+
+**Deux règles de nettoyage.**
+
+- Une question présente dans les deux sources n'est rangée qu'une fois.
+- Une question de rappel n'est pas rangée. C'est une question restée sans
+  réponse, que le sénateur dépose à nouveau sous le même titre. Le 9 décembre
+  2026, cela fait 5 950 des 53 505 questions écrites depuis 2017.
 
 Le détail : `docs/collecte-et-nettoyage.md` (les commandes, l'enchaînement, le
 nettoyage) et `docs/requetes-sql.md` (chaque requête et ses index).
 
 **La base** (`schema.sql`) a deux tables. Une question est déposée auprès d'un
-ministère, et reçoit sa réponse d'un ministère, parfois un autre. Le texte vient
-de la base du Sénat : il est vide pour les questions qui n'y sont pas encore.
+ministère. Elle reçoit sa réponse d'un ministère, parfois d'un autre. Le texte
+vient de la base du Sénat : il reste vide pour les questions qui n'y sont pas
+encore.
 
 ```mermaid
 erDiagram
@@ -119,50 +143,63 @@ Dans ce schéma, une question a zéro ou un ministère de dépôt, et zéro ou u
 ministère de réponse : une question sans réponse n'a pas encore le second. Le
 modèle complet, avec ses cardinalités : `docs/modele-de-donnees.md`.
 
-Les noms de ministères changent à chaque gouvernement. Le fichier
-`perimetres.csv` range les 195 noms connus depuis 2017 dans 24 périmètres
-stables, par exemple « Solidarités et santé » dans « Santé, familles et
-autonomie ». C'est ce périmètre que le modèle apprend.
-
-Un périmètre est un ministère d'aujourd'hui avec tous ses anciens noms.
+**Les périmètres.** Les noms de ministères changent à chaque gouvernement. Le
+fichier `perimetres.csv` range les 195 noms connus depuis 2017 dans 24
+périmètres stables. Par exemple, « Solidarités et santé » est rangé dans
+« Santé, familles et autonomie ». C'est ce périmètre que le modèle apprend.
 
 **L'API de données** (`api_donnees.py`) sert les questions en JSON :
-`GET /questions` et `GET /questions/{reference}`, avec un jeton.
+`GET /questions` et `GET /questions/{reference}`. Elle demande un jeton.
 
 ## Bloc 2 · Le modèle d'IA
 
-**L'entraînement** (`entrainer.py`) lit dans la base le titre et le texte des
-questions qui ont reçu une réponse, avec leur périmètre.
+**Ce que lit le modèle.** L'entraînement (`entrainer.py`) lit dans la base le
+titre et le texte des questions qui ont reçu une réponse, avec leur périmètre.
 
-Avant, `preparer_texte.py` retire la formule d'ouverture du texte (« M. X attire
-l'attention de M. le ministre de Y sur… ») : le modèle ne doit lire ni l'auteur,
-ni le ministre choisi au dépôt. La même fonction sert à la prédiction.
+Avant l'entraînement, `preparer_texte.py` retire du texte la formule
+d'ouverture (« M. X attire l'attention de M. le ministre de Y sur… »). Ainsi, le
+modèle ne lit ni l'auteur, ni le ministre choisi au dépôt. La même fonction
+sert à la prédiction.
 
-Le modèle tient en deux pièces :
+**Le modèle** tient en deux pièces :
 
-1. **TF-IDF** transforme le titre et le texte en nombres : chaque mot reçoit un poids ;
-2. **une régression logistique** donne une probabilité par périmètre.
+1. **TF-IDF** transforme le titre et le texte en nombres : chaque mot reçoit
+   un poids, plus fort s'il est fréquent dans la question et rare dans les
+   autres ;
+2. **une régression logistique** donne une probabilité pour chaque périmètre.
 
-Il apprend sur 80 % des exemples et se mesure sur les 20 % restants, tirés au
-hasard. Les scores sont écrits dans `modele/scores.json`. Le 9 décembre 2026,
-sur la base du Sénat du jour, 32 285 questions écrites depuis 2017 (sans les
-questions de rappel) et 24 périmètres (un score de 0,734 : la bonne réponse
-73,4 fois sur 100) :
+**La mesure, sur un tirage au hasard.** Le modèle apprend sur 80 % des
+exemples et se mesure sur les 20 % restants, tirés au hasard. Les scores sont
+écrits dans `modele/scores.json`.
+
+Trois scores sont donnés :
+
+- **le premier rang** : la part des questions où la première proposition est
+  la bonne ;
+- **dans les trois propositions** : la part des questions où la bonne réponse
+  est parmi les trois ;
+- **le F1 macro** : un score calculé pour chaque périmètre, puis moyenné. Un
+  petit périmètre compte autant qu'un grand.
+
+Le 9 décembre 2026, sur la base du Sénat du jour, le modèle apprend sur 32 285
+questions écrites depuis 2017 (sans les questions de rappel) et 24 périmètres.
+Il obtient un score de 0,734 : la bonne réponse 73,4 fois sur 100.
 
 | Test tiré au hasard | Premier rang | Dans les trois propositions | F1 macro |
 |---|---:|---:|---:|
 | Titre et texte | 0,734 | 0,946 | 0,683 |
-| Avant (7 décembre) : titre seul, un an, 2 864 questions | 0,47 | 0,65 | 0,41 |
+| Premier modèle (7 décembre) : titre seul, un an, 2 864 questions | 0,47 | 0,65 | 0,41 |
 
-Les lignes sont lues dans l'ordre des références : deux entraînements sur les
-mêmes données tirent les mêmes questions de test et donnent les mêmes scores.
-Le gain vient d'abord du nombre d'exemples, puis du texte. Les sorties
+Les lignes sont lues dans l'ordre des références. Deux entraînements sur les
+mêmes données tirent donc les mêmes questions de test et donnent les mêmes
+scores. Le gain vient d'abord du nombre d'exemples, puis du texte. Les sorties
 complètes et les commandes : `docs/executions/2026-12-09-base-du-jour.md`.
 
-Le tirage au hasard surestime le modèle : en service, il lit des questions
-nouvelles. Le score à retenir est donc celui des douze derniers mois, où le
-modèle apprend sur tout ce qui est publié avant (30 481 questions) et se
-mesure sur les 1 804 questions publiées depuis :
+**La mesure, sur les douze derniers mois.** Le tirage au hasard surestime le
+modèle : en service, il lit des questions nouvelles. Le score à retenir est
+donc celui des douze derniers mois. Le modèle apprend sur tout ce qui est
+publié avant (30 481 questions) et se mesure sur les 1 804 questions publiées
+depuis :
 
 | Test sur les douze derniers mois | Premier rang | Dans les trois propositions | F1 macro |
 |---|---:|---:|---:|
@@ -172,63 +209,71 @@ mesure sur les 1 804 questions publiées depuis :
 | Le dépôt, puis les deux premiers choix du modèle | — | 0,971 | — |
 
 Quand le sénateur a déjà choisi un ministère, son choix est le meilleur
-premier rang ; le modèle apporte les deux autres propositions. Ces mesures
-sont dans `notebooks/02-entrainer-et-comparer.ipynb`, sections 6, 10 et 14,
-avec leurs sorties gardées.
+premier rang. Le modèle apporte alors les deux autres propositions. Ces
+mesures sont dans `notebooks/02-entrainer-et-comparer.ipynb`, sections 6, 10
+et 14, avec leurs sorties gardées.
 
 **L'API du modèle** (`api_modele.py`) : `POST /predire` reçoit un titre, et un
-texte facultatif, et rend trois ministères, avec un jeton.
+texte facultatif. Elle rend trois ministères. Elle demande un jeton.
 
 **Le prototype** (`prototype_streamlit.py`) : une page pour essayer le modèle,
-sans écrire de HTML. Il appelle l'API du modèle.
+écrite en Python avec Streamlit, sans HTML. Il appelle l'API du modèle.
 
-**Le service d'IA du marché** (`bloc2_service_ia/`), Mistral Small 4 : il propose un périmètre pour les questions sans réponse, une personne valide ; sa clé est `MISTRAL_API_KEY`, et tout est dans `docs/service-ia.md`.
+**Le service d'IA du marché** (`bloc2_service_ia/`) : Mistral Small 4. Il
+propose un périmètre pour les questions sans réponse, et une personne valide
+chaque proposition. Sa clé est `MISTRAL_API_KEY`. Tout est dans
+`docs/service-ia.md`.
 
 ## Bloc 3 · L'application
 
 **L'application** (`app.py`) : on se connecte, on écrit un titre (et le texte,
-si on l'a), on voit trois ministères et son historique. L'historique ne garde
-que le titre. Les mots de passe sont hachés avec bcrypt
-(`comptes.py`). Après la connexion, le navigateur garde un jeton dans un cookie
-protégé (`HttpOnly`, `SameSite=Lax`). Ce jeton porte l'audience « application » :
-copié depuis le navigateur, il ne sert pas à appeler les API.
+si on l'a), et on voit trois ministères. On voit aussi son historique, qui ne
+garde que le titre.
+
+- Les mots de passe sont hachés avec bcrypt (`comptes.py`) : la base ne garde
+  qu'une empreinte, d'où l'on ne peut pas retrouver le mot de passe.
+- Après la connexion, le navigateur garde un jeton dans un cookie protégé
+  (`HttpOnly`, `SameSite=Lax`).
+- Ce jeton porte l'audience « application ». Copié depuis le navigateur, il ne
+  sert donc pas à appeler les API.
 
 **La surveillance** :
 
 - chaque service publie ses mesures sur `/metrics` ;
-- **Prometheus** les lit toutes les 15 secondes, et vérifie quatre alertes
-  (`monitoring/alertes.yml`) : un service arrêté, des erreurs 5xx, un modèle
-  dont le score moyen baisse, un ministère sans périmètre ;
+- **Prometheus** lit ces mesures toutes les 15 secondes. Il vérifie quatre
+  alertes (`monitoring/alertes.yml`) : un service arrêté, des erreurs 5xx, un
+  modèle dont le score moyen baisse, un ministère sans périmètre ;
 - **Grafana** les affiche dans le tableau de bord « ParlIA · surveillance » ;
 - chaque service écrit son **journal** (`logging`, même format partout, défini
-  dans `commun/journal.py`) : démarrage, base injoignable, prédiction, jeton
-  ou connexion refusés, identifiant bloqué. Jamais le titre d'une question,
-  un e-mail ni un mot de passe.
+  dans `commun/journal.py`). Il note le démarrage, une base injoignable, une
+  prédiction, un jeton ou une connexion refusés, un identifiant bloqué. Il ne
+  note jamais le titre d'une question, un e-mail ni un mot de passe.
 
 Chaque mesure, son seuil et son alerte, l'installation et l'usage :
 `docs/surveillance.md`.
 
-**Un incident corrigé** : après un remaniement, les questions d'un nouveau
-ministère étaient écartées de l'entraînement sans que rien ne le dise. La
-collecte prévient maintenant, et l'alerte `MinistereSansPerimetre` sonne
-(ticket #4, `docs/incidents/2026-12-remaniement.md`).
+**Un incident corrigé.** Après un remaniement, les questions d'un nouveau
+ministère étaient écartées de l'entraînement sans que rien ne le signale.
+Depuis la correction, la collecte prévient, et l'alerte
+`MinistereSansPerimetre` sonne (ticket #4,
+`docs/incidents/2026-12-remaniement.md`).
 
 ## La sécurité, la même dans les trois blocs
 
-Chaque API refuse un appel sans jeton JWT (`commun/securite.py`) :
+**Le jeton.** Chaque API refuse un appel sans jeton JWT (`commun/securite.py`) :
 
 1. le client envoie son nom et son mot de passe à `POST /token` ;
 2. l'API rend un jeton signé, valable 30 minutes ;
 3. le client met ce jeton dans l'en-tête `Authorization: Bearer <jeton>` ;
 4. l'API vérifie la signature et la date avant de répondre. Sinon : 401.
 
-Après cinq mots de passe faux d'affilée pour un même identifiant (le nom
-envoyé à `POST /token`, l'email envoyé à la page de connexion), depuis une
-même adresse, tout essai de cette adresse est refusé pendant 15 minutes, même
-avec le bon mot de passe, et chaque échec est noté dans le journal
-(`commun/blocage.py`).
+**Le blocage des connexions** (`commun/blocage.py`). L'identifiant est le nom
+envoyé à `POST /token`, ou l'email envoyé à la page de connexion. Après cinq
+mots de passe faux d'affilée pour un même identifiant, depuis une même
+adresse, tout essai de cette adresse est refusé pendant 15 minutes, même avec
+le bon mot de passe. Chaque échec est noté dans le journal.
 
-Les secrets sont dans le fichier `.env`, jamais dans le code ni dans Git.
+**Les secrets** sont dans le fichier `.env`, jamais dans le code ni dans Git.
 Les ports ne sont ouverts qu'à cet ordinateur (`127.0.0.1`).
 
 ## Lancer le projet
@@ -258,47 +303,59 @@ python3 -c "import secrets; print(secrets.token_urlsafe(32))"
 
 ### 2. Installer, collecter, entraîner
 
+Installer les dépendances :
+
 ```bash
 uv sync
 ```
+
+Démarrer la base :
 
 ```bash
 docker compose up -d db
 ```
 
-Une base créée avant la troisième source n'a pas la colonne `texte` : rejouer
-`schema.sql` l'ajoute, sans rien effacer. À faire avant les collectes.
+Rejouer `schema.sql`. Sur une base créée avant la troisième source, cela
+ajoute la colonne `texte`, sans rien effacer. À faire avant les collectes.
 
 ```bash
 docker compose exec -T db psql -U parlia -d parlia < bloc1_donnees/schema.sql
 ```
 
-La troisième source, la base complète du Sénat. Une seule commande la
-télécharge (285 Mo), la restaure dans une base à part (`senat_source`) par
-`psql` dans le conteneur `db`, lance la collecte des questions écrites depuis
-2017 avec leur texte, puis efface la copie et les fichiers téléchargés : ils
-contiennent le nom et le groupe politique des sénateurs. La base `db` doit
-tourner. Compter quelques minutes.
+Collecter la troisième source, la base complète du Sénat. Une seule commande :
+
+- la télécharge (285 Mo) ;
+- la restaure dans une base à part (`senat_source`), par `psql` dans le
+  conteneur `db` ;
+- lance la collecte des questions écrites depuis 2017, avec leur texte ;
+- efface la copie et les fichiers téléchargés, car ils contiennent le nom et
+  le groupe politique des sénateurs.
+
+La base `db` doit tourner. Compter quelques minutes.
 
 ```bash
 uv run --env-file .env python -m bloc1_donnees.mettre_a_jour_base_senat
 ```
 
-L'adresse du fichier se règle par la variable `URL_DUMP_SENAT` ; sans elle,
-c'est celle du Sénat. Si le téléchargement ou la restauration échoue, la base du
-projet n'est pas touchée, et la commande sort avec le code 1. Le détail :
+L'adresse du fichier se règle par la variable `URL_DUMP_SENAT`. Sans elle,
+c'est celle du Sénat. Si le téléchargement ou la restauration échoue, la base
+du projet n'est pas touchée, et la commande sort avec le code 1. Le détail :
 `docs/collecte-et-nettoyage.md`.
 
-Les deux autres sources, après, car le fichier est plus récent que le dump :
-l'API de data.gouv.fr, puis le fichier CSV.
+Collecter ensuite les deux autres sources, l'API de data.gouv.fr puis le
+fichier CSV. Elles passent après, car le fichier est plus récent que le dump.
 
 ```bash
 uv run --env-file .env python -m bloc1_donnees.collecte
 ```
 
+Entraîner le modèle :
+
 ```bash
 uv run --env-file .env python -m bloc2_modele.entrainer
 ```
+
+Créer un compte pour l'application :
 
 ```bash
 uv run --env-file .env python -m bloc3_application.comptes ton-email@exemple.fr
@@ -311,8 +368,8 @@ moins). Il ne s'affiche pas pendant la frappe.
 
 Avant de commencer, vérifier que les ports 3000, 5434, 8000, 8001, 8002, 8501 et
 9090 sont libres, par exemple avec `lsof -nP -iTCP:8000 -sTCP:LISTEN`. Si un
-autre programme en occupe un, Docker démarre quand même le service sans le dire,
-et l'adresse du tableau ci-dessous ouvre l'autre programme.
+autre programme en occupe un, Docker démarre quand même le service sans le
+dire. L'adresse du tableau ci-dessous ouvre alors l'autre programme.
 
 ```bash
 docker compose up -d --build
@@ -331,8 +388,8 @@ Dans `/docs`, le bouton « Authorize » demande `API_UTILISATEUR` et `API_MOT_DE
 
 ### 4. Tenir les données à jour
 
-Les deux sources du Sénat n'ont ni la même taille ni le même rôle : elles
-n'ont pas le même rythme.
+Les deux sources du Sénat n'ont ni la même taille ni le même rôle. Elles ne se
+mettent donc pas à jour au même rythme.
 
 | Quoi | Quand | Pourquoi |
 |---|---|---|
@@ -340,11 +397,12 @@ n'ont pas le même rythme.
 | La base complète du Sénat (`bloc1_donnees.mettre_a_jour_base_senat`), puis le fichier CSV | Une fois par mois, et avant une démonstration | 285 Mo, une dizaine de minutes : elle apporte le texte des questions récentes, et les réponses arrivées sur les années passées |
 | Le vrai modèle (`bloc2_modele.entrainer`, puis `docker compose restart api-modele`) | Juste après chaque base complète, et quand une alerte de la surveillance sonne (`ConfianceDuModeleBasse`, ou `MinistereSansPerimetre` une fois `perimetres.csv` complété) | Il apprend sur le titre et le texte : refait après le fichier seul, il ne gagnerait que des titres |
 
-La chaîne GitHub du modèle, elle, tourne chaque lundi sur le fichier CSV seul
-(« La chaîne du modèle », plus bas) : elle vérifie le chemin, elle ne remplace
-pas le vrai modèle.
+La chaîne GitHub du modèle tourne chaque lundi sur le fichier CSV seul
+(voir « La chaîne du modèle », plus bas). Elle vérifie le chemin, elle ne
+remplace pas le vrai modèle.
 
-La collecte du vendredi, avec une ligne dans `crontab -e` :
+La collecte du vendredi, avec une ligne dans `crontab -e` (le planificateur de
+tâches du système) :
 
 ```
 0 7 * * 5 cd /chemin/vers/parlia-simple && uv run --env-file .env python -m bloc1_donnees.collecte
@@ -357,7 +415,7 @@ La base complète, le premier samedi du mois à 7 h (le jour du mois entre 1 et
 0 7 1-7 * * [ "$(date +\%u)" = 6 ] && cd /chemin/vers/parlia-simple && uv run --env-file .env python -m bloc1_donnees.mettre_a_jour_base_senat && uv run --env-file .env python -m bloc1_donnees.collecte
 ```
 
-Le modèle se refait à la main après, pour relire ses scores avant de
+Le modèle se refait ensuite à la main : on relit ses scores avant de
 redémarrer l'API.
 
 ## Les tests
@@ -371,37 +429,45 @@ Chaque fichier de tests, ce qu'il vise et la lecture du dernier passage :
 
 Les tests simulent le réseau et la base. Le test marqué `integration` utilise
 une vraie base : il tourne quand `DATABASE_URL` est donnée, et sur GitHub Actions.
-À chaque pull request, GitHub lance aussi ruff (le style) et bandit (la sécurité
-du code), puis construit l'image Docker (`.github/workflows/ci.yml`). Après
-chaque fusion sur `main`, et seulement si les tests passent, il publie l'image
-sur `ghcr.io/lougail/parlia-simple`, avec deux étiquettes : `latest` et le
-numéro du commit. Les étapes, les déclencheurs, les permissions et la façon de
-tester la chaîne : `docs/ci-cd.md`.
+
+**Sur GitHub.** À chaque pull request, GitHub lance aussi ruff (le style) et
+bandit (la sécurité du code), puis construit l'image Docker
+(`.github/workflows/ci.yml`). Après chaque fusion sur `main`, et seulement si
+les tests passent, il publie l'image sur `ghcr.io/lougail/parlia-simple`. Elle
+porte deux étiquettes : `latest` et le numéro du commit. Les étapes, les
+déclencheurs, les permissions et la façon de tester la chaîne :
+`docs/ci-cd.md`.
 
 ## La chaîne du modèle
 
 Une deuxième chaîne GitHub (`.github/workflows/modele.yml`) refait le chemin du
-modèle sur une machine neuve : collecte du fichier CSV, contrôle des données
-(`bloc2_modele/verifier_les_donnees.py`), entraînement, validation contre un
-seuil fixé à l'avance (`bloc2_modele/valider_le_modele.py`), puis le modèle et
-ses scores gardés 30 jours. Elle tourne à la main, chaque lundi, et quand le
-code du modèle ou `perimetres.csv` change. Le détail : `docs/chaine-du-modele.md`.
+modèle sur une machine neuve :
+
+1. la collecte du fichier CSV ;
+2. le contrôle des données (`bloc2_modele/verifier_les_donnees.py`) ;
+3. l'entraînement ;
+4. la validation contre un seuil fixé à l'avance
+   (`bloc2_modele/valider_le_modele.py`) ;
+5. le modèle et ses scores, gardés 30 jours.
+
+Elle tourne à la main, chaque lundi, et quand le code du modèle ou
+`perimetres.csv` change. Le détail : `docs/chaine-du-modele.md`.
 
 ## Les limites connues
 
-- La base complète du Sénat est mise à jour une fois par mois : entre deux
+- La base complète du Sénat est mise à jour une fois par mois. Entre deux
   mises à jour, les questions venues du fichier CSV seul n'ont que leur titre.
 - La formule d'ouverture n'est pas reconnue dans 0,78 % des textes : ils
   restent entiers.
-- Le découpage 80/20 d'`entrainer.py` est tiré au hasard, pas dans le temps :
-  son premier rang (0,734) est plus haut que celui des douze derniers mois
-  (0,708), mesuré dans le notebook.
+- Le découpage 80/20 d'`entrainer.py` est tiré au hasard, pas dans le temps.
+  Son premier rang (0,734) est donc plus haut que celui des douze derniers
+  mois (0,708), mesuré dans le notebook.
 - Quand le sénateur a déjà choisi un ministère au dépôt, ce choix est le bon
-  79,5 fois sur 100, plus souvent que le premier choix du modèle (70,8) :
-  l'application ne s'en sert pas encore.
+  79,5 fois sur 100, plus souvent que le premier choix du modèle (70,8).
+  L'application ne s'en sert pas encore.
 - Les alertes s'affichent dans Prometheus, sans envoi de message.
 - Le blocage des connexions compte les essais dans la mémoire de chaque
-  service : il repart de zéro quand le service redémarre. Et il dépend de
+  service : il repart de zéro quand le service redémarre. Il dépend aussi de
   l'adresse de l'appelant : un intrus qui change d'adresse recommence à zéro.
 - Après un nouvel entraînement, l'API du modèle doit être redémarrée :
   `docker compose restart api-modele`.
