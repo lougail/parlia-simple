@@ -40,10 +40,12 @@ comme étiquette sans cette validation.
 **Le service retenu.** C'est **Mistral Small 4**, appelé par le **point
 d'accès européen** de Mistral.
 
-**D'où vient ce choix.** Six services ont d'abord été comparés sur papier,
-dans le rapport de l'épreuve E2. Un seul a ensuite été branché, parce que le
-temps manquait pour en essayer six. Il est mesuré sur une centaine de
-questions dont la réponse est connue.
+**D'où vient ce choix.** Six services ont d'abord été comparés sur papier.
+Un seul a ensuite été branché, parce que le temps manquait pour en essayer
+six. La mesure porte sur une centaine de questions dont la réponse est
+connue. Elle est essayée contre une API simulée
+(`docs/executions/2026-12-08-service-ia.md`) ; la mesure sur le vrai service
+reste à lancer.
 
 **Pourquoi Mistral Small 4.**
 
@@ -132,7 +134,7 @@ dans un journal.
 1. **Créer la clé.** Dans Mistral Studio, menu du profil, « API Keys »
    ([la page des clés dans la console de Mistral](https://console.mistral.ai/api-keys)),
    puis « Create new key ».
-2. **Lui donner une date d'expiration** : le 31 janvier 2027, après le jury.
+2. **Lui donner une date d'expiration** : le 31 janvier 2027.
    Une date ne se change plus après la création.
 3. **Lui donner la portée la plus petite.** Une clé n'agit que dans l'espace
    de travail (« Workspace ») où elle est créée. Pour les connecteurs, garder

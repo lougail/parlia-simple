@@ -114,7 +114,9 @@ déclenchée dans un Prometheus jetable. La capture est dans
 
 **Ce qui écrit un journal.** Les trois services et les scripts (collectes,
 entraînement, contrôles de la chaîne du modèle). Ils l'écrivent avec le module
-`logging` de Python, jamais avec `print`. `commun/journal.py` leur donne à
+`logging` de Python, pas avec `print`. Une seule exception : la commande qui
+crée un compte confirme la création au terminal avec `print`
+(`bloc3_application/comptes.py`). `commun/journal.py` leur donne à
 tous le même format : l'heure, le niveau, le nom du service ou du script, le
 message.
 
@@ -126,10 +128,10 @@ message.
 |---|---|---|
 | API de données | `api_donnees` | le démarrage ; une base injoignable (la route reçoit 503) ; une base injoignable quand Prometheus lit `/metrics` (nombre de ministères sans périmètre inconnu) |
 | API du modèle | `api_modele` | le modèle chargé ou absent ; chaque prédiction (ministère et score) ; une prédiction impossible |
-| Application | `application` | le démarrage ; une base injoignable (503) ; une API du modèle en erreur ; une connexion refusée (mot de passe faux, ou email bloqué) |
+| Application | `application` | le démarrage ; une base injoignable (503) ; une API du modèle en erreur ; une connexion refusée (mot de passe faux, ou email bloqué) ; une inscription réussie ou refusée ; un accès refusé à la page d'administration |
 | Sécurité, dans les deux API | `securite` | une demande de jeton refusée (mot de passe faux, ou nom bloqué) |
 | Blocage, dans les trois services | `blocage` | le début d'un blocage de 15 minutes, au cinquième échec d'affilée |
-| Collecte | `collecte`, `collecte_base_senat` | chaque étape ; les ministères sans périmètre ; une panne du réseau ou de la base |
+| Collecte | `collecte`, `collecte_base_senat`, `mettre_a_jour_base_senat` | chaque étape ; les ministères sans périmètre ; une panne du réseau ou de la base |
 
 **Ce que le journal n'écrit jamais.** Le titre ou le texte d'une question, une
 adresse e-mail, un nom d'utilisateur, un mot de passe ou un jeton. Quand la

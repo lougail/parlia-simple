@@ -28,7 +28,9 @@ Green IT (le numérique responsable), et les trois mesures de l'EcoIndex.
 ## Ce qui a été mesuré
 
 Le 8 décembre 2026, sur l'application lancée en local, avec `curl` et dans
-un navigateur Chromium.
+un navigateur Chromium. Les pages des comptes, ajoutées le 10 décembre
+(création de compte, administration, accès refusé), ne sont pas mesurées.
+Avec elles, `style.css` est passé de 2 097 à 2 758 octets.
 
 | Page | Poids du HTML | Éléments HTML | JavaScript | Fichiers demandés en plus |
 |---|---:|---:|---:|---|
@@ -39,8 +41,8 @@ un navigateur Chromium.
 
 **Ce qu'on en lit.**
 
-- **Une page entière pèse moins de 5 Ko.** La page de résultat, la plus
-  lourde, fait 2,8 Ko de HTML plus 2,1 Ko de CSS. Dans le navigateur, la page
+- **Une page entière pesait moins de 5 Ko.** La page de résultat, la plus
+  lourde, faisait 2,8 Ko de HTML plus 2,1 Ko de CSS. Dans le navigateur, la page
   de connexion a transféré 3,5 Ko en tout, en-têtes compris : 1 123 octets
   pour la page, 2 397 pour le CSS. Elle s'est chargée en un dixième de
   seconde.
@@ -62,7 +64,7 @@ mesures, elles, le sont.
 - **Pas de JavaScript.** Les pages sont écrites côté serveur, avec Jinja2.
   Les formulaires sont de simples formulaires HTML. Il n'y a rien à
   télécharger ni à exécuter dans le navigateur.
-- **Un seul fichier CSS, d'environ 2 Ko** (`bloc3_application/static/style.css`).
+- **Un seul fichier CSS, de moins de 3 Ko** (`bloc3_application/static/style.css`).
 - **Pas de police à télécharger** : `system-ui`, la police du système.
 - **Pas d'image, pas de bibliothèque d'interface, pas de traceur.**
 - **Trois pages pour un utilisateur** : « Créer un compte », qui ne sert
@@ -82,7 +84,8 @@ clavier et avec un lecteur d'écran.
   sans carte graphique. L'entraînement a pris 46 secondes sur les
   32 285 questions depuis 2017, le 9 décembre 2026
   (`docs/executions/2026-12-09-base-du-jour.md`).
-- **Une prédiction répond en 2 à 5 millisecondes** (cinq appels mesurés),
+- **Une prédiction répond en 2 à 5 millisecondes** (cinq appels mesurés
+  sur le modèle d'essai),
   sans appel à un service extérieur.
 - **Un petit fichier.** Le modèle d'essai du 8 décembre, appris sur 1 979
   questions, pèse 902 124 octets (moins de 1 Mo).
@@ -107,12 +110,12 @@ extérieurs sont peu nombreux, et choisis parce qu'ils sont déjà là.
 
 | Service | Usage | Pourquoi c'est sobre |
 |---|---|---|
-| data.gouv.fr et data.senat.fr | Les données, publiques | Aucune copie de plus : on lit à la source, une fois par semaine |
+| data.gouv.fr et data.senat.fr | Les données, publiques | Aucune copie de plus : on lit à la source, une fois par semaine pour le fichier CSV, une fois par mois pour la base complète |
 | GitHub Actions | Les deux chaînes : vérifier, publier, réentraîner | Elles tournent seulement sur une pull request, après une fusion, et une fois par semaine pour le modèle. La machine est prêtée le temps du travail, puis rendue |
 | ghcr.io | Le registre de l'image | Lié au dépôt : pas de service ni de compte de plus |
 
-La préproduction en ligne n'est pas encore installée. Cette page sera
-complétée avec son hébergeur.
+La préproduction en ligne n'est pas installée : son hébergeur n'est pas dans
+ce tableau.
 
 ## Ce qui pourrait être mieux
 
@@ -132,4 +135,4 @@ complétée avec son hébergeur.
 
 ## Accessibilité du document
 
-Ce document comporte un seul titre de premier niveau et une hiérarchie de titres sans saut de niveau. Chaque figure a une alternative textuelle et, pour les schémas, une description en texte. Les tableaux ont une ligne d'en-tête et aucune cellule fusionnée. Les liens sont explicites hors contexte. Aucune information n'est portée par la couleur seule. Les sigles sont expliqués à leur première apparition. Pour être remis, il s'exporte en PDF balisé (PDF/UA), langue déclarée en français et titre renseigné, comme le décrit le gabarit de documentation accessible du projet. Recommandations suivies : Atalan, guides AcceDe pour les documents bureautiques et PDF accessibles ; association Valentin Haüy, recommandations pour la rédaction de documents accessibles.
+Ce document comporte un seul titre de premier niveau et une hiérarchie de titres sans saut de niveau. Chaque figure a une alternative textuelle et, pour les schémas, une description en texte. Les tableaux ont une ligne d'en-tête et aucune cellule fusionnée. Les liens sont explicites hors contexte. Aucune information n'est portée par la couleur seule. Les sigles sont expliqués à leur première apparition. Pour être remis, il s'exporte en PDF balisé (PDF/UA), langue déclarée en français et titre renseigné. Recommandations suivies : Atalan, guides AcceDe pour les documents bureautiques et PDF accessibles ; association Valentin Haüy, recommandations pour la rédaction de documents accessibles.
