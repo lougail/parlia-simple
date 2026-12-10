@@ -205,7 +205,8 @@ def se_deconnecter():
 
 
 # Le message d'un email déjà pris, sur la page d'inscription. Il ne dit pas
-# que l'email a un compte : la page ne doit pas servir à savoir qui en a un.
+# que l'email a un compte. Le code de réponse, lui, diffère d'une création
+# réussie (400 contre 303) : le frein de cinq envois limite ces essais.
 INSCRIPTION_IMPOSSIBLE = "Inscription impossible avec cet email et ce mot de passe."
 
 

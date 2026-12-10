@@ -71,7 +71,7 @@ class EmailDejaPris(ValueError):
 
     C'est une ValueError comme les autres refus : la page d'administration
     montre son message tel quel. La page d'inscription, elle, la reconnaît et
-    donne un message général, pour ne pas dire qui a déjà un compte.
+    donne un message général, qui ne dit pas que l'email a déjà un compte.
     """
 
 
