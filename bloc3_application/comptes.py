@@ -93,7 +93,7 @@ def creer_un_compte(email: str, mot_de_passe: str, role: str = "utilisateur") ->
         raise ValueError(f"Le mot de passe doit faire au plus {LONGUEUR_MAXIMUM} octets.")
     verifier_le_role(role)
     # bcrypt calcule l'empreinte avant l'envoi à la base : il tourne aussi quand
-    # l'email est déjà pris. Le temps de réponse ne dit donc pas si le compte existe.
+    # l'email est déjà pris. Les deux cas prennent donc à peu près le même temps.
     try:
         with connexion() as conn:
             identifiant = conn.execute(

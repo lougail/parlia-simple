@@ -65,8 +65,9 @@ mesures, elles, le sont.
 - **Un seul fichier CSS, d'environ 2 Ko** (`bloc3_application/static/style.css`).
 - **Pas de police à télécharger** : `system-ui`, la police du système.
 - **Pas d'image, pas de bibliothèque d'interface, pas de traceur.**
-- **Deux pages pour un utilisateur** : la connexion, et l'accueil. Un
-  administrateur en a une troisième, la page « Administration ». L'accueil montre le
+- **Trois pages pour un utilisateur** : « Créer un compte », qui ne sert
+  qu'une fois, la connexion, et l'accueil. Un administrateur en a une
+  quatrième, la page « Administration ». L'accueil montre le
   formulaire, les propositions et l'historique, sans rechargement de plus.
 - **L'historique se limite aux dix dernières questions** (`app.py`,
   `lire_l_historique`). La page ne grossit donc pas avec le temps.
