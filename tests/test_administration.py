@@ -260,11 +260,12 @@ def test_la_page_d_administration_ne_s_ouvre_pas_par_un_simple_lien_pour_supprim
     assert base_simulee == []
 
 
-def test_l_administration_sans_base_repond_503(monkeypatch):
+@pytest.mark.parametrize(("methode", "adresse", "formulaire"), ROUTES)
+def test_chaque_route_sans_base_repond_503(monkeypatch, methode, adresse, formulaire):
     refuser(monkeypatch, "lire_le_role", psycopg.OperationalError("connection refused"))
     en_panne = TestClient(application.app, raise_server_exceptions=False)
     en_panne.cookies.set("session", creer_jeton("admin@exemple.fr", audience="application"))
-    reponse = en_panne.get("/administration")
+    reponse = en_panne.request(methode, adresse, data=formulaire)
     assert reponse.status_code == 503
     assert "indisponible" in reponse.text
 
@@ -282,6 +283,8 @@ def test_un_role_inconnu_est_refuse():
     ("email", "mot_de_passe", "role", "message"),
     [
         ("sans-arobase", "un-mot-de-passe-solide", "utilisateur", "@"),
+        ("a\x00@exemple.fr", "un-mot-de-passe-solide", "utilisateur", "@"),
+        ("a" * 250 + "@exemple.fr", "un-mot-de-passe-solide", "utilisateur", "254"),
         ("a@exemple.fr", "court", "utilisateur", "au moins 12"),
         ("a@exemple.fr", "x" * 73, "utilisateur", "au plus 72"),
         ("a@exemple.fr", "é" * 40, "utilisateur", "au plus 72"),  # 40 lettres, 80 octets
@@ -316,7 +319,8 @@ def test_supprimer_son_propre_compte_est_refuse_avant_d_ouvrir_la_base(monkeypat
     [(["a@exemple.fr"], "utilisateur"), (["a@exemple.fr", "--admin"], "administrateur")],
 )
 def test_la_commande_cree_un_utilisateur_ou_un_administrateur(monkeypatch, capsys, arguments, role):
-    crees = []
+    crees, journal = [], []
+    monkeypatch.setattr(comptes, "configurer_le_journal", lambda: journal.append("configuré"))
     monkeypatch.setattr("sys.argv", ["comptes", *arguments])
     monkeypatch.setattr(comptes.getpass, "getpass", lambda invite: "un-mot-de-passe-solide")
     monkeypatch.setattr(
@@ -324,6 +328,7 @@ def test_la_commande_cree_un_utilisateur_ou_un_administrateur(monkeypatch, capsy
     )
     comptes.main()
     assert crees == [("a@exemple.fr", role)]
+    assert journal == ["configuré"]  # la création est notée dans le journal
     assert f"Compte créé : a@exemple.fr ({role})" in capsys.readouterr().out
 
 

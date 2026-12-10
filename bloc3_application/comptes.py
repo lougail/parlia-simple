@@ -26,11 +26,13 @@ import bcrypt
 import psycopg
 
 from commun.base_de_donnees import connexion
+from commun.journal import configurer_le_journal
 
 log = logging.getLogger("comptes")
 
 LONGUEUR_MINIMUM = 12
 LONGUEUR_MAXIMUM = 72  # bcrypt ne lit pas plus de 72 octets
+EMAIL_AU_PLUS = 254  # la longueur la plus grande d'une adresse email
 ROLES = ("utilisateur", "administrateur")
 
 
@@ -65,11 +67,15 @@ def verifier_le_role(role: str) -> None:
 def creer_un_compte(email: str, mot_de_passe: str, role: str = "utilisateur") -> int:
     """Enregistre un nouveau compte dans la base, et rend son numéro.
 
-    Un email sans « @ », un mot de passe trop court ou trop long, un rôle
-    inconnu ou un email qui a déjà un compte : ValueError, avec un message clair.
+    Un email sans « @ » ou trop long, un mot de passe trop court ou trop long,
+    un rôle inconnu ou un email qui a déjà un compte : ValueError, avec un
+    message clair.
     """
-    if "@" not in email:
+    # Le caractère nul, que PostgreSQL refuse dans un texte, compte comme un email invalide.
+    if "@" not in email or "\x00" in email:
         raise ValueError("L'email doit contenir « @ ».")
+    if len(email) > EMAIL_AU_PLUS:
+        raise ValueError(f"L'email doit faire au plus {EMAIL_AU_PLUS} caractères.")
     if len(mot_de_passe) < LONGUEUR_MINIMUM:
         raise ValueError(f"Le mot de passe doit faire au moins {LONGUEUR_MINIMUM} caractères.")
     if len(mot_de_passe.encode()) > LONGUEUR_MAXIMUM:
@@ -164,6 +170,7 @@ def supprimer_un_compte(identifiant: int, demandeur: int) -> None:
 
 def main() -> None:
     """Crée un compte depuis le terminal ; avec --admin, un administrateur."""
+    configurer_le_journal()  # pour que la création soit notée dans le journal
     parseur = argparse.ArgumentParser(description="Crée un compte de l'application.")
     parseur.add_argument("email")
     parseur.add_argument("--admin", action="store_true", help="crée un administrateur")

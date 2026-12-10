@@ -48,7 +48,7 @@
   <h2 id="titre-creer">Créer un compte</h2>
   <form method="post" action="/administration/comptes">
     <label for="email">Email</label>
-    <input id="email" name="email" type="email" autocomplete="off" required>
+    <input id="email" name="email" type="email" autocomplete="off" maxlength="254" required>
     <label for="mot_de_passe">Mot de passe</label>
     <input id="mot_de_passe" name="mot_de_passe" type="password" autocomplete="new-password"
            minlength="12" required aria-describedby="aide-mot-de-passe">
