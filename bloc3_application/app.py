@@ -19,9 +19,9 @@ Le rôle est lu dans la base à chaque requête, pas dans le jeton : un rôle
 changé ou un compte supprimé compte dès la requête suivante.
 
 Le journal dit quand l'application démarre, quand une connexion est refusée,
-quand une inscription réussit ou est refusée, quand l'administration est refusée à un compte, quand l'API du modèle est en
-erreur, et quand la base ne répond pas. Jamais l'email de la personne, ni ce
-qu'elle a écrit, ni son mot de passe.
+quand une inscription réussit ou est refusée, quand l'administration est
+refusée à un compte, quand l'API du modèle est en erreur, et quand la base
+ne répond pas. Jamais l'email de la personne, ni son texte, ni son mot de passe.
 """
 
 import logging
