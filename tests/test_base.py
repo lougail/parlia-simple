@@ -237,7 +237,7 @@ def lire_la_reponse(reference: str) -> tuple | None:
 def test_la_collecte_range_la_reponse_une_seule_fois(base_propre, fausse_base_du_senat):
     collecte_base_senat.collecter(fausse_base_du_senat)
     collecte_base_senat.collecter(fausse_base_du_senat)  # relancée : pas de doublon
-    attendu = (datetime.date(2099, 2, 1), "La gare rouvrira.\n\nErratum : Lire : en mars.")
+    attendu = (datetime.date(2099, 2, 1), "Erratum : Lire : en mars.\n\nLa gare rouvrira.")
     assert lire_la_reponse("SEQTEST3") == attendu
     with connexion() as conn:
         nombre = conn.execute(

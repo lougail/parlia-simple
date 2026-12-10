@@ -33,14 +33,14 @@ ALTER TABLE question ADD COLUMN IF NOT EXISTS texte TEXT;
 CREATE INDEX IF NOT EXISTS question_date_idx ON question (date_publication DESC NULLS LAST);
 
 -- La réponse du ministre à une question écrite, venue de la base du Sénat.
--- Une question a au plus une réponse (mesuré le 10 décembre 2026) : la
+-- Une question écrite depuis 2017 a au plus une réponse (mesuré le 10 décembre 2026) : la
 -- référence de la question sert aussi de clé à sa réponse, et une question
 -- sans réponse n'a pas de ligne ici. Le service d'IA s'en sert pour répondre
 -- à une question à partir des réponses déjà publiées (bloc2_service_ia/repondre.py).
 CREATE TABLE IF NOT EXISTS reponse (
     reference        TEXT PRIMARY KEY REFERENCES question (reference),
     date_publication DATE,           -- la date de la réponse au Journal officiel
-    texte            TEXT NOT NULL   -- le texte de la réponse, suivi de l'erratum s'il y en a un
+    texte            TEXT NOT NULL   -- le texte de la réponse, précédé de l'erratum s'il y en a un
 );
 
 -- La recherche des questions proches (bloc2_service_ia/repondre.py), en texte

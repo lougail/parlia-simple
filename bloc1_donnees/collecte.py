@@ -159,16 +159,18 @@ def ranger_la_reponse(
 ) -> None:
     """Range la réponse du ministre à une question, ou la met à jour si elle est déjà là.
 
-    Une question a au plus une réponse (mesuré le 10 décembre 2026 sur la base
-    du Sénat) : la référence de la question est aussi la clé de la réponse.
-    Relancer la collecte ne crée donc pas de doublon (ON CONFLICT).
+    Une question écrite depuis 2017 a au plus une réponse (mesuré le 10 décembre
+    2026 sur la base du Sénat) : la référence de la question est aussi la clé de
+    la réponse. Relancer la collecte ne crée donc pas de doublon (ON CONFLICT).
+    Comme pour les questions, une date vide n'efface pas une date déjà là.
     """
     conn.execute(
         """
         INSERT INTO reponse (reference, date_publication, texte)
         VALUES (%s, %s, %s)
         ON CONFLICT (reference) DO UPDATE
-        SET date_publication = EXCLUDED.date_publication,
+        SET date_publication = COALESCE(EXCLUDED.date_publication,
+                                        reponse.date_publication),
             texte = EXCLUDED.texte
         """,
         (reference, date_reponse, texte),

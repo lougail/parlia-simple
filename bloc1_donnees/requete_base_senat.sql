@@ -5,7 +5,7 @@
 -- Le dump range ses tables dans le schéma « questions » : on l'écrit devant
 -- le nom de la table, pour savoir où la requête cherche en la lisant.
 --
--- Sélection : 8 colonnes sur les 58 de la table tam_questions, et 2 colonnes
+-- Sélection : 8 colonnes sur les 58 de la table tam_questions, et 3 colonnes
 -- de la table des réponses, tam_reponses.
 --   - reference, titre : la question et sa clé, la même que dans le fichier CSV ;
 --   - txtque : le texte complet de la question. C'est la raison d'être de cette
@@ -13,8 +13,9 @@
 --   - txtrep, datejorep : le texte de la réponse du ministre et sa date de
 --     publication au Journal officiel. Le service d'IA s'en sert pour répondre
 --     à une question à partir des réponses déjà publiées (bloc2_service_ia/repondre.py).
---     Quand le Sénat a publié un erratum (txterrrep), on l'ajoute à la fin du
---     texte : il corrige la réponse, et il ne la remplace pas en entier ;
+--     Quand le Sénat a publié un erratum (txterrrep), on le met avant le
+--     texte : il corrige la réponse sans la remplacer en entier, et il reste
+--     dans l'extrait envoyé au service d'IA, qui coupe les longues réponses ;
 --   - natquecod : la nature (QE pour une question écrite) ;
 --   - datejodepot : la date de publication au Journal officiel ;
 --   - mindepotlib, minreplib1 : le ministère de dépôt et celui qui a répondu
@@ -44,7 +45,7 @@
 --
 -- Une jointure, LEFT JOIN, vers la table des réponses : une question sans
 -- réponse est gardée, avec une réponse vide. Mesuré le 10 décembre 2026, une
--- question écrite depuis 2017 a au plus une ligne dans tam_reponses : la
+-- question écrite depuis 2017 (hors rappels) a au plus une ligne dans tam_reponses : la
 -- jointure ne double aucune question. Le rattachement des ministères à un
 -- périmètre se fait ensuite, dans la base de ParlIA, avec perimetres.csv.
 --
@@ -63,7 +64,8 @@ SELECT
     mindepotlib AS ministere_depot,
     minreplib1 AS ministere_reponse,
     refquerappelee AS reference_rappelee,
-    btrim(txtrep) || COALESCE(E'\n\nErratum : ' || NULLIF(btrim(txterrrep), ''), '') AS texte_reponse,
+    COALESCE('Erratum : ' || NULLIF(btrim(txterrrep), '') || E'\n\n', '') || btrim(txtrep)
+        AS texte_reponse,
     datejorep::date AS date_reponse
 FROM questions.tam_questions
 LEFT JOIN questions.tam_reponses ON tam_reponses.idque = tam_questions.id
