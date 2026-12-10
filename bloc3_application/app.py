@@ -268,9 +268,8 @@ def s_inscrire(
             status_code=429,
             headers={"Retry-After": str(attente)},  # le nombre de secondes à attendre
         )
-    noter_un_echec(
-        adresse, "inscription"
-    )  # au cinquième envoi, le journal dit que le blocage commence
+    # Au cinquième envoi, le journal dit que le blocage commence.
+    noter_un_echec(adresse, "inscription")
     if compte_connecte(request) is not None:
         return RedirectResponse("/", status_code=303)
     if mot_de_passe != confirmation:
