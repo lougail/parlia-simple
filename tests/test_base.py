@@ -4,6 +4,7 @@ Ces tests ne tournent que si DATABASE_URL est donnée (sur GitHub Actions, ou
 avec « docker compose up -d db »). Sinon, pytest les saute.
 """
 
+import datetime
 import os
 import zipfile
 from pathlib import Path
@@ -27,16 +28,22 @@ pytestmark = [
 REFERENCES = ("SEQTEST1", "SEQTEST2", "SEQTEST3", "SEQTEST7", "SEQTEST8")
 
 
+def effacer_les_questions_de_test(conn: psycopg.Connection) -> None:
+    """Efface les questions de test, et d'abord leurs réponses, qui renvoient à elles."""
+    conn.execute("DELETE FROM reponse WHERE reference = ANY(%s)", (list(REFERENCES),))
+    conn.execute("DELETE FROM question WHERE reference = ANY(%s)", (list(REFERENCES),))
+
+
 @pytest.fixture
 def base_propre():
     """Crée les tables si besoin, puis efface les questions de test avant et après."""
     with connexion() as conn:
         conn.execute(Path("bloc1_donnees/schema.sql").read_text(encoding="utf-8"))
         conn.execute(Path("bloc3_application/schema_application.sql").read_text(encoding="utf-8"))
-        conn.execute("DELETE FROM question WHERE reference = ANY(%s)", (list(REFERENCES),))
+        effacer_les_questions_de_test(conn)
     yield
     with connexion() as conn:
-        conn.execute("DELETE FROM question WHERE reference = ANY(%s)", (list(REFERENCES),))
+        effacer_les_questions_de_test(conn)
 
 
 def compter_les_questions() -> int:
@@ -167,7 +174,7 @@ def fausse_base_du_senat():
         conn.execute(
             """
             CREATE TABLE questions.tam_questions (
-                reference TEXT, titre TEXT, txtque TEXT, natquecod TEXT,
+                id INTEGER, reference TEXT, titre TEXT, txtque TEXT, natquecod TEXT,
                 datejodepot TIMESTAMP, mindepotlib TEXT, minreplib1 TEXT, nom TEXT,
                 refquerappelee TEXT
             )
@@ -176,14 +183,30 @@ def fausse_base_du_senat():
         conn.execute(
             """
             INSERT INTO questions.tam_questions VALUES
-            ('SEQTEST3', 'Gare fermée', 'M. X attire l''attention sur la gare.', 'QE',
+            (3, 'SEQTEST3', 'Gare fermée', 'M. X attire l''attention sur la gare.', 'QE',
              '2099-01-03', 'Transports ', 'Transports ', 'Auteur inventé', NULL),
-            ('SEQTEST4', 'Question orale', 'Un texte', 'QOSD',
+            (4, 'SEQTEST4', 'Question orale', 'Un texte', 'QOSD',
              '2099-01-03', 'Transports', 'Transports', 'Auteur inventé', NULL),
-            ('SEQTEST5', 'Trop ancienne', 'Un texte', 'QE',
+            (5, 'SEQTEST5', 'Trop ancienne', 'Un texte', 'QE',
              '2016-12-31', 'Transports', 'Transports', 'Auteur inventé', NULL),
-            ('SEQTEST6', 'Gare fermée', 'M. X rappelle les termes de sa question', 'QE',
+            (6, 'SEQTEST6', 'Gare fermée', 'M. X rappelle les termes de sa question', 'QE',
              '2099-06-03', 'Transports', 'Transports', 'Auteur inventé', 'SEQTEST3')
+            """
+        )
+        conn.execute(
+            """
+            CREATE TABLE questions.tam_reponses (
+                idque INTEGER, datejorep TIMESTAMP, txtrep TEXT, txterrrep TEXT
+            )
+            """
+        )
+        # SEQTEST3 a une réponse, avec un erratum ; SEQTEST4 (orale) aussi, mais elle n'est
+        # pas collectée.
+        conn.execute(
+            """
+            INSERT INTO questions.tam_reponses VALUES
+            (3, '2099-02-01', ' La gare rouvrira. ', 'Lire : en mars.'),
+            (4, '2099-02-01', 'Une réponse orale', '')
             """
         )
     yield os.environ["DATABASE_URL"]
@@ -201,6 +224,32 @@ def test_collecter_la_base_du_senat(base_propre, fausse_base_du_senat):
     assert une["perimetre"] == "Transports"
     # Le texte est rangé, puis rendu par l'API, tel que le Sénat le publie.
     assert une["texte"] == "M. X attire l'attention sur la gare."
+
+
+def lire_la_reponse(reference: str) -> tuple | None:
+    """La date et le texte de la réponse rangée pour une question, ou None."""
+    with connexion() as conn:
+        return conn.execute(
+            "SELECT date_publication, texte FROM reponse WHERE reference = %s", (reference,)
+        ).fetchone()
+
+
+def test_la_collecte_range_la_reponse_une_seule_fois(base_propre, fausse_base_du_senat):
+    collecte_base_senat.collecter(fausse_base_du_senat)
+    collecte_base_senat.collecter(fausse_base_du_senat)  # relancée : pas de doublon
+    attendu = (datetime.date(2099, 2, 1), "La gare rouvrira.\n\nErratum : Lire : en mars.")
+    assert lire_la_reponse("SEQTEST3") == attendu
+    with connexion() as conn:
+        nombre = conn.execute(
+            "SELECT count(*) FROM reponse WHERE reference LIKE 'SEQTEST%'"
+        ).fetchone()[0]
+    assert nombre == 1  # ni la question orale, ni une deuxième copie
+
+
+def test_le_fichier_csv_n_efface_pas_la_reponse(base_propre, fausse_base_du_senat):
+    collecte_base_senat.collecter(fausse_base_du_senat)
+    collecte.charger(fichier_csv_avec_son_adresse())  # le fichier CSV n'a pas de réponse
+    assert lire_la_reponse("SEQTEST3") is not None
 
 
 def test_le_fichier_csv_n_efface_pas_le_texte(base_propre, fausse_base_du_senat):
@@ -339,7 +388,7 @@ def test_mettre_a_jour_cree_restaure_collecte_puis_efface_la_copie(base_propre, 
             conn.execute(
                 """
                 CREATE TABLE questions.tam_questions (
-                    reference TEXT, titre TEXT, txtque TEXT, natquecod TEXT,
+                    id INTEGER, reference TEXT, titre TEXT, txtque TEXT, natquecod TEXT,
                     datejodepot TIMESTAMP, mindepotlib TEXT, minreplib1 TEXT,
                     refquerappelee TEXT
                 )
@@ -348,9 +397,19 @@ def test_mettre_a_jour_cree_restaure_collecte_puis_efface_la_copie(base_propre, 
             conn.execute(
                 """
                 INSERT INTO questions.tam_questions VALUES
-                ('SEQTEST1', 'Gare fermée', 'Un texte', 'QE', '2099-01-03',
+                (1, 'SEQTEST1', 'Gare fermée', 'Un texte', 'QE', '2099-01-03',
                  'Transports', 'Transports', NULL)
                 """
+            )
+            conn.execute(
+                """
+                CREATE TABLE questions.tam_reponses (
+                    idque INTEGER, datejorep TIMESTAMP, txtrep TEXT, txterrrep TEXT
+                )
+                """
+            )
+            conn.execute(
+                "INSERT INTO questions.tam_reponses VALUES (1, '2099-02-01', 'Rouverte.', NULL)"
             )
 
     monkeypatch.setattr(mettre_a_jour_base_senat, "telecharger_l_archive", fausse_archive)
@@ -360,6 +419,7 @@ def test_mettre_a_jour_cree_restaure_collecte_puis_efface_la_copie(base_propre, 
     )
     assert total == 1
     assert api_donnees.lire_une_question("SEQTEST1")["perimetre"] == "Transports"
+    assert lire_la_reponse("SEQTEST1") == (datetime.date(2099, 2, 1), "Rouverte.")
     assert not la_base_existe("senat_source_essai")  # la copie est effacée
 
 

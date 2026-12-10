@@ -5,10 +5,16 @@
 -- Le dump range ses tables dans le schéma « questions » : on l'écrit devant
 -- le nom de la table, pour savoir où la requête cherche en la lisant.
 --
--- Sélection : 8 colonnes sur les 58 de la table tam_questions.
+-- Sélection : 8 colonnes sur les 58 de la table tam_questions, et 2 colonnes
+-- de la table des réponses, tam_reponses.
 --   - reference, titre : la question et sa clé, la même que dans le fichier CSV ;
 --   - txtque : le texte complet de la question. C'est la raison d'être de cette
 --     source : le fichier CSV ne donne que le titre ;
+--   - txtrep, datejorep : le texte de la réponse du ministre et sa date de
+--     publication au Journal officiel. Le service d'IA s'en sert pour répondre
+--     à une question à partir des réponses déjà publiées (bloc2_service_ia/repondre.py).
+--     Quand le Sénat a publié un erratum (txterrrep), on l'ajoute à la fin du
+--     texte : il corrige la réponse, et il ne la remplace pas en entier ;
 --   - natquecod : la nature (QE pour une question écrite) ;
 --   - datejodepot : la date de publication au Journal officiel ;
 --   - mindepotlib, minreplib1 : le ministère de dépôt et celui qui a répondu
@@ -36,9 +42,11 @@
 --   - reference IS NOT NULL : sans référence, une question ne peut pas être
 --     rangée dans la base (c'est sa clé primaire).
 --
--- Pas de jointure : tout ce qu'il faut est dans tam_questions. Le rattachement
--- des ministères à un périmètre se fait ensuite, dans la base de ParlIA,
--- avec perimetres.csv.
+-- Une jointure, LEFT JOIN, vers la table des réponses : une question sans
+-- réponse est gardée, avec une réponse vide. Mesuré le 10 décembre 2026, une
+-- question écrite depuis 2017 a au plus une ligne dans tam_reponses : la
+-- jointure ne double aucune question. Le rattachement des ministères à un
+-- périmètre se fait ensuite, dans la base de ParlIA, avec perimetres.csv.
 --
 -- Index : la base du Sénat a déjà un index sur datejodepot (ixi_datejodepot).
 -- PostgreSQL s'en sert pour lire les questions dans l'ordre des dates. Mesuré
@@ -54,8 +62,11 @@ SELECT
     datejodepot::date AS date_publication,
     mindepotlib AS ministere_depot,
     minreplib1 AS ministere_reponse,
-    refquerappelee AS reference_rappelee
+    refquerappelee AS reference_rappelee,
+    btrim(txtrep) || COALESCE(E'\n\nErratum : ' || NULLIF(btrim(txterrrep), ''), '') AS texte_reponse,
+    datejorep::date AS date_reponse
 FROM questions.tam_questions
+LEFT JOIN questions.tam_reponses ON tam_reponses.idque = tam_questions.id
 WHERE natquecod = 'QE'
   AND datejodepot >= '2017-01-01'
   AND reference IS NOT NULL
