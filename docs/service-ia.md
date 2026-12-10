@@ -229,6 +229,45 @@ les compte, et il faut alors les étiqueter à la main.
 **Une proposition refusée.** Elle n'est jamais reproposée : une question n'a
 qu'une proposition.
 
+## Répondre à une question à partir des réponses publiées
+
+Depuis 2017, les ministres ont répondu à plus de 31 000 questions écrites du
+Sénat. Une personne qui se demande ce que le Gouvernement a déjà dit sur un
+sujet peut maintenant poser sa question en une commande :
+
+```bash
+uv run --env-file .env python -m bloc2_service_ia.repondre "Que fait l'État contre le frelon asiatique ?"
+```
+
+La commande cherche d'abord dans la base les cinq questions écrites les plus
+proches, parmi celles qui ont reçu une réponse. Elle utilise la recherche en
+texte intégral de PostgreSQL, en français : chaque mot est ramené à sa racine,
+et une question est d'autant mieux classée qu'elle partage de mots avec celle
+qu'on a tapée, surtout dans son titre. Si aucune n'est assez proche, la
+commande répond qu'elle ne sait pas, et Mistral n'est pas appelé. Sinon, elle
+envoie à Mistral la question tapée et un extrait de chaque question trouvée,
+avec la réponse du ministre. La consigne (`consigne-reponse-v1.txt`) lui
+demande de répondre seulement à partir de ces extraits, et de citer la
+référence de chaque question qu'il utilise. La commande affiche sa réponse,
+puis la liste des sources, avec la date et, quand on la connaît, l'adresse de
+la page du Sénat. Chaque phrase peut ainsi se vérifier.
+
+Les réglages sont dans `configuration.py`, avec leur raison : cinq sources, un
+seuil de proximité de 0,04, des extraits coupés à 1 500 caractères, 600 jetons
+au plus pour la réponse, la température à 0. Une réponse coupée par la limite
+de jetons est signalée dans le journal. Le seuil a été choisi sur douze
+questions, dont quatre hors sujet, toutes écartées
+(`docs/executions/2026-12-10-recherche-des-questions-proches.md`). Il n'y a
+ni conversation ni mémoire : une question, une réponse.
+
+La recherche a ses limites. Elle compte les mots partagés sans savoir qu'un
+mot rare pèse plus qu'un mot courant. Pour « Fermeture des maternités en zone
+rurale », elle trouve d'abord des fermetures de classes en zone rurale. La
+consigne demande alors à Mistral de dire que les extraits ne répondent pas,
+ce qui reste à vérifier sur le vrai service, et les sources affichées
+permettent de le voir. Une même réponse de ministre sert parfois à plusieurs
+questions, jusqu'à 56 : deux sources peuvent alors porter le même texte.
+
 ## Le test
 
 **Les tests automatiques** simulent l'API : aucun appel ne part chez Mistral,
@@ -340,6 +379,7 @@ Source : [Usage and rate limits sur docs.mistral.ai](https://docs.mistral.ai/adm
 | `bloc2_modele/entrainer.py` | la recette du modèle maison, réutilisée par la mesure pour la comparaison |
 | La base PostgreSQL : tables `question` et `ministere` | les questions à étiqueter, et la bonne réponse pour la mesure |
 | La table `proposition_service_ia` (`bloc1_donnees/schema.sql`) | les propositions et les décisions |
+| La table `reponse` et la colonne `question.recherche` (`bloc1_donnees/schema.sql`) | les réponses des ministres, et la recherche des questions proches pour `repondre` |
 | `requests`, `pandas`, `scikit-learn`, `psycopg` | l'appel au service (protocole HTTP, celui du web), le tirage, les scores, la base ; déjà utilisées par le projet |
 | Le fichier `.env` | la clé `MISTRAL_API_KEY` et l'adresse de la base |
 
@@ -378,6 +418,14 @@ personnes citées dans le texte restent.
   que ses données servent à entraîner les modèles de Mistral. C'est le but de
   l'étape 2 de l'installation.
 
+**Pour la commande `repondre`.** Partent chez Mistral la question tapée par
+la personne, et pour chacune des cinq sources au plus sa référence, sa date,
+son titre, le début de son texte sans la formule d'ouverture ni le nom de
+l'auteur, et le début de la réponse du ministre. La référence part cette fois,
+parce que Mistral doit la citer. La question tapée peut contenir ce que la
+personne y a mis : c'est à elle de ne pas y écrire de donnée personnelle. Le
+journal et le fichier des appels ne gardent ni la question ni la réponse.
+
 **Côté ParlIA.** Les réponses brutes et le fichier des appels restent dans
 `resultats/`, sur le poste, hors de Git.
 
@@ -396,6 +444,11 @@ ajoutent le schéma et la question. Disons 1 500 à 2 000 jetons en entrée et
 une dizaine en sortie. Cela fait autour de 0,0003 $ la question, et environ
 0,03 $ pour la mesure de 96 questions. Le chiffre réel est dans le résumé de
 la mesure, à comparer avec la page Usage de la console.
+
+**Pour la commande `repondre`.** Le message envoyé fait de 12 500 à 14 500
+caractères sur les huit questions de l'essai, soit de l'ordre de 4 000 jetons.
+Avec 600 jetons au plus en sortie, une réponse coûte environ 0,001 $. C'est
+une estimation : l'appel réel n'a pas encore été lancé.
 
 ## Accessibilité du document
 

@@ -47,15 +47,20 @@ Sénat. Le script la lit sans jamais la modifier.
 SELECT reference, titre, txtque AS texte, natquecod AS nature,
        datejodepot::date AS date_publication,
        mindepotlib AS ministere_depot, minreplib1 AS ministere_reponse,
-       refquerappelee AS reference_rappelee
+       refquerappelee AS reference_rappelee,
+       COALESCE('Erratum : ' || NULLIF(btrim(txterrrep), '') || E'\n\n', '') || btrim(txtrep)
+           AS texte_reponse,
+       datejorep::date AS date_reponse
 FROM questions.tam_questions
+LEFT JOIN questions.tam_reponses ON tam_reponses.idque = tam_questions.id
 WHERE natquecod = 'QE'
   AND datejodepot >= '2017-01-01'
   AND reference IS NOT NULL
 ORDER BY datejodepot, reference;
 ```
 
-**Ce qu'elle lit.** 8 colonnes sur les 58 de la table du Sénat :
+**Ce qu'elle lit.** 8 colonnes sur les 58 de la table des questions du
+Sénat, et 3 de la table des réponses :
 
 - la référence et le titre de la question ;
 - son texte complet (`txtque`). C'est pour lui que cette source existe : le
@@ -64,7 +69,10 @@ ORDER BY datejodepot, reference;
 - le ministère du dépôt et celui qui a répondu ;
 - la référence de la question rappelée (`refquerappelee`). Elle n'est remplie
   que pour une question de rappel, et sert au nettoyage à écarter ces
-  questions (`docs/collecte-et-nettoyage.md`, « Les questions de rappel »).
+  questions (`docs/collecte-et-nettoyage.md`, « Les questions de rappel ») ;
+- le texte de la réponse du ministre et sa date. Quand le Sénat a publié un
+  erratum, il est placé avant le texte : il corrige la réponse sans la
+  remplacer. La commande `bloc2_service_ia.repondre` s'en sert.
 
 Chaque colonne prend, avec `AS`, le nom qu'elle a dans la table `question` de
 ParlIA. Le script n'a donc rien à renommer. `::date` enlève l'heure, qui vaut
@@ -92,9 +100,11 @@ seule. Le modèle, lui, ne lit pas cette formule d'ouverture
 - `reference IS NOT NULL` : les questions qui ont une référence, parce que
   c'est la clé de la table `question`.
 
-**Pas de jointure.** Tout ce qu'il faut est dans une seule table,
-`tam_questions`. Le lien entre un ministère et son périmètre se fait plus
-tard, dans la base de ParlIA.
+**Une jointure.** `LEFT JOIN` relie chaque question à sa réponse, et garde
+les questions qui n'en ont pas encore. Le 10 décembre 2026, une question
+écrite depuis 2017 a au plus une ligne dans `tam_reponses` : la jointure ne
+double aucune question. Le lien entre un ministère et son périmètre se fait
+plus tard, dans la base de ParlIA.
 
 **Le tri.** Par date, puis par référence. L'ordre est le même à chaque
 collecte.
@@ -179,6 +189,23 @@ valeur de la première collecte.
 colonne que les deux sources remplissent. Quand les deux ont une valeur, c'est
 celle de la dernière collecte qui reste. On lance donc la base du Sénat
 d'abord, puis le fichier CSV, qui est plus récent.
+
+### Ranger une réponse
+
+Fonction `ranger_la_reponse()`, dans `bloc1_donnees/collecte.py`, appelée par
+`charger()` quand la ligne a un texte de réponse.
+
+```sql
+INSERT INTO reponse (reference, date_publication, texte)
+VALUES (%s, %s, %s)
+ON CONFLICT (reference) DO UPDATE
+SET date_publication = EXCLUDED.date_publication,
+    texte = EXCLUDED.texte
+```
+
+La référence de la question est la clé de la réponse. Relancer la collecte
+remplace donc la réponse, sans la copier deux fois. Le fichier CSV n'a pas de
+réponse : il n'y touche pas.
 
 ## 2. L'API de données
 
@@ -281,7 +308,51 @@ disque, et cet ordre change quand une collecte met des lignes à jour. Le
 découpage ne bouge plus (`docs/executions/2026-12-09-base-du-jour.md`), et un
 test sur une vraie base le vérifie (`tests/test_base.py`).
 
-## 4. L'application
+## 4. Le service d'IA : chercher les questions proches
+
+Constante `REQUETE_QUESTIONS_PROCHES`, dans `bloc2_service_ia/repondre.py`.
+
+```sql
+WITH question_tapee AS (
+    SELECT replace(plainto_tsquery('french', %(question)s)::text, ' & ', ' | ')::tsquery
+           AS mots
+)
+SELECT question.reference, question.titre, question.date_publication, question.url,
+       question.texte, reponse.date_publication, reponse.texte,
+       ts_rank(question.recherche, question_tapee.mots, 1) AS score
+FROM question
+JOIN reponse ON reponse.reference = question.reference
+CROSS JOIN question_tapee
+WHERE question.recherche @@ question_tapee.mots
+ORDER BY score DESC, question.reference
+LIMIT %(nombre)s
+```
+
+**Les mots de la question tapée.** `plainto_tsquery('french', …)` ramène
+chaque mot à sa racine et enlève les mots vides de la liste `french` (« de », « la »). Il
+relie les mots par « et » : il faudrait alors une question qui les contienne
+tous, et on ne trouverait presque rien. `replace` change chaque « et » en
+« ou ».
+
+**Les questions candidates.** `@@` garde celles qui partagent au moins un mot.
+La colonne `recherche` est calculée par PostgreSQL à partir du titre et du
+texte (`schema.sql`). `JOIN reponse` ne garde que les questions qui ont une
+réponse.
+
+**Le classement.** `ts_rank` donne un score qui monte avec le nombre de mots
+partagés, et un mot du titre compte dix fois plus qu'un mot du texte. L'option
+1 divise par 1 + le logarithme de la longueur du texte : un long texte ne gagne
+pas seulement parce qu'il a beaucoup de mots. Le code écarte ensuite les
+questions sous le seuil de `configuration.py`.
+
+**L'index.** `question_recherche_idx` (GIN) donne, pour chaque mot, les
+questions qui le contiennent. Il sert quand les mots tapés sont rares : 26 ms
+au lieu de 90 ms. Quand la question contient un mot présent presque partout
+(« les » devient « le », gardé par la configuration `french`), PostgreSQL lit
+plutôt toute la table, de 92 à 216 ms
+(`docs/executions/2026-12-10-recherche-des-questions-proches.md`).
+
+## 5. L'application
 
 Dossier : `bloc3_application/`.
 
@@ -332,5 +403,7 @@ ses dix dernières questions.
 | `ixi_datejodepot` | `questions.tam_questions` (Sénat) | La base du Sénat | Lire les questions depuis 2017 dans l'ordre des dates. Mesuré : aucun gain de temps |
 | `question_pkey` | `question` | La clé primaire | `GET /questions/{reference}`, et `ON CONFLICT (reference)` |
 | `question_date_idx` | `question` | `schema.sql` | `GET /questions`, les plus récentes d'abord |
+| `question_recherche_idx` | `question` | `schema.sql` | La recherche des questions proches (`repondre.py`), quand les mots sont rares |
+| `reponse_pkey` | `reponse` | La clé primaire | `ON CONFLICT (reference)` à la collecte, et la jointure avec `question` |
 | `ministere_nom_key` | `ministere` | `UNIQUE` sur `nom` | `ON CONFLICT (nom)` à la collecte |
 | `utilisateur_email_key` | `utilisateur` | `UNIQUE` sur `email` | La connexion et l'historique |

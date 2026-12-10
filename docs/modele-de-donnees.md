@@ -10,10 +10,10 @@ présente à trois niveaux :
    dans `bloc1_donnees/schema.sql` et `bloc3_application/schema_application.sql`.
    Ces deux fichiers sont écrits en SQL, le langage des bases de données.
 
-Il y a cinq entités, toutes dans la même base PostgreSQL :
+Il y a six entités, toutes dans la même base PostgreSQL :
 
-- les deux premières servent les questions (bloc 1) ;
-- la troisième sert les propositions du service d'IA du marché (bloc 2,
+- les trois premières servent les questions et les réponses des ministres (bloc 1) ;
+- la quatrième sert les propositions du service d'IA du marché (bloc 2,
   `docs/service-ia.md`) ;
 - les deux dernières servent l'application (bloc 3).
 
@@ -44,6 +44,7 @@ Il y a cinq entités, toutes dans la même base PostgreSQL :
 |---|---|---|---|
 | MINISTERE | Un ministère, sous le nom publié par le Sénat | id | nom, perimetre (le périmètre stable, par exemple « Intérieur ») |
 | QUESTION | Une question parlementaire publiée par le Sénat | reference (par exemple SEQ26111083G) | titre, nature, date_publication, url, texte |
+| REPONSE | La réponse publiée par le ministre à une question écrite | reference (celle de la question) | date_publication, texte |
 | PROPOSITION_SERVICE_IA | Le périmètre que le service d'IA propose pour une question écrite sans réponse, et la décision de la personne qui la relit | id | perimetre, modele, version_consigne, propose_le, statut (« à valider », « validée » ou « refusée »), decide_le |
 | UTILISATEUR | Un compte de l'application | id | email, mot_de_passe_hache, role (« utilisateur » ou « administrateur ») |
 | PREDICTION | Une question posée dans l'application, et le premier ministère proposé | id | titre, perimetre_propose, score, cree_le |
@@ -60,6 +61,7 @@ Il y a cinq entités, toutes dans la même base PostgreSQL :
 |---|---|---|---|---|
 | DÉPOSER | QUESTION — MINISTERE | QUESTION : 0,1 | MINISTERE : 0,n | Une question est déposée auprès d'au plus un ministère ; un ministère reçoit zéro ou plusieurs questions |
 | RÉPONDRE | QUESTION — MINISTERE | QUESTION : 0,1 | MINISTERE : 0,n | Une question reçoit sa réponse d'au plus un ministère, parfois un autre que celui du dépôt ; un ministère répond à zéro ou plusieurs questions |
+| RECEVOIR | REPONSE — QUESTION | REPONSE : 1,1 | QUESTION : 0,1 | Une réponse répond à exactement une question ; une question a zéro ou une réponse |
 | CONCERNER | PROPOSITION_SERVICE_IA — QUESTION | PROPOSITION_SERVICE_IA : 1,1 | QUESTION : 0,1 | Une proposition concerne exactement une question ; une question a zéro ou une proposition |
 | POSER | PREDICTION — UTILISATEUR | PREDICTION : 1,1 | UTILISATEUR : 0,n | Une prédiction appartient à exactement un compte ; un compte a posé zéro ou plusieurs questions |
 
@@ -69,6 +71,12 @@ sans réponse n'a pas encore de ministère qui répond. Dans la base d'essai du
 (`docs/executions/2026-12-08-exemples-api.md`). Pour le dépôt, la collecte
 range une case vide comme une valeur absente. Le schéma accepte donc un
 ministère de dépôt vide, même si, dans cet essai, il est toujours rempli.
+
+**Pourquoi « 0,1 » côté QUESTION dans RECEVOIR.** Le 10 décembre 2026, dans
+la base du Sénat, une question écrite depuis 2017 a au plus une réponse : 31 647
+en ont une, 14 975 n'en ont pas encore. Un erratum n'est pas une deuxième
+réponse : le Sénat le range sur la même ligne, et la collecte le place avant
+le texte (`docs/executions/2026-12-10-recherche-des-questions-proches.md`).
 
 **Pourquoi « 1,1 » côté PROPOSITION_SERVICE_IA.** Une proposition n'existe
 pas sans la question qu'elle concerne.
@@ -136,6 +144,11 @@ un périmètre, pas un ministère. Le périmètre est donc gardé en texte, comm
 dans PREDICTION. La personne qui décide n'est pas gardée non plus :
 seulement la décision et sa date.
 
+**La réponse est une table à part, pas une colonne de QUESTION.** Un tiers
+des questions n'a pas encore de réponse, et une réponse a sa propre date. La
+table `question` reste ainsi celle que lisent l'API de données et le modèle,
+et la table `reponse` ne sert qu'à la commande `repondre`.
+
 **L'auteur de la question n'est pas une entité.** Le projet ne le collecte
 pas (`docs/rgpd.md`).
 
@@ -148,6 +161,9 @@ pas (`docs/rgpd.md`).
   étrangère dans la table de ce côté. DÉPOSER et RÉPONDRE deviennent donc
   deux clés étrangères dans QUESTION. POSER devient une clé étrangère dans
   PREDICTION.
+- RECEVOIR a « 1,1 » côté REPONSE et « 0,1 » côté QUESTION. La clé étrangère
+  va dans REPONSE. Comme une question a au plus une réponse, la référence de
+  la question sert aussi de clé primaire à la réponse.
 - « 1,1 » rend la clé étrangère obligatoire. « 0,1 » la laisse vide si
   besoin.
 - CONCERNER a « 1,1 » d'un côté et « 0,1 » de l'autre. La clé étrangère va
@@ -162,6 +178,8 @@ par `#`.
 - **QUESTION** (<u>reference</u>, titre, nature, date_publication, #ministere_depot_id, #ministere_reponse_id, url, texte)
   - `ministere_depot_id` renvoie à MINISTERE.id (DÉPOSER), facultative
   - `ministere_reponse_id` renvoie à MINISTERE.id (RÉPONDRE), facultative
+- **REPONSE** (<u>#reference</u>, date_publication, texte)
+  - `reference` renvoie à QUESTION.reference (RECEVOIR), obligatoire, et clé primaire
 - **PROPOSITION_SERVICE_IA** (<u>id</u>, #reference, perimetre, modele, version_consigne, propose_le, statut, decide_le)
   - `reference` renvoie à QUESTION.reference (CONCERNER), obligatoire et unique
 - **UTILISATEUR** (<u>id</u>, email, mot_de_passe_hache, role)
@@ -188,6 +206,10 @@ Ce que PostgreSQL crée, vérifié contre les deux fichiers SQL le 8 décembre
 | question | ministere_reponse_id | INTEGER | clé étrangère vers `ministere (id)`, facultative |
 | question | url | TEXT | facultatif |
 | question | texte | TEXT | facultatif ; vide pour les questions venues du seul fichier CSV |
+| question | recherche | TSVECTOR | calculée par PostgreSQL (`GENERATED ALWAYS AS … STORED`) : les mots du titre (poids A) et du texte (poids D) sous leur forme racine ; index GIN `question_recherche_idx` |
+| reponse | reference | TEXT | clé primaire ; clé étrangère vers `question (reference)` |
+| reponse | date_publication | DATE | facultatif ; la date de la réponse au Journal officiel |
+| reponse | texte | TEXT | obligatoire ; précédé de l'erratum s'il y en a un |
 | proposition_service_ia | id | SERIAL | clé primaire |
 | proposition_service_ia | reference | TEXT | obligatoire, unique ; clé étrangère vers `question (reference)` |
 | proposition_service_ia | perimetre | TEXT | obligatoire ; un des 24 périmètres de `perimetres.csv` |
@@ -197,13 +219,15 @@ Ce que PostgreSQL crée, vérifié contre les deux fichiers SQL le 8 décembre
 | proposition_service_ia | statut | TEXT | obligatoire ; `'à valider'` par défaut ; `CHECK` : « à valider », « validée » ou « refusée » |
 | proposition_service_ia | decide_le | TIMESTAMPTZ | facultatif ; vide tant que personne n'a décidé |
 
-**L'index.** `question_date_idx` (`date_publication DESC NULLS LAST`)
+**Les index.** `question_date_idx` (`date_publication DESC NULLS LAST`)
 accélère la liste des questions les plus récentes (`docs/requetes-sql.md`).
+`question_recherche_idx` (GIN sur `recherche`) sert la recherche des questions
+proches de `bloc2_service_ia/repondre.py` quand les mots cherchés sont rares.
 
-**Une question avec une proposition ne s'efface pas seule.** La clé étrangère
-de `proposition_service_ia` n'a pas de `ON DELETE CASCADE`. PostgreSQL refuse
-donc d'effacer une question qui a une proposition, tant que la proposition
-n'est pas effacée d'abord (`docs/rgpd.md`, procédure 5 ; essai dans
+**Une question avec une proposition ou une réponse ne s'efface pas seule.**
+Les clés étrangères de `proposition_service_ia` et de `reponse` n'ont pas de
+`ON DELETE CASCADE`. PostgreSQL refuse donc d'effacer une question qui a une
+proposition ou une réponse, tant qu'elles ne sont pas effacées d'abord (`docs/rgpd.md`, procédure 5 ; essai dans
 `docs/executions/2026-12-08-corrections-bloc1.md`).
 
 **La liste des 24 périmètres n'est pas une contrainte de la base.** C'est le

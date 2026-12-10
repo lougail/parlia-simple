@@ -1,7 +1,9 @@
 """Bloc 2 — Appeler le service d'IA de Mistral pour une question, et lire sa réponse.
 
-Une seule fonction sert aux commandes : proposer_un_perimetre(titre, texte).
-Elle prépare la question, l'envoie avec la clé, et rend une Reponse.
+Deux fonctions servent aux commandes. proposer_un_perimetre(titre, texte)
+prépare la question, l'envoie avec la clé, et rend une Reponse dont le
+périmètre est lu dans un JSON. demander_un_texte(consigne, message) sert à
+repondre.py : elle envoie un message déjà préparé, et rend une Reponse en texte.
 
 Ce qui part chez Mistral : le titre et le texte de la question, publics, sans la
 formule d'ouverture ni le nom de l'auteur : le périmètre dépend de ce que dit la
@@ -62,6 +64,7 @@ class Reponse:
     « hors liste » quand c'est un autre mot, « refus » quand on ne lit aucun
     périmètre. Seule une étiquette remplit le champ périmètre. Le statut
     « erreur » ne sert qu'au fichier des appels, pour un appel sans réponse.
+    Pour une réponse en texte (demander_un_texte), il vaut « réponse » ou « vide ».
     """
 
     statut: str
@@ -217,15 +220,21 @@ def classer(contenu: str, perimetres: list[str]) -> tuple[str, str | None]:
     return "hors liste", None
 
 
-def lire_la_reponse(donnees: dict, duree: float, perimetres: list[str]) -> Reponse:
-    """Transforme le JSON rendu par Mistral en Reponse."""
-    usage = donnees.get("usage") or {}
+def lire_le_contenu(donnees: dict) -> str:
+    """Le texte écrit par le service, dans le premier choix de la réponse ; vide s'il manque."""
     choix = (donnees.get("choices") or [{}])[0]
-    if not isinstance(choix, dict):  # une forme inattendue : on ne lit aucun périmètre
+    if not isinstance(choix, dict):  # une forme inattendue : on ne lit aucun texte
         choix = {}
     contenu = (choix.get("message") or {}).get("content") or ""
     if not isinstance(contenu, str):  # une liste de morceaux : on la garde telle quelle
         contenu = json.dumps(contenu, ensure_ascii=False)
+    return contenu
+
+
+def lire_la_reponse(donnees: dict, duree: float, perimetres: list[str]) -> Reponse:
+    """Transforme le JSON rendu par Mistral en Reponse."""
+    usage = donnees.get("usage") or {}
+    contenu = lire_le_contenu(donnees)
     statut, perimetre = classer(contenu, perimetres)
     return Reponse(
         statut=statut,
@@ -238,7 +247,9 @@ def lire_la_reponse(donnees: dict, duree: float, perimetres: list[str]) -> Repon
     )
 
 
-def noter_l_appel(commande: str, reponse: Reponse) -> None:
+def noter_l_appel(
+    commande: str, reponse: Reponse, version_consigne: str = configuration.VERSION_CONSIGNE
+) -> None:
     """Journalise un appel : une ligne dans le journal, une ligne dans le fichier des appels.
 
     Jamais le texte de la question, ni la clé.
@@ -258,7 +269,7 @@ def noter_l_appel(commande: str, reponse: Reponse) -> None:
         "commande": commande,
         "adresse": configuration.ADRESSE,
         "modele": configuration.MODELE,
-        "consigne": configuration.VERSION_CONSIGNE,
+        "consigne": version_consigne,
         "statut": reponse.statut,
         "duree_s": reponse.duree,
         "jetons_entree": reponse.jetons_entree,
@@ -275,29 +286,78 @@ def noter_l_appel(commande: str, reponse: Reponse) -> None:
         ecrivain.writerow(ligne)
 
 
+def appeler(corps: dict, commande: str, version_consigne: str) -> tuple[dict, float]:
+    """Envoie la requête avec la clé, et rend le JSON de la réponse et la durée.
+
+    Un appel en échec laisse aussi sa ligne dans le fichier des appels, puis l'erreur repart.
+    """
+    cle = os.environ.get("MISTRAL_API_KEY", "")
+    if not cle:
+        raise ServiceInutilisable("La variable MISTRAL_API_KEY est vide : voir docs/service-ia.md")
+    debut = time.perf_counter()
+    try:
+        reponse_http, duree = envoyer(corps, cle)
+        return lire_le_json(reponse_http), duree
+    except ErreurServiceIA:
+        duree_de_l_echec = round(time.perf_counter() - debut, 3)
+        echec = Reponse("erreur", None, "", 0, 0, duree_de_l_echec, "")
+        noter_l_appel(commande, echec, version_consigne)
+        raise
+
+
 def proposer_un_perimetre(titre: str, texte: str | None, commande: str = "essai") -> Reponse:
     """Demande au service un périmètre pour une question, et journalise l'appel.
 
     commande dit qui appelle (« mesurer », « etiqueter ») : elle va dans le fichier des appels.
     """
-    cle = os.environ.get("MISTRAL_API_KEY", "")
-    if not cle:
-        raise ServiceInutilisable("La variable MISTRAL_API_KEY est vide : voir docs/service-ia.md")
     perimetres = configuration.lire_les_perimetres()
     corps = construire_la_requete(
         preparer_le_message(titre, texte), configuration.lire_la_consigne(), perimetres
     )
-    debut = time.perf_counter()
-    try:
-        reponse_http, duree = envoyer(corps, cle)
-        donnees = lire_le_json(reponse_http)
-    except ErreurServiceIA:
-        # Un appel en échec laisse aussi sa ligne dans le fichier des appels.
-        duree_de_l_echec = round(time.perf_counter() - debut, 3)
-        noter_l_appel(commande, Reponse("erreur", None, "", 0, 0, duree_de_l_echec, ""))
-        raise
+    donnees, duree = appeler(corps, commande, configuration.VERSION_CONSIGNE)
     reponse = lire_la_reponse(donnees, duree, perimetres)
     noter_l_appel(commande, reponse)
+    return reponse
+
+
+def demander_un_texte(
+    consigne: str, message: str, version_consigne: str, commande: str = "repondre"
+) -> Reponse:
+    """Demande au service une réponse en texte libre, et journalise l'appel.
+
+    Mêmes réglages que pour un périmètre (modèle, température 0, sans réflexion),
+    mais sans schéma JSON : le service écrit des phrases. Le statut vaut
+    « réponse » quand il a écrit quelque chose, « vide » sinon.
+    """
+    corps = {
+        "model": configuration.MODELE,
+        "temperature": configuration.TEMPERATURE,
+        "reasoning_effort": configuration.REFLEXION,
+        "max_tokens": configuration.JETONS_MAX_POUR_UNE_REPONSE,
+        "messages": [
+            {"role": "system", "content": consigne},
+            {"role": "user", "content": message},
+        ],
+    }
+    donnees, duree = appeler(corps, commande, version_consigne)
+    usage = donnees.get("usage") or {}
+    contenu = lire_le_contenu(donnees).strip()
+    choix = (donnees.get("choices") or [{}])[0]
+    if isinstance(choix, dict) and choix.get("finish_reason") == "length":
+        # La limite de jetons a coupé la réponse : elle peut finir sans ses références.
+        log.warning(
+            "Service d'IA : réponse coupée à %s jetons", configuration.JETONS_MAX_POUR_UNE_REPONSE
+        )
+    reponse = Reponse(
+        statut="réponse" if contenu else "vide",
+        perimetre=None,
+        brut=contenu,
+        jetons_entree=int(usage.get("prompt_tokens") or 0),
+        jetons_sortie=int(usage.get("completion_tokens") or 0),
+        duree=round(duree, 3),
+        identifiant=str(donnees.get("id") or ""),
+    )
+    noter_l_appel(commande, reponse, version_consigne)
     return reponse
 
 

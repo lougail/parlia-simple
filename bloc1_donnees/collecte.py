@@ -18,6 +18,7 @@ risque : une question déjà en base est mise à jour, jamais copiée deux fois.
 import io
 import logging
 import sys
+from datetime import date
 from pathlib import Path
 
 import pandas as pd
@@ -92,8 +93,16 @@ def nettoyer_les_lignes(tableau: pd.DataFrame) -> pd.DataFrame:
       raison d'être ;
     - une référence en double ne garde que sa première ligne.
     """
-    for colonne in ["titre", "texte", "ministere_depot", "ministere_reponse", "reference_rappelee"]:
-        if colonne in tableau.columns:  # le fichier CSV n'a pas de texte
+    colonnes_de_texte = [
+        "titre",
+        "texte",
+        "ministere_depot",
+        "ministere_reponse",
+        "reference_rappelee",
+        "texte_reponse",
+    ]
+    for colonne in colonnes_de_texte:
+        if colonne in tableau.columns:  # le fichier CSV n'a ni texte ni réponse
             tableau[colonne] = tableau[colonne].str.strip()
     tableau = tableau.replace({"": None})
     tableau = tableau.dropna(subset=["reference", "titre"])
@@ -145,6 +154,29 @@ def ministeres_inconnus(tableau: pd.DataFrame, perimetres: dict[str, str]) -> li
     return sorted(nom for nom in noms if nom not in perimetres)
 
 
+def ranger_la_reponse(
+    conn: psycopg.Connection, reference: str, date_reponse: date | None, texte: str
+) -> None:
+    """Range la réponse du ministre à une question, ou la met à jour si elle est déjà là.
+
+    Une question écrite depuis 2017 a au plus une réponse (mesuré le 10 décembre
+    2026 sur la base du Sénat) : la référence de la question est aussi la clé de
+    la réponse. Relancer la collecte ne crée donc pas de doublon (ON CONFLICT).
+    Comme pour les questions, une date vide n'efface pas une date déjà là.
+    """
+    conn.execute(
+        """
+        INSERT INTO reponse (reference, date_publication, texte)
+        VALUES (%s, %s, %s)
+        ON CONFLICT (reference) DO UPDATE
+        SET date_publication = COALESCE(EXCLUDED.date_publication,
+                                        reponse.date_publication),
+            texte = EXCLUDED.texte
+        """,
+        (reference, date_reponse, texte),
+    )
+
+
 def charger(tableau: pd.DataFrame) -> int:
     """Étape 4 : ranger chaque question dans la base. Rend le nombre de questions.
 
@@ -155,7 +187,8 @@ def charger(tableau: pd.DataFrame) -> int:
     n'efface jamais une valeur déjà là (COALESCE). Le fichier CSV, qui n'a pas
     de texte, n'efface donc pas celui venu de la base du Sénat. La base du
     Sénat, qui n'a ni l'adresse ni une réponse arrivée après sa copie, ne les
-    efface pas non plus.
+    efface pas non plus. Quand la base du Sénat donne le texte de la réponse,
+    il va dans la table reponse (ranger_la_reponse).
     """
     perimetres = lire_les_perimetres()
     with connexion() as conn:
@@ -184,6 +217,10 @@ def charger(tableau: pd.DataFrame) -> int:
                     ligne.get("texte"),  # le fichier CSV ne donne pas le texte
                 ),
             )
+            if ligne.get("texte_reponse"):  # seule la base du Sénat donne la réponse
+                ranger_la_reponse(
+                    conn, ligne["reference"], ligne.get("date_reponse"), ligne["texte_reponse"]
+                )
     inconnus = ministeres_inconnus(tableau, perimetres)
     if inconnus:
         # Incident du remaniement (ticket #4) : avant, ces noms passaient en silence.
