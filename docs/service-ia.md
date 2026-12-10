@@ -20,6 +20,7 @@ citées ici ont été lues le 8 décembre 2026.
 | Clé d'API | Un code secret qui prouve que l'appel vient d'un compte autorisé |
 | Consigne, ou prompt | Le texte d'instructions envoyé au service avec chaque question |
 | Jeton, ou token | Un morceau de mot. Le service compte en jetons ce qu'il lit et ce qu'il écrit, et le prix se calcule en jetons |
+| Embedding, ou vecteur | Une liste de nombres qui représente le sens d'un texte. Deux textes de sens proche ont des vecteurs proches |
 | Inférence | Le calcul par lequel le modèle produit sa réponse |
 | JSON | JavaScript Object Notation, un format de texte structuré qu'un programme lit sans deviner |
 | Schéma JSON | La forme imposée à la réponse : quels champs, et quelles valeurs permises |
@@ -240,33 +241,62 @@ uv run --env-file .env python -m bloc2_service_ia.repondre "Que fait l'État con
 ```
 
 La commande cherche d'abord dans la base les cinq questions écrites les plus
-proches, parmi celles qui ont reçu une réponse. Elle utilise la recherche en
-texte intégral de PostgreSQL, en français : chaque mot est ramené à sa racine,
-et une question est d'autant mieux classée qu'elle partage de mots avec celle
-qu'on a tapée, surtout dans son titre. Si aucune n'est assez proche, la
-commande répond qu'elle ne sait pas, et Mistral n'est pas appelé. Sinon, elle
-envoie à Mistral la question tapée et un extrait de chaque question trouvée,
-avec la réponse du ministre. La consigne (`consigne-reponse-v1.txt`) lui
-demande de répondre seulement à partir de ces extraits, et de citer la
-référence de chaque question qu'il utilise. La commande affiche sa réponse,
-puis la liste des sources, avec la date et, quand on la connaît, l'adresse de
-la page du Sénat. Chaque phrase peut ainsi se vérifier.
+proches par le sens, parmi celles qui ont reçu une réponse. Si aucune n'est
+assez proche, elle répond qu'elle ne sait pas. Sinon, elle envoie à Mistral
+la question tapée et un extrait de chaque question trouvée, avec la réponse du
+ministre. La consigne (`consigne-reponse-v1.txt`) lui demande de répondre
+seulement à partir de ces extraits, et de citer la référence de chaque
+question qu'il utilise. La commande affiche sa réponse, puis la liste des
+sources, avec leurs dates et, quand on la connaît, l'adresse de la page du
+Sénat. Chaque phrase peut ainsi se vérifier.
+
+**Pourquoi une recherche par le sens.** La première version cherchait par les
+mots, avec la recherche en texte intégral de PostgreSQL. Sur douze questions
+d'essai, elle trouvait souvent la bonne question, mais pas pour « Fermeture
+des maternités en zone rurale » : elle rendait cinq fermetures de classes en
+zone rurale, parce qu'elle ne sait pas qu'un mot rare compte plus qu'un mot
+courant (`docs/executions/2026-12-10-recherche-des-questions-proches.md`).
+Mistral a alors répondu, à juste titre, que les extraits ne répondaient pas.
+La recherche cherche maintenant par le sens, avec des embeddings.
+
+**Les embeddings.** Mistral sait transformer un texte en vecteur, une liste de
+1 024 nombres (le modèle `mistral-embed-2312`). Deux textes de sens proche
+ont des vecteurs proches, même s'ils n'ont aucun mot en commun. Une commande
+calcule une fois le vecteur de chaque question qui a une réponse, à partir de
+son titre et du début de son texte, et le range dans la table
+`embedding_question` :
+
+```bash
+uv run --env-file .env python -m bloc2_service_ia.calculer_les_embeddings --nombre 100
+uv run --env-file .env python -m bloc2_service_ia.calculer_les_embeddings
+```
+
+La première ligne fait un premier passage court, sur cent questions. La
+seconde calcule tout le reste. Elle envoie les questions par lots de seize,
+et range chaque lot aussitôt : si elle s'arrête en route, la relancer reprend
+là où elle s'était arrêtée. Après une nouvelle collecte, elle ne calcule que
+les questions nouvelles.
+
+**La recherche.** Pour une question tapée, `repondre` demande à Mistral son
+vecteur, puis lit tous les vecteurs de la base dans un tableau numpy. Les
+vecteurs ont tous une longueur de 1 : la similarité de deux questions est
+alors le produit de leurs vecteurs, entre -1 et 1. Un seul produit
+matrice-vecteur donne la similarité de la question tapée avec chacune des
+31 647 questions, et on garde les cinq plus grandes. Sur la base de l'essai,
+avec de faux vecteurs, la lecture prend de 0,5 à 0,8 seconde, le calcul
+moins de 12 millisecondes (`docs/executions/2026-12-10-recherche-par-embeddings.md`).
+Le journal écrit la similarité de chaque source trouvée, sans le texte de la
+question : c'est ce qui sert à régler le seuil.
 
 Les réglages sont dans `configuration.py`, avec leur raison : cinq sources, un
-seuil de proximité de 0,04, des extraits coupés à 1 500 caractères, 600 jetons
-au plus pour la réponse, la température à 0. Une réponse coupée par la limite
-de jetons est signalée dans le journal. Le seuil a été choisi sur douze
-questions, dont quatre hors sujet, toutes écartées
-(`docs/executions/2026-12-10-recherche-des-questions-proches.md`). Il n'y a
-ni conversation ni mémoire : une question, une réponse.
+seuil de similarité, des extraits coupés à 1 500 caractères, 600 jetons au
+plus pour la réponse, la température à 0. Une réponse coupée par la limite de
+jetons est signalée dans le journal. Le seuil est à 0 tant qu'il n'a pas été
+mesuré sur de vrais vecteurs. Il n'y a ni conversation ni mémoire : une
+question, une réponse.
 
-La recherche a ses limites. Elle compte les mots partagés sans savoir qu'un
-mot rare pèse plus qu'un mot courant. Pour « Fermeture des maternités en zone
-rurale », elle trouve d'abord des fermetures de classes en zone rurale. La
-consigne demande alors à Mistral de dire que les extraits ne répondent pas,
-ce qui reste à vérifier sur le vrai service, et les sources affichées
-permettent de le voir. Une même réponse de ministre sert parfois à plusieurs
-questions, jusqu'à 56 : deux sources peuvent alors porter le même texte.
+Une même réponse de ministre sert parfois à plusieurs questions, jusqu'à 56 :
+deux sources peuvent alors porter le même texte.
 
 ## Le test
 
@@ -379,7 +409,8 @@ Source : [Usage and rate limits sur docs.mistral.ai](https://docs.mistral.ai/adm
 | `bloc2_modele/entrainer.py` | la recette du modèle maison, réutilisée par la mesure pour la comparaison |
 | La base PostgreSQL : tables `question` et `ministere` | les questions à étiqueter, et la bonne réponse pour la mesure |
 | La table `proposition_service_ia` (`bloc1_donnees/schema.sql`) | les propositions et les décisions |
-| La table `reponse` et la colonne `question.recherche` (`bloc1_donnees/schema.sql`) | les réponses des ministres, et la recherche des questions proches pour `repondre` |
+| Les tables `reponse` et `embedding_question` (`bloc1_donnees/schema.sql`) | les réponses des ministres, et le vecteur de chaque question répondue pour `repondre` |
+| `numpy` | la lecture des vecteurs et leur produit ; déjà installée avec `pandas` et `scikit-learn`, maintenant déclarée |
 | `requests`, `pandas`, `scikit-learn`, `psycopg` | l'appel au service (protocole HTTP, celui du web), le tirage, les scores, la base ; déjà utilisées par le projet |
 | Le fichier `.env` | la clé `MISTRAL_API_KEY` et l'adresse de la base |
 
@@ -418,8 +449,15 @@ personnes citées dans le texte restent.
   que ses données servent à entraîner les modèles de Mistral. C'est le but de
   l'étape 2 de l'installation.
 
+**Pour le calcul des vecteurs.** Partent chez Mistral le titre et le début du
+texte de chaque question qui a une réponse, coupés à 1 500 caractères, sans
+la formule d'ouverture ni le nom de l'auteur quand ils sont reconnus. Jamais
+la référence, la date ni la réponse du ministre. Une fois pour toutes, puis
+pour les questions nouvelles.
+
 **Pour la commande `repondre`.** Partent chez Mistral la question tapée par
-la personne, et pour chacune des cinq sources au plus sa référence, sa date,
+la personne, une première fois seule pour calculer son vecteur, puis avec
+les extraits : pour chacune des cinq sources au plus sa référence, sa date,
 son titre, le début de son texte sans la formule d'ouverture ni le nom de
 l'auteur, et le début de la réponse du ministre. La référence part cette fois,
 parce que Mistral doit la citer. La question tapée peut contenir ce que la
@@ -447,8 +485,16 @@ la mesure, à comparer avec la page Usage de la console.
 
 **Pour la commande `repondre`.** Le message envoyé fait de 12 500 à 14 500
 caractères sur les huit questions de l'essai, soit de l'ordre de 4 000 jetons.
-Avec 600 jetons au plus en sortie, une réponse coûte environ 0,001 $. C'est
-une estimation : l'appel réel n'a pas encore été lancé.
+Avec 600 jetons au plus en sortie, une réponse coûte environ 0,001 $. Le
+vecteur de la question tapée ne coûte presque rien.
+
+**Pour le calcul des vecteurs.** Mistral Embed coûte 0,10 $ par million de
+jetons ([fiche du modèle sur docs.mistral.ai](https://docs.mistral.ai/models/mistral-embed-23-12)),
+0,11 $ par le point d'accès européen. Les 31 647 textes de l'essai font
+40,5 millions de caractères. À trois ou quatre caractères par jeton, cela
+fait de 10 à 13,5 millions de jetons, soit de 1,10 $ à 1,50 $ pour tout
+calculer, une fois. C'est une estimation : les jetons réels sont dans le
+fichier des appels.
 
 ## Accessibilité du document
 
