@@ -288,3 +288,30 @@ $ grep -c -F -e "$ADMIN_MDP" -e "$UTIL_MDP" -e "$NOUVEAU_MDP" $J/application.log
 
 Fin : 2026-12-10 09:19:28
 
+## 11 · Les contrôles et la suite de tests
+
+Lancés sur la branche, après la relecture, contre une base jetable neuve
+(le même conteneur `essai-roles`, recréé vide). Les quatre lignes de
+couverture de `bloc3_application` sont gardées, avec le total. Les
+avertissements de pytest sont masqués (`-p no:warnings`).
+
+```text
+$ uv run ruff check . && uv run ruff format --check .
+All checks passed!
+89 files already formatted
+
+$ uv run bandit -q -r commun bloc1_donnees bloc2_modele bloc2_service_ia bloc3_application; echo "code de sortie : $?"
+code de sortie : 0
+
+$ uv run pytest -q -m "not integration"   (sans DATABASE_URL)
+393 passed, 32 deselected in 17.87s
+
+$ DATABASE_URL=... uv run pytest -q --cov --cov-fail-under=80
+bloc3_application/__init__.py                   0      0   100%
+bloc3_application/app.py                      165      0   100%
+bloc3_application/comptes.py                   87      1    99%
+bloc3_application/tri_des_donnees.py           28      1    96%
+TOTAL                                        1285     26    98%
+Required test coverage of 80% reached. Total coverage: 97.98%
+425 passed in 25.07s
+```

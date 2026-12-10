@@ -215,10 +215,12 @@ API, elles, n'ont toujours aucune fonction d'administration.
   avant elle (`comptes.py`, `verifier_le_role`).
 - Il reste toujours un administrateur. Le dernier ne peut ni perdre son rôle
   ni être supprimé, et un administrateur ne peut pas supprimer son propre
-  compte (`comptes.py`, lignes 126 à 162). Les lignes des administrateurs
-  sont verrouillées (`FOR UPDATE`, ligne 121) le temps du changement : deux
+  compte (`comptes.py`, lignes 132 à 168). Les lignes des administrateurs
+  sont verrouillées (`FOR UPDATE`, ligne 127) le temps du changement : deux
   administrateurs qui se retirent leur rôle au même instant ne laissent pas
-  l'application sans administrateur.
+  l'application sans administrateur. Le second attend que le premier ait
+  fini (`tests/test_comptes_base.py`,
+  `test_deux_changements_en_meme_temps_attendent_l_un_l_autre`).
 - Le premier administrateur naît au terminal :
   `python -m bloc3_application.comptes <email> --admin`. Il n'y a pas
   d'inscription libre.
@@ -232,8 +234,17 @@ dernier administrateur garde son rôle (400 et un message) (essai des rôles,
 sections 3 à 8). Et `tests/test_administration.py`,
 `test_un_utilisateur_recoit_403_sur_chaque_route`.
 
-**La limite.** La suppression d'un compte se fait sans demande de
-confirmation : un clic suffit, et elle ne se défait pas.
+**Les limites.**
+
+- La suppression d'un compte se fait sans demande de confirmation : un clic
+  suffit, et elle ne se défait pas.
+- FastAPI lit le formulaire avant le contrôle du rôle. Un formulaire
+  incomplet, ou un numéro de compte qui n'est pas un nombre, reçoit donc 422,
+  même d'un utilisateur ou d'une personne non connectée. Rien n'est changé ni
+  montré.
+- Le rôle est vérifié, puis l'action est faite, dans deux connexions à la
+  base. Un administrateur retiré pendant que sa requête est en cours peut
+  finir cette requête-là, pas la suivante.
 
 ### API6 · Détournement d'un parcours métier (Unrestricted Access to Sensitive Business Flows)
 
@@ -407,8 +418,8 @@ version majeure (`@v4`), pas à un commit précis.
 faible ou absent.
 
 **Ce qui est fait.** Les mots de passe sont hachés avec bcrypt, avec un sel
-au hasard (`bloc3_application/comptes.py`, lignes 37 à 43). Ils font
-12 caractères au moins à la création (ligne 32). Les jetons sont signés en
+au hasard (`bloc3_application/comptes.py`, lignes 39 à 45). Ils font
+12 caractères au moins à la création (ligne 33). Les jetons sont signés en
 HS256 avec un secret lu dans l'environnement.
 
 **La preuve.** Les empreintes en base commencent par `$2b$12$`, la marque de
@@ -455,9 +466,9 @@ en apprenant quels comptes existent.
 **Ce qui est fait.** L'application donne le même message, « Email ou mot de
 passe incorrect », que l'email existe ou non (`app.py`, ligne 173). Quand
 l'email est inconnu, bcrypt vérifie quand même le mot de passe contre une
-empreinte factice (`comptes.py`, ligne 49, et `app.py`, lignes 166 à 168). Le
+empreinte factice (`comptes.py`, ligne 51, et `app.py`, lignes 166 à 168). Le
 temps de réponse ne trahit donc pas un compte. Un mot de passe de plus de
-72 octets est refusé sans planter (`comptes.py`, lignes 54 et 55). La session
+72 octets est refusé sans planter (`comptes.py`, lignes 56 et 57). La session
 dure 30 minutes.
 
 **Le blocage.** Après cinq échecs d'affilée pour un même email, depuis une
@@ -514,7 +525,7 @@ passe, ni jeton. Ces évènements sont notés :
 - l'administration refusée à un compte qui n'est pas administrateur
   (`app.py`, lignes 268 à 270) ;
 - un compte créé, un rôle changé, un compte supprimé (`comptes.py`, lignes
-  87, 142 et 162) ;
+  93, 148 et 168) ;
 - le début d'un blocage (`commun/blocage.py`, lignes 115 à 119) ;
 - un refus quand la mémoire du blocage est pleine (ligne 100) ;
 - une base injoignable.
@@ -549,7 +560,8 @@ qu'il pourrait contenir l'adresse de la base (`api_donnees.py`, lignes 87 à
 lignes 100 à 102). Une API du modèle en panne donne un message à la personne
 (`app.py`, lignes 240 à 243). Une entrée invalide donne 422. Sur la page
 d'administration, un email déjà pris, un mot de passe trop court ou trop
-long, un rôle inconnu donnent 400 et un message ; un compte introuvable, 404
+long (254 caractères au plus pour l'email), un rôle inconnu donnent 400 et
+un message ; un compte introuvable, 404
 et un message ; jamais une erreur 500 (essai des rôles, sections 6 à 9).
 
 **La preuve.** La base est mise en pause. L'API de données répond 503 « La

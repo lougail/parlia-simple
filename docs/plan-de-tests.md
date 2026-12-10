@@ -5,10 +5,10 @@ ce qu'il vise, ce qu'il couvre et comment il s'y prend. Elle dit ensuite
 comment installer l'environnement de test, lancer les tests, calculer la
 couverture, et lire le résultat d'un passage.
 
-Le dernier passage complet date du 10 décembre 2026 : 419 tests réussis,
+Le dernier passage complet date du 10 décembre 2026 : 425 tests réussis,
 aucun échec, 98 % du code couvert
 (`docs/executions/2026-12-10-roles-et-administration.md`, section 11). Sans
-base, 388 tests réussissent et les 31 tests d'intégration sont sautés.
+base, 393 tests réussissent et les 32 tests d'intégration sont sautés.
 
 ## Les mots utilisés dans cette page
 
@@ -51,7 +51,7 @@ si `DATABASE_URL` est donnée. Sans elle, pytest les saute.
 
 | Fichier | Ce qu'il vise | Périmètre | Stratégie | Tests |
 |---|---|---|---|---:|
-| `tests/test_administration.py` | Les rôles et la page d'administration | Les quatre routes de l'administration : non connecté (303), utilisateur (403), administrateur (200) ; créer, changer le rôle, supprimer, avec leurs refus (400, 404, 422) ; le rôle lu à chaque requête ; le lien du menu ; la base en panne (503) ; les règles de `comptes.py` vérifiées avant d'ouvrir la base ; la commande avec et sans `--admin` | Simulé : la base est remplacée | 42 |
+| `tests/test_administration.py` | Les rôles et la page d'administration | Les quatre routes de l'administration : non connecté (303), utilisateur (403), administrateur (200) ; créer, changer le rôle, supprimer, avec leurs refus (400, 404, 422) ; le rôle lu à chaque requête ; le lien du menu ; la base en panne (503) ; les règles de `comptes.py` vérifiées avant d'ouvrir la base ; la commande avec et sans `--admin` | Simulé : la base est remplacée | 47 |
 | `tests/test_api_donnees.py` | L'API de données | Ses routes : `/sante`, `/questions` (avec `limite` et `decalage`), `/questions/{reference}`, `/metrics` ; 401, 404, 422 | Simulé : la lecture en base est remplacée | 14 |
 | `tests/test_application.py` | L'application web et les comptes | Connexion, blocage après cinq échecs, cookie, déconnexion, accueil, question posée, historique, erreurs ; hachage bcrypt | Simulé : la base et l'API du modèle sont remplacées | 35 |
 | `tests/test_base.py` | Le SQL sur une vraie base | Collecte puis relecture par l'API, rattachement des ministères, troisième source, comptes et historique, tri RGPD | Intégration | 15 |
@@ -61,7 +61,7 @@ si `DATABASE_URL` est donnée. Sans elle, pytest les saute.
 | `tests/test_client_api_modele.py` | L'appel de l'application à l'API du modèle | `POST /token` puis `POST /predire`, avec le jeton ; réseau en panne ; mauvais mot de passe ; vingt jetons de suite pendant qu'un intrus se bloque | Simulé : les appels HTTP sont remplacés | 5 |
 | `tests/test_collecte.py` | La collecte du fichier CSV | L'API de data.gouv.fr, le téléchargement, le nettoyage (dont les questions de rappel écartées), les périmètres | Simulé : le réseau est remplacé | 13 |
 | `tests/test_collecte_base_senat.py` | La troisième source | La requête (sans l'auteur ni les rappels), la lecture par lots, la lecture seule, les erreurs | Simulé : les connexions sont remplacées | 12 |
-| `tests/test_comptes_base.py` | Les rôles sur une vraie base | La colonne `role` ajoutée sans rien effacer, le schéma rejoué, le `CHECK`, l'email en double, le changement de rôle, la suppression avec l'historique, le dernier administrateur, le journal sans email | Intégration | 13 |
+| `tests/test_comptes_base.py` | Les rôles sur une vraie base | La colonne `role` ajoutée sans rien effacer, le schéma rejoué, le `CHECK`, l'email en double, le changement de rôle, la suppression avec l'historique, le dernier administrateur, deux changements au même instant, le journal sans email | Intégration | 14 |
 | `tests/test_mettre_a_jour_base_senat.py` | La mise à jour de la base du Sénat | Téléchargement (réseau en panne, 404), archive sans `questions.sql`, abîmée ou tronquée, restauration ratée, table vide ou absente, ordre des étapes, effacement de la copie et des fichiers même en cas d'erreur, base du projet refusée comme copie, code de sortie 1 | Simulé : le réseau, `docker compose` et les connexions sont remplacés | 34 |
 | `tests/test_journaux.py` | Les journaux des trois services | Ce qu'ils écrivent, et jamais un titre, un email ou un nom essayé ; les connexions refusées et les blocages | Simulé | 9 |
 | `tests/test_modele.py` | Le modèle et son API | Entraînement, scores, `/predire`, `/token` et son blocage, `/sante`, `/metrics` | Unitaire, sur un petit modèle entraîné dans le test | 18 |
@@ -262,7 +262,7 @@ un passage plus ancien.
 | `POST /deconnexion` | le cookie part ; un simple lien ne déconnecte pas |
 | `GET /` | sans cookie, cookie abîmé, jeton des API, compte supprimé entre-temps : retour à la connexion ; connecté, avec et sans historique ; le lien « Administration » pour un administrateur seulement (`test_administration.py`) |
 | `POST /` | question posée, avec le texte, titre trop court, texte trop long, retour à la ligne, sans connexion, API du modèle en panne ou en 503 |
-| `GET /administration` | dans `test_administration.py` : sans connexion (303), utilisateur (403, et la ligne du journal), administrateur (200, le tableau et les labels), le rôle relu à chaque requête, compte supprimé entre-temps, base en panne (503) |
+| `GET /administration` | dans `test_administration.py` : sans connexion (303), utilisateur (403, et la ligne du journal), administrateur (200, le tableau et les labels), le rôle relu à chaque requête, compte supprimé entre-temps ; base en panne (503), pour cette route et les trois suivantes |
 | `POST /administration/comptes` | sans connexion (303), utilisateur (403), compte créé, email déjà pris, mot de passe trop court, rôle inconnu (400) ; sur une vraie base, `test_comptes_base.py` |
 | `POST /administration/comptes/{identifiant}/role` | sans connexion (303), utilisateur (403), rôle changé, compte introuvable (404), dernier administrateur et rôle inconnu (400), l'administrateur qui se retire son rôle (303 vers `/`) |
 | `POST /administration/comptes/{identifiant}/suppression` | sans connexion (303), utilisateur (403), compte supprimé, introuvable (404), son propre compte et dernier administrateur (400), numéro qui n'est pas un nombre (422), un simple lien ne supprime pas (405) |
@@ -379,8 +379,8 @@ Le 8 décembre 2026, avec une base jetable (`docs/executions/2026-12-08-tests.md
   80 % exigés. Les routes des trois services (`api_donnees.py`,
   `api_modele.py` sauf une ligne, `app.py`) et la sécurité (`securite.py`)
   sont couvertes à 100 %.
-- **Les lignes non couvertes** servent à lancer les scripts depuis le
-  terminal :
+- **Les lignes non couvertes**, ce 8 décembre, servent à lancer les scripts
+  depuis le terminal :
   - la ligne `if __name__ == "__main__"` de chaque script ;
   - la fin de `main()` dans `collecte.py` (lignes 187 à 190) et
     `entrainer.py` (lignes 117 à 122) ;
@@ -389,10 +389,12 @@ Le 8 décembre 2026, avec une base jetable (`docs/executions/2026-12-08-tests.md
 
   La collecte et l'entraînement ont tourné pour de vrai, pour préparer la
   pile de la revue OWASP (`docs/executions/2026-12-08-owasp.md`, en tête).
-- **Une seule règle n'a pas de test.** C'est le refus, à la création d'un
-  compte, d'un mot de passe de plus de 72 octets (`comptes.py`,
+- **Une seule règle n'a pas de test, ce 8 décembre.** C'est le refus, à la
+  création d'un compte, d'un mot de passe de plus de 72 octets (`comptes.py`,
   `creer_un_compte`). La connexion, elle, refuse un tel mot de passe, et ce
-  cas est testé. Depuis le 10 décembre, la commande et ce refus ont leurs
+  cas est testé.
+- **Ce qui a changé depuis.** Le 10 décembre, la création d'un compte au
+  clavier et le refus d'un mot de passe de plus de 72 octets ont reçu leurs
   tests, dans `tests/test_administration.py`.
 - **Deux avertissements**, retirés de la sortie gardée. L'un vient de
   Starlette, qui annonce un changement de son client de test. L'autre vient
