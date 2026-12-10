@@ -10,13 +10,16 @@ L'application ne contient pas le modèle : elle appelle l'API du modèle (bloc 2
 Après cinq mots de passe faux d'affilée pour un même email, depuis une même
 adresse, la connexion est refusée pendant 15 minutes (commun/blocage.py).
 
+Une personne crée elle-même son compte sur la page « Créer un compte »
+(/inscription) : il a toujours le rôle « utilisateur ».
+
 Deux rôles : « utilisateur » et « administrateur ». Seul un administrateur
 ouvre la page « Administration » (/administration), où il gère les comptes.
 Le rôle est lu dans la base à chaque requête, pas dans le jeton : un rôle
 changé ou un compte supprimé compte dès la requête suivante.
 
 Le journal dit quand l'application démarre, quand une connexion est refusée,
-quand l'administration est refusée à un compte, quand l'API du modèle est en
+quand une inscription réussit ou est refusée, quand l'administration est refusée à un compte, quand l'API du modèle est en
 erreur, et quand la base ne répond pas. Jamais l'email de la personne, ni ce
 qu'elle a écrit, ni son mot de passe.
 """
@@ -37,6 +40,7 @@ from prometheus_fastapi_instrumentator import Instrumentator
 from bloc3_application.comptes import (
     EMPREINTE_FACTICE,
     ROLES,
+    EmailDejaPris,
     changer_le_role,
     creer_un_compte,
     lire_le_role,
@@ -127,9 +131,14 @@ def sante() -> dict:
 
 
 @app.get("/connexion", response_class=HTMLResponse)
-def page_de_connexion(request: Request):
-    """Affiche le formulaire de connexion."""
-    return pages.TemplateResponse(request, "connexion.html", {"erreur": None})
+def page_de_connexion(request: Request, compte: str | None = None):
+    """Affiche le formulaire de connexion.
+
+    Après une inscription, l'adresse est /connexion?compte=cree : la page dit
+    alors que le compte est créé.
+    """
+    message = "Compte créé. Vous pouvez vous connecter." if compte == "cree" else None
+    return pages.TemplateResponse(request, "connexion.html", {"erreur": None, "message": message})
 
 
 @app.post(
@@ -193,6 +202,66 @@ def se_deconnecter():
     reponse = RedirectResponse("/connexion", status_code=303)
     reponse.delete_cookie(NOM_DU_COOKIE)
     return reponse
+
+
+# Le message d'un email déjà pris, sur la page d'inscription. Il ne dit pas
+# que l'email a un compte : la page ne doit pas servir à savoir qui en a un.
+INSCRIPTION_IMPOSSIBLE = "Inscription impossible avec cet email et ce mot de passe."
+
+
+def page_d_inscription(
+    request: Request, email_saisi: str = "", erreur: str | None = None, status_code: int = 200
+) -> HTMLResponse:
+    """Affiche le formulaire d'inscription, avec l'email déjà tapé et un message s'il y en a un.
+
+    Le mot de passe n'est jamais renvoyé dans la page.
+    """
+    contexte = {"email_saisi": email_saisi, "erreur": erreur}
+    return pages.TemplateResponse(request, "inscription.html", contexte, status_code=status_code)
+
+
+@app.get("/inscription", response_class=HTMLResponse)
+def inscription(request: Request):
+    """Affiche le formulaire de création de compte. Déjà connecté : retour à l'accueil."""
+    if compte_connecte(request) is not None:
+        return RedirectResponse("/", status_code=303)
+    return page_d_inscription(request)
+
+
+@app.post(
+    "/inscription",
+    response_class=HTMLResponse,
+    responses={400: {"description": "Email ou mot de passe refusé, ou inscription impossible"}},
+)
+def s_inscrire(
+    request: Request,
+    email: str = Form(""),
+    mot_de_passe: str = Form(""),
+    confirmation: str = Form(""),
+):
+    """Crée un compte avec le rôle « utilisateur », puis renvoie vers la connexion.
+
+    Le rôle n'est pas lu dans le formulaire : un champ « role » ajouté à la
+    main n'a aucun effet. Un refus réaffiche la page avec un message et le
+    code 400. Déjà connecté : retour à l'accueil, sans rien créer.
+    """
+    if compte_connecte(request) is not None:
+        return RedirectResponse("/", status_code=303)
+    if mot_de_passe != confirmation:
+        erreur = "Les deux mots de passe ne sont pas les mêmes."
+    else:
+        try:
+            identifiant = creer_un_compte(email, mot_de_passe, "utilisateur")
+        except EmailDejaPris:
+            erreur = INSCRIPTION_IMPOSSIBLE
+        except ValueError as refus:
+            erreur = str(refus)
+        else:
+            log.info("Inscription réussie : compte %s créé", identifiant)
+            return RedirectResponse("/connexion?compte=cree", status_code=303)
+    # Ces messages ne contiennent ni l'email ni le mot de passe.
+    log.warning("Inscription refusée : %s", erreur)
+    return page_d_inscription(request, email_saisi=email, erreur=erreur, status_code=400)
 
 
 @app.get("/", response_class=HTMLResponse)

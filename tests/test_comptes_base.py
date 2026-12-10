@@ -1,4 +1,4 @@
-"""Tests des rôles sur une vraie base PostgreSQL : la colonne, la commande, les garde-fous.
+"""Tests des rôles sur une vraie base PostgreSQL : la colonne, la commande, les garde-fous, l'inscription.
 
 Ces tests ne tournent que si DATABASE_URL est donnée. Ils ne créent et
 n'effacent que des comptes dont l'email commence par « test-roles- ».
@@ -9,7 +9,9 @@ from pathlib import Path
 
 import psycopg
 import pytest
+from fastapi.testclient import TestClient
 
+from bloc3_application import app as application
 from bloc3_application import comptes
 from commun.base_de_donnees import connexion
 
@@ -108,6 +110,36 @@ def test_un_email_deja_pris_est_refuse(base_propre):
     with pytest.raises(comptes.EmailDejaPris, match="déjà un compte"):
         comptes.creer_un_compte("TEST-ROLES-A@exemple.fr", MOT_DE_PASSE)
     assert issubclass(comptes.EmailDejaPris, ValueError)  # l'administration la rattrape aussi
+
+
+def test_l_inscription_cree_un_utilisateur_meme_avec_un_role_force(base_propre):
+    client = TestClient(application.app)
+    formulaire = {
+        "email": "Test-Roles-Inscrit@exemple.fr",
+        "mot_de_passe": MOT_DE_PASSE,
+        "confirmation": MOT_DE_PASSE,
+        "role": "administrateur",
+    }
+    reponse = client.post("/inscription", data=formulaire, follow_redirects=False)
+    assert reponse.status_code == 303
+    assert reponse.headers["location"] == "/connexion?compte=cree"
+    identifiant, role = comptes.lire_le_role("test-roles-inscrit@exemple.fr")
+    assert role == "utilisateur"
+    # Le compte se connecte, et n'ouvre pas l'administration.
+    connexion_faite = client.post(
+        "/connexion",
+        data={"email": "test-roles-inscrit@exemple.fr", "mot_de_passe": MOT_DE_PASSE},
+        follow_redirects=False,
+    )
+    assert connexion_faite.status_code == 303
+    assert client.get("/administration").status_code == 403
+    # La même inscription une seconde fois : un message général, et aucun compte de plus.
+    client.cookies.clear()
+    reponse = client.post("/inscription", data=formulaire)
+    assert reponse.status_code == 400
+    assert "Inscription impossible avec cet email et ce mot de passe." in reponse.text
+    assert "Cet email a déjà un compte" not in reponse.text
+    assert comptes.lire_le_role("test-roles-inscrit@exemple.fr") == (identifiant, "utilisateur")
 
 
 def test_les_changements_sont_journalises_sans_l_email(base_propre, caplog):

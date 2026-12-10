@@ -46,8 +46,26 @@
     "/connexion": {
       "get": {
         "summary": "Page De Connexion",
-        "description": "Affiche le formulaire de connexion.",
+        "description": "Affiche le formulaire de connexion.\n\nAprès une inscription, l'adresse est /connexion?compte=cree : la page dit\nalors que le compte est créé.",
         "operationId": "page_de_connexion_connexion_get",
+        "parameters": [
+          {
+            "name": "compte",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Compte"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -55,6 +73,16 @@
               "text/html": {
                 "schema": {
                   "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -66,14 +94,14 @@
         "description": "Vérifie l'email et le mot de passe, puis pose le cookie de session.\n\nAprès cinq échecs d'affilée pour un même email, depuis une même adresse,\nla réponse est 429 pendant 15 minutes, même avec le bon mot de passe.",
         "operationId": "se_connecter_connexion_post",
         "requestBody": {
+          "required": true,
           "content": {
             "application/x-www-form-urlencoded": {
               "schema": {
                 "$ref": "#/components/schemas/Body_se_connecter_connexion_post"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "200": {
@@ -111,6 +139,64 @@
             "content": {
               "application/json": {
                 "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/inscription": {
+      "get": {
+        "summary": "Inscription",
+        "description": "Affiche le formulaire de création de compte. Déjà connecté : retour à l'accueil.",
+        "operationId": "inscription_inscription_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "S Inscrire",
+        "description": "Crée un compte avec le rôle « utilisateur », puis renvoie vers la connexion.\n\nLe rôle n'est pas lu dans le formulaire : un champ « role » ajouté à la\nmain n'a aucun effet. Un refus réaffiche la page avec un message et le\ncode 400. Déjà connecté : retour à l'accueil, sans rien créer.",
+        "operationId": "s_inscrire_inscription_post",
+        "requestBody": {
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_s_inscrire_inscription_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Email ou mot de passe refusé, ou inscription impossible"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
               }
             }
           }
@@ -404,6 +490,27 @@
           "titre"
         ],
         "title": "Body_poser_une_question__post"
+      },
+      "Body_s_inscrire_inscription_post": {
+        "properties": {
+          "email": {
+            "type": "string",
+            "title": "Email",
+            "default": ""
+          },
+          "mot_de_passe": {
+            "type": "string",
+            "title": "Mot De Passe",
+            "default": ""
+          },
+          "confirmation": {
+            "type": "string",
+            "title": "Confirmation",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "title": "Body_s_inscrire_inscription_post"
       },
       "Body_se_connecter_connexion_post": {
         "properties": {

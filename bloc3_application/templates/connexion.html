@@ -2,6 +2,7 @@
 {% block titre %}Connexion{% endblock %}
 {% block contenu %}
 <h1>Connexion</h1>
+{% if message %}<p class="message" role="status">{{ message }}</p>{% endif %}
 {% if erreur %}<p class="erreur" role="alert">{{ erreur }}</p>{% endif %}
 <form method="post" action="/connexion">
   <label for="email">Email</label>
@@ -10,4 +11,5 @@
   <input id="mot_de_passe" name="mot_de_passe" type="password" autocomplete="current-password" required>
   <button type="submit">Se connecter</button>
 </form>
+<p><a href="/inscription">Créer un compte</a></p>
 {% endblock %}
