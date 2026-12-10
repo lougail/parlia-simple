@@ -1,5 +1,5 @@
 # Bloc 3 — Les alertes : Prometheus vérifie ces règles toutes les 15 secondes.
-# Une alerte passe à « firing » quand sa condition reste vraie pendant la durée « for ».
+# Une alerte passe à « firing » (déclenchée) quand sa condition reste vraie pendant la durée « for ».
 
 groups:
   - name: parlia

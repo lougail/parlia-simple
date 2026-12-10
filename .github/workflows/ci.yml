@@ -10,8 +10,8 @@ on:
   push:
     branches: [main]
 
-# Par défaut, le jeton de GitHub ne peut que lire le code. Un job qui a besoin
-# de plus le demande lui-même (voir « publier »).
+# Par défaut, le jeton de GitHub ne peut que lire le code. Un job (une suite d'étapes)
+# qui a besoin de plus le demande lui-même (voir « publier »).
 permissions:
   contents: read
 
