@@ -135,13 +135,15 @@ NOMBRE_DE_SOURCES = 5
 # En dessous de ce score, une question n'est pas assez proche, et on ne l'envoie
 # pas. Mesuré le 10 décembre 2026 sur douze questions
 # (docs/executions/2026-12-10-recherche-des-questions-proches.md) : la meilleure
-# question trouvée avait au moins 0,047 pour les questions du domaine, et au
+# question trouvée avait au moins 0,049 pour les questions du domaine, et au
 # plus 0,035 pour les questions hors sujet (une recette, la météo…).
 SEUIL_DE_PROXIMITE = 0.04
 
-# Chaque extrait (une question, ou une réponse) est coupé à 1 500 caractères,
-# environ 400 jetons : cinq sources coûtent au plus 4 000 jetons en entrée.
-# Le début d'une réponse dit en général l'essentiel.
+# Chaque extrait (une question, ou une réponse) est coupé à 1 500 caractères.
+# Le message envoyé ne dépasse donc pas 17 000 caractères environ ; sur l'essai,
+# il en fait de 12 500 à 14 500, soit de l'ordre de 4 000 jetons (estimé : le
+# service n'a pas encore été appelé). L'erratum d'une réponse est placé avant
+# son texte, pour ne jamais être coupé.
 LONGUEUR_MAX_D_UN_EXTRAIT = 1500
 
 # La question tapée est coupée à la même longueur, pour la même raison.

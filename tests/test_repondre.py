@@ -232,6 +232,16 @@ def test_une_reponse_vide_de_mistral_est_une_erreur(monkeypatch):
         repondre.repondre("Q ?")
 
 
+def test_une_reponse_coupee_par_la_limite_de_jetons_est_signalee(monkeypatch, caplog):
+    donnees = reponse_de_mistral("Un plan national a été")
+    donnees["choices"][0]["finish_reason"] = "length"
+    simuler(monkeypatch, FausseReponse(200, donnees))
+    trouver(monkeypatch, [une_source()])
+    resultat = repondre.repondre("Q ?")
+    assert resultat.texte == "Un plan national a été"
+    assert "réponse coupée" in caplog.text
+
+
 def test_une_reponse_sans_texte_est_une_erreur(monkeypatch):
     simuler(monkeypatch, FausseReponse(200, {"id": "x", "choices": []}))
     trouver(monkeypatch, [une_source()])
@@ -279,10 +289,16 @@ def test_mettre_en_forme_liste_les_sources_avec_leur_adresse():
     texte = repondre.mettre_en_forme(resultat)
     assert texte.startswith("La réponse.\n\nSources :")
     assert (
-        f"- SEQ230305618 · Lutte contre le frelon asiatique · question du 2023-03-02 · {adresse}"
-        in texte
+        "- SEQ230305618 · Lutte contre le frelon asiatique · question du 2023-03-02"
+        f", réponse du 2023-06-01 · {adresse}" in texte
     )
-    assert texte.endswith("question du 2023-03-02")  # SEQ2 n'a pas d'adresse
+    assert texte.endswith("réponse du 2023-06-01")  # SEQ2 n'a pas d'adresse
+
+
+def test_mettre_en_forme_sans_date():
+    source = une_source(date_question=None, date_reponse=None)
+    texte = repondre.mettre_en_forme(Resultat("R.", [source]))
+    assert "question du date inconnue, réponse du date inconnue" in texte
 
 
 def test_mettre_en_forme_sans_source():

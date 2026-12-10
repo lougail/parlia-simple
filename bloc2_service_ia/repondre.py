@@ -44,29 +44,33 @@ log = logging.getLogger("repondre")
 # avec le poids A, le texte avec le poids D. Un mot du titre compte donc dix
 # fois plus qu'un mot du texte, car le titre résume la question.
 #
-# plainto_tsquery découpe la question tapée de la même façon, mais relie les
+# question_tapee est un tableau d'une ligne, calculé une fois au début (WITH) :
+# les mots de la question tapée.
+#
+# plainto_tsquery découpe la question tapée de la même façon, en enlevant les
+# mots vides de la liste « french » (« de », « la »), mais relie les
 # mots par « et » (&) : une question devrait alors contenir tous les mots, et on
 # ne trouverait presque jamais rien. On remplace donc « et » par « ou » (|) :
 # une question qui partage au moins un mot est candidate.
 #
 # ts_rank classe les candidates : plus elles partagent de mots, surtout dans le
-# titre, plus le score monte. L'option 1 divise le score par le logarithme de
-# la longueur du texte, pour qu'un long texte ne gagne pas seulement parce
+# titre, plus le score monte. L'option 1 divise le score par 1 + le logarithme
+# de la longueur du texte, pour qu'un long texte ne gagne pas seulement parce
 # qu'il contient beaucoup de mots.
 #
 # La jointure avec reponse garde les questions qui ont reçu une réponse.
 REQUETE_QUESTIONS_PROCHES = """
-    WITH recherche AS (
+    WITH question_tapee AS (
         SELECT replace(plainto_tsquery('french', %(question)s)::text, ' & ', ' | ')::tsquery
                AS mots
     )
     SELECT question.reference, question.titre, question.date_publication, question.url,
            question.texte, reponse.date_publication, reponse.texte,
-           ts_rank(question.recherche, recherche.mots, 1) AS score
+           ts_rank(question.recherche, question_tapee.mots, 1) AS score
     FROM question
     JOIN reponse ON reponse.reference = question.reference
-    CROSS JOIN recherche
-    WHERE question.recherche @@ recherche.mots
+    CROSS JOIN question_tapee
+    WHERE question.recherche @@ question_tapee.mots
     ORDER BY score DESC, question.reference
     LIMIT %(nombre)s
 """
@@ -175,12 +179,16 @@ def repondre(question: str) -> Resultat:
 
 
 def mettre_en_forme(resultat: Resultat) -> str:
-    """Le texte affiché : la réponse, puis une ligne par source."""
+    """Le texte affiché : la réponse, puis une ligne par source, avec ses deux dates."""
     lignes = [resultat.texte]
     if resultat.sources:
         lignes += ["", "Sources :"]
     for source in resultat.sources:
-        ligne = f"- {source.reference} · {source.titre} · question du {source.date_question}"
+        ligne = (
+            f"- {source.reference} · {source.titre}"
+            f" · question du {source.date_question or 'date inconnue'}"
+            f", réponse du {source.date_reponse or 'date inconnue'}"
+        )
         if source.url:
             ligne += f" · {source.url}"
         lignes.append(ligne)

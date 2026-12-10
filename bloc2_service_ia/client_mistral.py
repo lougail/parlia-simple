@@ -342,6 +342,12 @@ def demander_un_texte(
     donnees, duree = appeler(corps, commande, version_consigne)
     usage = donnees.get("usage") or {}
     contenu = lire_le_contenu(donnees).strip()
+    choix = (donnees.get("choices") or [{}])[0]
+    if isinstance(choix, dict) and choix.get("finish_reason") == "length":
+        # La limite de jetons a coupé la réponse : elle peut finir sans ses références.
+        log.warning(
+            "Service d'IA : réponse coupée à %s jetons", configuration.JETONS_MAX_POUR_UNE_REPONSE
+        )
     reponse = Reponse(
         statut="réponse" if contenu else "vide",
         perimetre=None,
