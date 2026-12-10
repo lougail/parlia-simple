@@ -75,8 +75,8 @@ ministère de dépôt vide, même si, dans cet essai, il est toujours rempli.
 **Pourquoi « 0,1 » côté QUESTION dans RECEVOIR.** Le 10 décembre 2026, dans
 la base du Sénat, une question écrite depuis 2017 a au plus une réponse : 31 647
 en ont une, 14 975 n'en ont pas encore. Un erratum n'est pas une deuxième
-réponse : le Sénat le range sur la même ligne, et la collecte l'ajoute à la fin
-du texte (`docs/executions/2026-12-10-recherche-des-questions-proches.md`).
+réponse : le Sénat le range sur la même ligne, et la collecte le place avant
+le texte (`docs/executions/2026-12-10-recherche-des-questions-proches.md`).
 
 **Pourquoi « 1,1 » côté PROPOSITION_SERVICE_IA.** Une proposition n'existe
 pas sans la question qu'elle concerne.
@@ -209,7 +209,7 @@ Ce que PostgreSQL crée, vérifié contre les deux fichiers SQL le 8 décembre
 | question | recherche | TSVECTOR | calculée par PostgreSQL (`GENERATED ALWAYS AS … STORED`) : les mots du titre (poids A) et du texte (poids D) sous leur forme racine ; index GIN `question_recherche_idx` |
 | reponse | reference | TEXT | clé primaire ; clé étrangère vers `question (reference)` |
 | reponse | date_publication | DATE | facultatif ; la date de la réponse au Journal officiel |
-| reponse | texte | TEXT | obligatoire ; suivi de l'erratum s'il y en a un |
+| reponse | texte | TEXT | obligatoire ; précédé de l'erratum s'il y en a un |
 | proposition_service_ia | id | SERIAL | clé primaire |
 | proposition_service_ia | reference | TEXT | obligatoire, unique ; clé étrangère vers `question (reference)` |
 | proposition_service_ia | perimetre | TEXT | obligatoire ; un des 24 périmètres de `perimetres.csv` |

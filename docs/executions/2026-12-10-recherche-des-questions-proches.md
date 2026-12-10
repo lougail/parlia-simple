@@ -48,24 +48,62 @@ $ psql -d senat_source -c "WITH f AS (SELECT q.id FROM questions.tam_questions q
 ```
 
 Une question a donc zéro ou une réponse, jamais deux. Sur toute la base
-(depuis 1978), 235 239 lignes de réponse portent sur 235 067 questions : les
-quelques doubles sont plus anciens que 2017.
+(depuis 1978), quelques questions plus anciennes en ont deux :
+
+```
+$ psql -d senat_source -c "SELECT count(*), count(DISTINCT idque) FROM questions.tam_reponses"
+ count  | count
+--------+--------
+ 235239 | 235067
+```
 
 Les errata ne sont pas des lignes en plus. Le Sénat les range sur la même
-ligne, dans la colonne `txterrrep`, remplie 34 fois pour les questions écrites
-depuis 2017 (28 après le retrait des questions de rappel). Un erratum dit ce
-qu'il faut changer (« Remplacer le texte de la réponse par… », « Après la
-phrase… ») : la collecte l'ajoute donc à la fin du texte, au lieu de remplacer
-la réponse.
+ligne, dans la colonne `txterrrep`. Pour les questions écrites depuis 2017,
+rappels compris :
 
-Deux autres constats :
+```
+$ psql -d senat_source -c "SELECT count(*) FILTER (WHERE btrim(txterrrep)<>'') errata_non_vides
+    FROM questions.tam_reponses r JOIN questions.tam_questions q ON q.id=r.idque
+    WHERE natquecod='QE' AND datejodepot>='2017-01-01'"
+ errata_non_vides
+------------------
+               34
+```
+
+Sans les questions de rappel, il en reste 28 (partie 3). Un erratum dit ce
+qu'il faut changer (« Remplacer le texte de la réponse par… », « Après la
+phrase… ») : la collecte le place donc avant le texte, au lieu de remplacer
+la réponse. Avant, et pas après : l'extrait envoyé à Mistral coupe les
+longues réponses, et l'erratum doit y rester.
+
+Deux autres constats, sur les mêmes 31 647 lignes :
+
+```
+$ psql -d senat_source -c "WITH f AS (SELECT q.id FROM questions.tam_questions q
+    WHERE natquecod='QE' AND datejodepot>='2017-01-01' AND reference IS NOT NULL
+    AND refquerappelee IS NULL)
+  SELECT count(*) FILTER (WHERE urlrep IS NOT NULL) avec_url,
+         count(DISTINCT idrepunique) idrep, count(*)
+  FROM questions.tam_reponses r JOIN f ON f.id=r.idque"
+ avec_url | idrep | count
+----------+-------+-------
+        0 | 24994 | 31647
+
+$ psql -d senat_source -c "SELECT idrepunique, count(*) FROM questions.tam_reponses r
+    JOIN questions.tam_questions q ON q.id=r.idque
+    WHERE natquecod='QE' AND datejodepot>='2017-01-01'
+    GROUP BY 1 HAVING count(*)>1 ORDER BY 2 DESC LIMIT 1"
+ idrepunique                | count
+----------------------------+-------
+ 49d49f6d:168ff33bf6e:-7fe7 |    56
+```
 
 - la colonne `urlrep`, l'adresse de la réponse, est vide sur toutes ces
   lignes : l'adresse d'une source vient du fichier CSV, qui ne couvre que
   l'année écoulée ;
-- une même réponse peut servir à plusieurs questions : 31 647 lignes pour
-  24 994 identifiants de réponse (`idrepunique`), jusqu'à 56 questions pour
-  une seule réponse. Chaque question garde sa copie du texte.
+- une même réponse peut servir à plusieurs questions : 24 994 identifiants
+  de réponse (`idrepunique`) pour 31 647 lignes, jusqu'à 56 questions pour une
+  seule réponse. Chaque question garde sa copie du texte.
 
 ## 3. La collecte des questions et des réponses
 
@@ -85,6 +123,15 @@ $ psql -d parlia -c "SELECT (SELECT count(*) FROM question) questions,
      46622 |    31647 |     28 |     2972
 ```
 
+Le texte d'une réponse avec erratum commence par « Erratum : ». Les 28
+errata sont comptés après la dernière collecte, celle qui place l'erratum
+avant le texte (la première, ci-dessus, le plaçait encore après) :
+
+```
+$ psql -d parlia -c "SELECT count(*), count(*) FILTER (WHERE texte LIKE 'Erratum : %') FROM reponse"
+31647|28
+```
+
 La collecte relancée une deuxième fois ne crée aucun doublon :
 
 ```
@@ -97,9 +144,16 @@ $ psql -d parlia -c "SELECT (SELECT count(*) FROM question), (SELECT count(*) FR
  46622 | 31647
 ```
 
+Une troisième collecte, après le changement de place de l'erratum, rend encore
+46 622 questions et 31 647 réponses.
+
 Rejouer `schema.sql` sur cette base déjà remplie ajoute la colonne
-`recherche` et son index sans rien effacer. La table `question` pèse alors
-163 Mo avec ses index.
+`recherche` et son index sans rien effacer :
+
+```
+$ psql -d parlia -c "SELECT pg_size_pretty(pg_total_relation_size('question'))"
+ 163 MB
+```
 
 ## 4. Le choix du classement
 
@@ -109,8 +163,8 @@ recherche en « ou » (`plainto_tsquery`, puis « et » remplacé par « ou ») 
 | Forme | Ce qu'on a vu |
 |---|---|
 | `ts_rank_cd`, titre et texte au même poids | Les longs textes gagnent. « Comment lutter contre les déserts médicaux ? » rend d'abord des questions sur les violences faites aux femmes, qui partagent « lutter » et « contre ». Les questions hors sujet ont des scores proches de celles du domaine |
-| `ts_rank_cd`, titre au poids A, texte au poids D, option 1 | Meilleur, mais « Quelles aides pour les agriculteurs touchés par la sécheresse ? » rend d'abord une contribution de solidarité sur les transactions |
-| `ts_rank`, titre au poids A, texte au poids D, option 1 | Retenu : la première question trouvée parle du sujet dans sept cas sur huit (pas pour les maternités), et l'écart avec les questions hors sujet est le plus net |
+| `ts_rank_cd`, titre au poids A, texte au poids D, options 1 et 32 (32 ne change pas l'ordre) | Meilleur, mais « Quelles aides pour les agriculteurs touchés par la sécheresse ? » rend d'abord une contribution de solidarité sur les transactions |
+| `ts_rank`, titre au poids A, texte au poids D, options 1 et 32, puis 1 seule (même ordre) | Retenu : la première question trouvée parle du sujet dans sept cas sur huit (pas pour les maternités), et l'écart avec les questions hors sujet est le plus net |
 
 `ts_rank_cd` tient compte de la distance entre les mots trouvés. Avec une
 question en langage naturel, cette distance compte peu, et elle favorise les
@@ -119,12 +173,73 @@ partagés, et leur poids.
 
 ## 5. Les douze questions
 
-Commande : un script d'essai, hors du dépôt, qui lance
+Commande : un script d'essai, gardé hors du dépôt, recopié ici. Il lance
 `REQUETE_QUESTIONS_PROCHES` de `bloc2_service_ia/repondre.py` avec `nombre`
 à 5, puis applique le seuil de `configuration.py` (0,04). Pour les questions
 qui ont des sources, il compte la longueur du message que
 `preparer_les_extraits()` enverrait à Mistral. Les huit premières questions
 sont dans le domaine, les quatre dernières hors sujet.
+
+```python
+"""Essai de la recherche des questions proches sur la base jetable : résultats et durées."""
+
+import sys, time
+from bloc2_service_ia import configuration, repondre
+from commun.base_de_donnees import connexion
+
+QUESTIONS = [
+    "Quelles aides pour les agriculteurs touchés par la sécheresse ?",
+    "Fermeture des maternités en zone rurale",
+    "Comment lutter contre les déserts médicaux ?",
+    "Le prix de l'électricité pour les communes",
+    "Que fait l'éducation nationale contre le harcèlement scolaire ?",
+    "Le frelon asiatique menace les apiculteurs",
+    "La sécurité des passages à niveau",
+    "La retraite des agriculteurs est-elle revalorisée ?",
+    "Quelle est la meilleure recette de tarte aux pommes ?",
+    "Comment configurer le wifi de ma box internet à la maison ?",
+    "Qui a gagné la coupe du monde de football en 2018 ?",
+    "Quel temps fera-t-il demain à Lille ?",
+]
+mode = sys.argv[1]
+if mode == "resultats":
+    for q in QUESTIONS:
+        with connexion() as conn:
+            lignes = conn.execute(
+                repondre.REQUETE_QUESTIONS_PROCHES, {"question": q, "nombre": 5}
+            ).fetchall()
+        gardees = [l for l in lignes if l[7] >= configuration.SEUIL_DE_PROXIMITE]
+        print(f"\n### {q}\n")
+        print(
+            f"Meilleur score : {lignes[0][7]:.4f} ; gardées au-dessus du seuil : {len(gardees)} sur {len(lignes)}\n"
+        )
+        for l in lignes:
+            marque = "gardée" if l[7] >= configuration.SEUIL_DE_PROXIMITE else "écartée"
+            print(f"- {l[7]:.4f} {marque} · {l[0]} · {l[1][:90]}")
+        if gardees:
+            sources = [repondre.Source(*l) for l in gardees]
+            message = repondre.preparer_les_extraits(q, sources)
+            print(f"\nMessage pour Mistral : {len(message)} caractères")
+else:
+    durees = []
+    for q in QUESTIONS:
+        with connexion() as conn:
+            plan = conn.execute(
+                "EXPLAIN (ANALYZE) " + repondre.REQUETE_QUESTIONS_PROCHES,
+                {"question": q, "nombre": 5},
+            ).fetchall()
+        texte = "\n".join(p[0] for p in plan)
+        ms = float(texte.rsplit("Execution Time: ", 1)[1].split(" ")[0])
+        index = "question_recherche_idx" in texte
+        durees.append(ms)
+        print(f"{ms:8.1f} ms  index utilisé : {'oui' if index else 'non'}  · {q}")
+    durees.sort()
+    print(f"médiane : {durees[len(durees) // 2]:.1f} ms ; maximum : {durees[-1]:.1f} ms")
+```
+
+```
+$ PYTHONPATH=. DATABASE_URL=… .venv/bin/python mesurer_recherche.py resultats
+```
 
 ### Quelles aides pour les agriculteurs touchés par la sécheresse ?
 
@@ -280,7 +395,9 @@ Meilleur score : 0.0216 ; gardées au-dessus du seuil : 0 sur 5
   partagent seulement « niveau », « passage » ou « sécurité ».
 - « Fermeture des maternités en zone rurale » est un échec : les cinq sources
   parlent de fermetures de classes en zone rurale. Il y a pourtant 43
-  questions répondues dont le titre parle de maternité. La recherche compte
+  questions répondues dont le titre parle de maternité
+  (`SELECT count(*) FROM question q JOIN reponse USING (reference) WHERE q.titre ILIKE '%maternit%'`
+  rend 43). La recherche compte
   les mots partagés sans savoir qu'un mot rare (« maternité ») pèse plus que
   des mots courants (« zone », « rural »).
 - Le message envoyé à Mistral fait de 12 479 à 14 469 caractères, soit de
@@ -288,10 +405,22 @@ Meilleur score : 0.0216 ; gardées au-dessus du seuil : 0 sur 5
 
 ## 6. La durée de la recherche, avec et sans l'index
 
-Commande : le même script lance `EXPLAIN (ANALYZE)` sur la requête, pour
-chacune des douze questions, et lit la durée d'exécution et si l'index
-`question_recherche_idx` a servi. Deux passages de suite à chaque fois ; le
-tableau donne le second.
+Commande : le même script, avec l'argument `durees`, lance
+`EXPLAIN (ANALYZE)` sur la requête pour chacune des douze questions, et lit
+la durée d'exécution et si l'index `question_recherche_idx` a servi. Deux
+passages de suite à chaque fois ; le tableau donne le second.
+
+```
+$ .venv/bin/python mesurer_recherche.py durees     (deux fois, avec l'index)
+$ psql -d parlia -c "DROP INDEX question_recherche_idx"
+$ .venv/bin/python mesurer_recherche.py durees     (deux fois, sans l'index)
+$ psql -d parlia < bloc1_donnees/schema.sql        (l'index est recréé)
+$ psql -d parlia -c "ANALYZE question"
+```
+
+Médiane du premier passage : 198,0 ms avec l'index, 140,0 ms sans. Le
+premier passage avec l'index a un maximum de 643,4 ms, pour la première
+question lancée : la base n'avait pas encore les pages en mémoire.
 
 | Question | Avec l'index | Sans l'index |
 |---|---:|---:|
@@ -311,8 +440,15 @@ tableau donne le second.
 
 L'index ne sert que pour deux questions sur douze. La raison : la
 configuration `french` ramène « les » à « le » et le garde, comme « quel » et
-« comment ». Ces mots sont dans presque toutes les questions (« le » dans
-45 294 sur 46 622). Une recherche en « ou » qui contient l'un d'eux trouve
+« comment ». Ces mots sont dans presque toutes les questions :
+
+```
+$ psql -d parlia -c "SELECT word, ndoc FROM ts_stat('SELECT recherche FROM question')
+    ORDER BY ndoc DESC LIMIT 2"
+ ministr | 46620
+ le      | 45294
+```
+ Une recherche en « ou » qui contient l'un d'eux trouve
 presque toute la table, et PostgreSQL choisit alors de la lire en entier. Il a
 raison : avec l'index, la durée est la même. Quand la question n'a que des
 mots plus rares, l'index divise la durée par trois ou quatre (26 ms au lieu de

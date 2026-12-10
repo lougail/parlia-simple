@@ -48,7 +48,7 @@ SELECT reference, titre, txtque AS texte, natquecod AS nature,
        datejodepot::date AS date_publication,
        mindepotlib AS ministere_depot, minreplib1 AS ministere_reponse,
        refquerappelee AS reference_rappelee,
-       btrim(txtrep) || COALESCE(E'\n\nErratum : ' || NULLIF(btrim(txterrrep), ''), '')
+       COALESCE('Erratum : ' || NULLIF(btrim(txterrrep), '') || E'\n\n', '') || btrim(txtrep)
            AS texte_reponse,
        datejorep::date AS date_reponse
 FROM questions.tam_questions
@@ -71,7 +71,7 @@ Sénat, et 3 de la table des réponses :
   que pour une question de rappel, et sert au nettoyage à écarter ces
   questions (`docs/collecte-et-nettoyage.md`, « Les questions de rappel ») ;
 - le texte de la réponse du ministre et sa date. Quand le Sénat a publié un
-  erratum, il est ajouté à la fin du texte : il corrige la réponse sans la
+  erratum, il est placé avant le texte : il corrige la réponse sans la
   remplacer. La commande `bloc2_service_ia.repondre` s'en sert.
 
 Chaque colonne prend, avec `AS`, le nom qu'elle a dans la table `question` de
@@ -313,23 +313,23 @@ test sur une vraie base le vérifie (`tests/test_base.py`).
 Constante `REQUETE_QUESTIONS_PROCHES`, dans `bloc2_service_ia/repondre.py`.
 
 ```sql
-WITH recherche AS (
+WITH question_tapee AS (
     SELECT replace(plainto_tsquery('french', %(question)s)::text, ' & ', ' | ')::tsquery
            AS mots
 )
 SELECT question.reference, question.titre, question.date_publication, question.url,
        question.texte, reponse.date_publication, reponse.texte,
-       ts_rank(question.recherche, recherche.mots, 1) AS score
+       ts_rank(question.recherche, question_tapee.mots, 1) AS score
 FROM question
 JOIN reponse ON reponse.reference = question.reference
-CROSS JOIN recherche
-WHERE question.recherche @@ recherche.mots
+CROSS JOIN question_tapee
+WHERE question.recherche @@ question_tapee.mots
 ORDER BY score DESC, question.reference
 LIMIT %(nombre)s
 ```
 
 **Les mots de la question tapée.** `plainto_tsquery('french', …)` ramène
-chaque mot à sa racine et enlève les plus petits mots (« de », « la »). Il
+chaque mot à sa racine et enlève les mots vides de la liste `french` (« de », « la »). Il
 relie les mots par « et » : il faudrait alors une question qui les contienne
 tous, et on ne trouverait presque rien. `replace` change chaque « et » en
 « ou ».
@@ -341,7 +341,7 @@ réponse.
 
 **Le classement.** `ts_rank` donne un score qui monte avec le nombre de mots
 partagés, et un mot du titre compte dix fois plus qu'un mot du texte. L'option
-1 divise par le logarithme de la longueur du texte : un long texte ne gagne
+1 divise par 1 + le logarithme de la longueur du texte : un long texte ne gagne
 pas seulement parce qu'il a beaucoup de mots. Le code écarte ensuite les
 questions sous le seuil de `configuration.py`.
 
@@ -349,7 +349,7 @@ questions sous le seuil de `configuration.py`.
 questions qui le contiennent. Il sert quand les mots tapés sont rares : 26 ms
 au lieu de 90 ms. Quand la question contient un mot présent presque partout
 (« les » devient « le », gardé par la configuration `french`), PostgreSQL lit
-plutôt toute la table, de 100 à 200 ms
+plutôt toute la table, de 92 à 216 ms
 (`docs/executions/2026-12-10-recherche-des-questions-proches.md`).
 
 ## 5. L'application

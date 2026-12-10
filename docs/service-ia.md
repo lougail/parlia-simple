@@ -254,7 +254,8 @@ la page du Sénat. Chaque phrase peut ainsi se vérifier.
 
 Les réglages sont dans `configuration.py`, avec leur raison : cinq sources, un
 seuil de proximité de 0,04, des extraits coupés à 1 500 caractères, 600 jetons
-au plus pour la réponse, la température à 0. Le seuil a été choisi sur douze
+au plus pour la réponse, la température à 0. Une réponse coupée par la limite
+de jetons est signalée dans le journal. Le seuil a été choisi sur douze
 questions, dont quatre hors sujet, toutes écartées
 (`docs/executions/2026-12-10-recherche-des-questions-proches.md`). Il n'y a
 ni conversation ni mémoire : une question, une réponse.
@@ -262,8 +263,10 @@ ni conversation ni mémoire : une question, une réponse.
 La recherche a ses limites. Elle compte les mots partagés sans savoir qu'un
 mot rare pèse plus qu'un mot courant. Pour « Fermeture des maternités en zone
 rurale », elle trouve d'abord des fermetures de classes en zone rurale. La
-réponse de Mistral le dira, puisqu'il ne répond qu'avec ce qu'on lui envoie,
-et les sources affichées permettent de le voir.
+consigne demande alors à Mistral de dire que les extraits ne répondent pas,
+ce qui reste à vérifier sur le vrai service, et les sources affichées
+permettent de le voir. Une même réponse de ministre sert parfois à plusieurs
+questions, jusqu'à 56 : deux sources peuvent alors porter le même texte.
 
 ## Le test
 
