@@ -251,8 +251,8 @@ un passage plus ancien.
 |---|---|---|
 | API de données | `GET /sante` | `test_api_donnees.py`, `test_sante_sans_jeton` |
 | API de données | `POST /token` | `test_securite.py`, `test_token_avec_le_bon_mot_de_passe`, `test_token_avec_un_mauvais_mot_de_passe`, `test_token_sans_formulaire` ; le blocage après cinq échecs (429) : douze cas dans `test_securite.py` |
-| API de données | `GET /questions` | `test_api_donnees.py` : avec jeton, sans jeton (401), faux jeton (401), `limite` trop grande (422) ; `test_journaux.py` : base en panne (503) ; `test_base.py` : sur une vraie base |
-| API de données | `GET /questions/{reference}` | `test_api_donnees.py` : trouvée, avec son texte, sans texte (`null`), introuvable (404), sans jeton (401) ; `test_base.py` : le texte rendu sur une vraie base |
+| API de données | `GET /questions` | `test_api_donnees.py` : avec jeton, sans jeton (401), faux jeton (401), `limite` trop grande (422) ; `test_journaux.py` : base en panne (503) ; `test_base.py` : sur une vraie base, sans le texte |
+| API de données | `GET /questions/{reference}` | `test_api_donnees.py` : trouvée, la route laisse passer le texte et `null`, la requête lit le texte, introuvable (404), sans jeton (401) ; `test_base.py` : le texte lu et rendu sur une vraie base, `null` pour une question du fichier CSV |
 | API de données | `GET /metrics` | `test_api_donnees.py`, `test_metrics_pour_prometheus` ; `test_remaniement.py` |
 | API du modèle | `GET /sante` | `test_modele.py`, `test_sante_dit_si_le_modele_est_charge` |
 | API du modèle | `POST /token` | `test_modele.py`, `test_token_de_l_api_du_modele`, `test_token_de_l_api_du_modele_bloque_apres_cinq_echecs` |

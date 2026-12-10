@@ -132,27 +132,28 @@ $ docker exec essai-api-texte psql -U parlia -d parlia -Atc "SELECT round(avg(le
 ```
 
 Un texte fait 1 687 caractères en moyenne, 5 958 au plus. Avec le texte, la
-liste de 100 questions pèserait environ neuf fois plus : il ne vient donc
-qu'avec une question demandée seule.
+liste de 100 questions pèserait environ 189 000 octets (20 760 + 100 × 1 687),
+soit environ neuf fois plus : il ne vient donc qu'avec une question demandée
+seule.
 
 ## 7. Les contrôles et les tests
 
 ```
 $ uv run ruff check . && uv run ruff format --check .
 All checks passed!
-91 files already formatted
+92 files already formatted
 $ uv run bandit -q -r commun bloc1_donnees bloc2_modele bloc2_service_ia bloc3_application
 $ uv run pytest --cov --cov-fail-under=80 -q
-TOTAL                                        1320     26    98%
-Required test coverage of 80% reached. Total coverage: 98.03%
-459 passed, 2 warnings in 34.09s
+TOTAL                                        1320     27    98%
+Required test coverage of 80% reached. Total coverage: 97.95%
+459 passed, 2 warnings in 27.97s
 ```
 
 bandit ne signale rien. Sans `DATABASE_URL` :
 
 ```
 $ uv run pytest -q
-426 passed, 33 skipped, 2 warnings in 18.46s
+426 passed, 33 skipped, 2 warnings in 17.69s
 ```
 
 Trois tests s'ajoutent dans `tests/test_api_donnees.py` (17 au lieu de 14),

@@ -24,8 +24,8 @@
 -- Le projet n'en a pas besoin, et ne collecte donc pas ces colonnes
 -- (RGPD, minimisation). Le texte, lui, commence par le nom de son auteur :
 -- une donnée publique d'un élu dans sa fonction. Il est gardé tel quel en base,
--- l'API de données ne le rend pas, et le modèle ne lit pas cette formule
--- (bloc2_modele/preparer_texte.py).
+-- l'API de données le rend tel quel avec une question demandée seule, et le
+-- modèle ne lit pas cette formule (bloc2_modele/preparer_texte.py).
 --
 -- Filtres :
 --   - natquecod = 'QE' : les questions écrites, celles que l'application aide

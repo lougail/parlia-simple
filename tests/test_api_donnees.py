@@ -83,6 +83,7 @@ def test_une_question_trouvee(monkeypatch):
 
 
 def test_une_question_rend_son_texte(monkeypatch):
+    # La route rend le texte lu en base sans le retirer ni le changer.
     question = {"reference": "SEQ1", "texte": "M. X attire l'attention sur la gare."}
     monkeypatch.setattr(api_donnees, "lire_une_question", lambda reference: question)
     assert client.get("/questions/SEQ1", headers=entete()).json()["texte"] == question["texte"]

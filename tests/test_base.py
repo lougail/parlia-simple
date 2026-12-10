@@ -84,6 +84,7 @@ def test_charger_puis_relire(base_propre):
     recentes = api_donnees.lire_questions(limite=2, perimetre="Transports")
     assert recentes[0]["reference"] == "SEQTEST1"
     assert recentes[0]["perimetre"] == "Transports"
+    assert "texte" not in recentes[0]  # la liste ne rend pas le texte
 
     # La suite, page par page : SEQTEST1 (2099-01-02) puis SEQTEST2 (2099-01-01),
     # les deux plus récentes de la base ; les pages ne se recouvrent pas.
