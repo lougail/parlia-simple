@@ -79,10 +79,12 @@ def test_charger_puis_relire(base_propre):
     une = api_donnees.lire_une_question("SEQTEST2")
     assert une["ministere_depot"] == "Intérieur (MD)"
     assert une["ministere_reponse"] is None
+    assert une["texte"] is None  # le fichier CSV n'a pas le texte
 
     recentes = api_donnees.lire_questions(limite=2, perimetre="Transports")
     assert recentes[0]["reference"] == "SEQTEST1"
     assert recentes[0]["perimetre"] == "Transports"
+    assert "texte" not in recentes[0]  # la liste ne rend pas le texte
 
     # La suite, page par page : SEQTEST1 (2099-01-02) puis SEQTEST2 (2099-01-01),
     # les deux plus récentes de la base ; les pages ne se recouvrent pas.
@@ -197,9 +199,8 @@ def test_collecter_la_base_du_senat(base_propre, fausse_base_du_senat):
     une = api_donnees.lire_une_question("SEQTEST3")
     assert une["ministere_reponse"] == "Transports"  # l'espace en trop est parti
     assert une["perimetre"] == "Transports"
-    with connexion() as conn:
-        texte = conn.execute("SELECT texte FROM question WHERE reference = 'SEQTEST3'")
-        assert texte.fetchone()[0] == "M. X attire l'attention sur la gare."
+    # Le texte est rangé, puis rendu par l'API, tel que le Sénat le publie.
+    assert une["texte"] == "M. X attire l'attention sur la gare."
 
 
 def test_le_fichier_csv_n_efface_pas_le_texte(base_propre, fausse_base_du_senat):

@@ -181,7 +181,7 @@
     "/questions/{reference}": {
       "get": {
         "summary": "Une Question",
-        "description": "Une question, retrouvée par sa référence. Réponse 404 si elle n'existe pas.",
+        "description": "Une question entière, avec son texte tel que le Sénat le publie.\n\nLe texte vaut null quand la question vient du fichier CSV seul, qui ne l'a pas.\nRéponse 404 si la question n'existe pas.",
         "operationId": "une_question_questions__reference__get",
         "security": [
           {

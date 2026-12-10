@@ -47,7 +47,7 @@ REQUETE_QUESTIONS = """
 """
 
 REQUETE_UNE_QUESTION = """
-    SELECT q.reference, q.titre, q.nature, q.date_publication, q.url,
+    SELECT q.reference, q.titre, q.texte, q.nature, q.date_publication, q.url,
            depot.nom AS ministere_depot, reponse.nom AS ministere_reponse, reponse.perimetre
     FROM question AS q
     LEFT JOIN ministere AS depot ON depot.id = q.ministere_depot_id
@@ -135,7 +135,11 @@ def questions(
 
 @app.get("/questions/{reference}")
 def une_question(reference: str, utilisateur: str = Depends(verifier_jeton)) -> dict:
-    """Une question, retrouvée par sa référence. Réponse 404 si elle n'existe pas."""
+    """Une question entière, avec son texte tel que le Sénat le publie.
+
+    Le texte vaut null quand la question vient du fichier CSV seul, qui ne l'a pas.
+    Réponse 404 si la question n'existe pas.
+    """
     question = lire_une_question(reference)
     if question is None:
         raise HTTPException(status_code=404, detail="Question introuvable")

@@ -75,8 +75,9 @@ qu'aucune de ces colonnes n'entre dans le `SELECT`
 Une limite reste : le texte d'une question commence par le nom de son auteur
 (« M. X attire l'attention… »). C'est une donnée publique, celle d'un élu dans
 sa fonction, publiée sous Licence Ouverte. Le texte est gardé tel que le Sénat
-l'a publié. En revanche, l'API de données ne le rend pas, et le modèle ne lit
-pas cette formule d'ouverture (`bloc2_modele/preparer_texte.py`).
+l'a publié, et l'API de données le rend tel quel avec une question demandée
+seule. Le modèle, lui, ne lit pas cette formule d'ouverture
+(`bloc2_modele/preparer_texte.py`).
 
 **Ce qu'elle garde.** Trois conditions :
 
@@ -222,13 +223,16 @@ sur 48 653 questions, pour 100 questions demandées et sur trois essais :
 Constante `REQUETE_UNE_QUESTION`, pour la route `GET /questions/{reference}`.
 
 ```sql
-SELECT q.reference, q.titre, q.nature, q.date_publication, q.url,
+SELECT q.reference, q.titre, q.texte, q.nature, q.date_publication, q.url,
        depot.nom AS ministere_depot, reponse.nom AS ministere_reponse, reponse.perimetre
 FROM question AS q
 LEFT JOIN ministere AS depot ON depot.id = q.ministere_depot_id
 LEFT JOIN ministere AS reponse ON reponse.id = q.ministere_reponse_id
 WHERE q.reference = %(reference)s
 ```
+
+**Le texte.** C'est la seule requête de l'API qui lit la colonne `texte`. La
+liste, elle, ne la lit pas : cent textes alourdiraient chaque page.
 
 **Deux jointures vers la même table.** Une question a deux liens vers la table
 `ministere` : celui du dépôt et celui de la réponse. Chaque jointure reçoit un
