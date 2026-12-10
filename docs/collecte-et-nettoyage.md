@@ -351,8 +351,9 @@ restait entier (`docs/executions/2026-12-08-base-senat-et-modele.md`).
 
 **Le nom de l'auteur reste donc dans le texte rangé en base.** C'est une
 donnée publique, celle d'un élu dans sa fonction, publiée sous Licence
-Ouverte. On ne la recopie dans aucune autre colonne. L'API de données ne rend
-pas le texte, et le modèle ne lit pas la formule qui la contient.
+Ouverte. On ne la recopie dans aucune autre colonne. L'API de données rend
+le texte tel quel, avec une question demandée seule, et le modèle ne lit pas
+la formule qui la contient.
 
 ## Le rythme des collectes
 

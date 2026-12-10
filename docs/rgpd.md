@@ -71,7 +71,7 @@ L'auteur n'y sert donc à rien.
 | Le fichier CSV, `bloc1_donnees/collecte.py` | Huit colonnes lues sur vingt et une (`COLONNES`), dont sept rangées en base : ni le nom, ni le prénom, ni la civilité, ni la circonscription, ni le groupe politique du sénateur. Le fichier est lu en mémoire, jamais écrit sur le disque : les colonnes écartées disparaissent à la fin du script | `tests/test_collecte.py`, `test_nettoyer_garde_sept_colonnes_sans_le_nom_du_senateur` |
 | La base du Sénat, `bloc1_donnees/requete_base_senat.sql` | Les colonnes de l'auteur et de son groupe politique ne sont pas lues | `tests/test_collecte_base_senat.py`, `test_la_requete_ne_lit_pas_l_auteur` |
 | Le modèle, `bloc2_modele/preparer_texte.py` | La formule d'ouverture (« M. X attire l'attention de M. le ministre… ») est retirée avant l'entraînement et la prédiction | `tests/test_preparer_texte.py` |
-| L'API de données, `bloc1_donnees/api_donnees.py` | Elle ne rend pas le texte, qui commence par le nom de l'auteur | `docs/executions/2026-12-08-owasp.md`, section API3 |
+| L'API de données, `bloc1_donnees/api_donnees.py` | Elle ne lit que la table `question` et les ministères : ni les comptes, ni l'historique. Elle rend le texte tel que le Sénat le publie, avec une question demandée seule ; la liste ne le rend pas | `tests/test_api_donnees.py`, `test_seule_la_requete_d_une_question_lit_le_texte` ; `docs/executions/2026-12-10-texte-par-l-api.md` |
 | Le service d'IA, `bloc2_service_ia/client_mistral.py` | Le message envoyé à Mistral n'a ni la formule d'ouverture ni le nom de l'auteur, quand ils sont reconnus. Il n'a jamais la référence, la date ni le ministère qui a répondu | `tests/test_service_ia.py`, `test_le_message_n_a_ni_la_formule_ni_l_auteur` |
 | L'application, `bloc3_application/app.py` | Le texte saisi n'est pas gardé ; seul le titre va dans l'historique | `tests/test_application.py`, `test_poser_une_question_avec_son_texte` |
 | Les journaux, `commun/journal.py` | Ils n'écrivent jamais l'email, le titre, le texte, un mot de passe ou un jeton. Une connexion refusée s'écrit sans l'email essayé | `tests/test_journaux.py` ; `docs/executions/2026-12-08-owasp.md`, section A09 ; `docs/executions/2026-12-09-blocage-des-connexions.md`, section 8 |
@@ -250,8 +250,10 @@ ligne.
 s'appuie sur la date de la dernière question.
 
 **Le texte en base commence par le nom de l'auteur.** Il est gardé dans la
-table `question` tel que le Sénat l'a publié. Il n'est rendu par aucune API,
-et le modèle ne le lit pas.
+table `question` tel que le Sénat l'a publié, et l'API de données le rend tel
+quel avec une question demandée seule. C'est une donnée publique, celle d'un
+élu dans sa fonction, publiée sous Licence Ouverte. Le modèle, lui, ne lit
+pas la formule d'ouverture qui contient ce nom.
 
 **Ce qui part chez Mistral quand la formule n'est pas reconnue.** Cela arrive
 pour 0,78 % des textes. Le texte part alors entier, avec la formule, donc

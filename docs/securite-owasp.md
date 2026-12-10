@@ -77,7 +77,7 @@ les deux limites de l'inscription. Elles sont listées à la fin.
 |---|---|---|
 | API1 · Accès à l'objet d'un autre | Oui, pour l'historique | Chaque compte ne lit que ses questions |
 | API2 · Authentification cassée | Oui | Jeton JWT signé, daté, avec une audience ; blocage de 15 minutes après cinq échecs |
-| API3 · Champs exposés ou modifiables | Oui | Les réponses listent leurs champs ; le texte n'est pas rendu |
+| API3 · Champs exposés ou modifiables | Oui | Les réponses listent leurs champs ; le texte ne vient qu'avec une question demandée seule |
 | API4 · Consommation sans limite | Oui | Tailles bornées ; pas de limite du nombre d'appels |
 | API5 · Fonction d'administration exposée | Oui | La page d'administration vérifie le rôle, lu dans la base, à chaque requête |
 | API6 · Détournement d'un parcours métier | Peu | Le seul parcours, la prédiction, relève d'API4 |
@@ -163,15 +163,18 @@ un client change un champ qu'il ne devrait pas pouvoir changer.
 `/predire`.
 
 **Ce qui est fait.** Les requêtes SQL nomment chaque colonne rendue
-(`bloc1_donnees/api_donnees.py`, lignes 40 à 56). Le texte de la question
-n'y est pas, parce qu'il commence par le nom de son auteur. L'entrée de
+(`bloc1_donnees/api_donnees.py`, lignes 40 à 56). La liste ne rend pas le
+texte ; une question demandée seule le rend, tel que le Sénat le publie.
+Aucune colonne des comptes ni de l'historique n'est lue. L'entrée de
 `/predire` est décrite par une classe Pydantic, une description des champs
 attendus, qui n'accepte que `titre` et `texte` (`bloc2_modele/api_modele.py`,
 lignes 67 à 75). Un champ en plus est ignoré.
 
-**La preuve.** La réponse d'une question a huit champs, sans `texte`. Un appel
-à `/predire` avec `"role": "admin"` rend seulement `propositions` (section
-API3).
+**La preuve.** Le 8 décembre, la réponse d'une question avait huit champs,
+sans `texte`, et un appel à `/predire` avec `"role": "admin"` rendait
+seulement `propositions` (section API3). Depuis le 10 décembre, la réponse
+d'une question a un neuvième champ, `texte`, et la liste garde ses cinq
+champs (`docs/executions/2026-12-10-texte-par-l-api.md`).
 **La limite.** Aucune.
 
 ### API4 · Consommation sans limite (Unrestricted Resource Consumption)

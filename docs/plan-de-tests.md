@@ -5,10 +5,10 @@ ce qu'il vise, ce qu'il couvre et comment il s'y prend. Elle dit ensuite
 comment installer l'environnement de test, lancer les tests, calculer la
 couverture, et lire le résultat d'un passage.
 
-Le dernier passage complet date du 10 décembre 2026 : 456 tests réussis,
+Le dernier passage complet date du 10 décembre 2026 : 459 tests réussis,
 aucun échec, 98 % du code couvert
-(`docs/executions/2026-12-10-page-inscription.md`, section 9). Sans
-base, 423 tests réussissent et les 33 tests d'intégration sont sautés.
+(`docs/executions/2026-12-10-texte-par-l-api.md`, section 7). Sans
+base, 426 tests réussissent et les 33 tests d'intégration sont sautés.
 
 ## Les mots utilisés dans cette page
 
@@ -52,7 +52,7 @@ si `DATABASE_URL` est donnée. Sans elle, pytest les saute.
 | Fichier | Ce qu'il vise | Périmètre | Stratégie | Tests |
 |---|---|---|---|---:|
 | `tests/test_administration.py` | Les rôles et la page d'administration | Les quatre routes de l'administration : non connecté (303), utilisateur (403), administrateur (200) ; créer, changer le rôle, supprimer, avec leurs refus (400, 404, 422) ; le rôle lu à chaque requête ; le lien du menu ; la base en panne (503) ; les règles de `comptes.py` vérifiées avant d'ouvrir la base ; la commande avec et sans `--admin` | Simulé : la base est remplacée | 47 |
-| `tests/test_api_donnees.py` | L'API de données | Ses routes : `/sante`, `/questions` (avec `limite` et `decalage`), `/questions/{reference}`, `/metrics` ; 401, 404, 422 | Simulé : la lecture en base est remplacée | 14 |
+| `tests/test_api_donnees.py` | L'API de données | Ses routes : `/sante`, `/questions` (avec `limite` et `decalage`), `/questions/{reference}` (avec et sans texte), `/metrics` ; 401, 404, 422 | Simulé : la lecture en base est remplacée | 17 |
 | `tests/test_application.py` | L'application web et les comptes | Connexion, blocage après cinq échecs, cookie, déconnexion, accueil, question posée, historique, erreurs ; hachage bcrypt | Simulé : la base et l'API du modèle sont remplacées | 35 |
 | `tests/test_base.py` | Le SQL sur une vraie base | Collecte puis relecture par l'API, rattachement des ministères, troisième source, comptes et historique, tri RGPD | Intégration | 15 |
 | `tests/test_blocage.py` | Le blocage des connexions | Le compteur d'essais par adresse et par identifiant : le seuil de cinq, les 15 minutes, la remise à zéro, les essais en même temps, la mémoire, le journal | Unitaire, avec une fausse horloge | 24 |
@@ -252,7 +252,7 @@ un passage plus ancien.
 | API de données | `GET /sante` | `test_api_donnees.py`, `test_sante_sans_jeton` |
 | API de données | `POST /token` | `test_securite.py`, `test_token_avec_le_bon_mot_de_passe`, `test_token_avec_un_mauvais_mot_de_passe`, `test_token_sans_formulaire` ; le blocage après cinq échecs (429) : douze cas dans `test_securite.py` |
 | API de données | `GET /questions` | `test_api_donnees.py` : avec jeton, sans jeton (401), faux jeton (401), `limite` trop grande (422) ; `test_journaux.py` : base en panne (503) ; `test_base.py` : sur une vraie base |
-| API de données | `GET /questions/{reference}` | `test_api_donnees.py` : trouvée, introuvable (404), sans jeton (401) |
+| API de données | `GET /questions/{reference}` | `test_api_donnees.py` : trouvée, avec son texte, sans texte (`null`), introuvable (404), sans jeton (401) ; `test_base.py` : le texte rendu sur une vraie base |
 | API de données | `GET /metrics` | `test_api_donnees.py`, `test_metrics_pour_prometheus` ; `test_remaniement.py` |
 | API du modèle | `GET /sante` | `test_modele.py`, `test_sante_dit_si_le_modele_est_charge` |
 | API du modèle | `POST /token` | `test_modele.py`, `test_token_de_l_api_du_modele`, `test_token_de_l_api_du_modele_bloque_apres_cinq_echecs` |

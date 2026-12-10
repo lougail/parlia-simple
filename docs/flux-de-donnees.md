@@ -124,8 +124,8 @@ questions. De l'autre, celles de l'application.
 8. **La base vers l'API de données.** L'API lit les questions avec des
    requêtes SQL écrites à la main (`docs/requetes-sql.md`).
 9. **L'API de données vers un programme client.** Le client présente un
-   jeton, puis reçoit les questions en JSON (`docs/api.md`). Le texte des
-   questions n'est pas rendu.
+   jeton, puis reçoit les questions en JSON (`docs/api.md`). Le texte ne
+   vient qu'avec une question demandée seule.
 10. **La personne vers l'application.** Dans son navigateur, le collaborateur
     crée son compte, une seule fois, sur la page « Créer un compte » : son
     email et son mot de passe, tapé deux fois. Puis il se connecte avec son
@@ -162,7 +162,7 @@ questions. De l'autre, celles de l'application.
 | Flux | Donnée personnelle | Ce qu'on en fait |
 |---|---|---|
 | 2 et 3 | Le nom de l'auteur, son groupe politique | Non gardés ; la copie de la base du Sénat et ses fichiers sont effacés à la fin de chaque mise à jour (`docs/rgpd.md`, procédure 4) |
-| 3 à 5 | Le nom de l'auteur, au début du texte | Gardé en base tel que publié ; retiré avant le modèle |
+| 3 à 5, 9 | Le nom de l'auteur, au début du texte | Gardé en base tel que publié ; rendu tel quel par l'API de données, avec une question demandée seule ; retiré avant le modèle |
 | 10 et 11 | L'email, le mot de passe, le titre | Email gardé ; mot de passe haché ; titre gardé 12 mois |
 | 12 | Le titre et le texte | Envoyés à l'API du modèle, jamais écrits dans un journal |
 

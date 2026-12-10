@@ -151,7 +151,8 @@ périmètres stables. Par exemple, « Solidarités et santé » est rangé dans
 « Santé, familles et autonomie ». C'est ce périmètre que le modèle apprend.
 
 **L'API de données** (`api_donnees.py`) sert les questions en JSON :
-`GET /questions` et `GET /questions/{reference}`. Elle demande un jeton.
+`GET /questions` pour la liste, et `GET /questions/{reference}` pour une
+question avec son texte. Elle demande un jeton.
 
 ## Bloc 2 · Le modèle d'IA
 

@@ -213,7 +213,7 @@ d'actualité au Gouvernement (`QG`) que le fichier CSV apporte.
 | `GET /sante` | non | aucun | 200 `{"statut": "ok"}` |
 | `POST /token` | non | formulaire `username`, `password` | 200 le jeton ; 401 ; 429 après cinq échecs d'affilée, avec `Retry-After` ; 422 si un champ manque |
 | `GET /questions` | oui | `limite` : de 1 à 100, 20 par défaut ; `perimetre` : un périmètre, par exemple `Intérieur`, facultatif ; `decalage` : le nombre de questions à sauter, de 0 à 1 000 000, 0 par défaut | 200 une liste de questions, vide au-delà de la fin ; 401 ; 422 si `limite` sort de 1 à 100, ou si `decalage` est négatif, dépasse 1 000 000 ou n'est pas un nombre ; 503 si la base ne répond pas |
-| `GET /questions/{reference}` | oui | `reference` dans l'adresse, par exemple `SEQ26111083G` | 200 une question ; 401 ; 404 « Question introuvable » ; 503 |
+| `GET /questions/{reference}` | oui | `reference` dans l'adresse, par exemple `SEQ26111083G` | 200 une question, avec son texte ; 401 ; 404 « Question introuvable » ; 503 |
 | `GET /metrics` | non | aucun | 200 les mesures pour Prometheus, en texte |
 
 **L'ordre.** `GET /questions` rend les questions les plus récentes d'abord.
@@ -222,13 +222,19 @@ suivante ne se recouvrent jamais.
 
 **Lire toute la base.** On lit page par page, avec `limite=100` :
 `decalage=0`, puis `decalage=100`, `decalage=200`… jusqu'à une liste vide.
+Pour le texte d'une question, on la demande ensuite par sa référence.
 
 **Les champs rendus.** Chaque question de `GET /questions` a cinq champs :
 `reference`, `titre`, `date_publication`, `ministere_reponse` (le nom du
 ministère qui a répondu) et `perimetre` (son périmètre).
-`GET /questions/{reference}` en rend trois de plus : `nature` (QE pour une
-question écrite), `url` (la page du Sénat) et `ministere_depot`. Le texte de
-la question n'est rendu par aucune route.
+`GET /questions/{reference}` en rend quatre de plus : `texte`, `nature` (QE
+pour une question écrite), `url` (la page du Sénat) et `ministere_depot`.
+
+**Le texte.** Il est rendu tel que le Sénat le publie, formule d'ouverture
+comprise (« M. X attire l'attention de… »). Il vaut `null` pour une question
+que seul le fichier CSV apporte : ce fichier n'a pas le texte. La liste ne le
+rend pas, pour rester légère : un texte fait 1 687 caractères en moyenne
+(`docs/executions/2026-12-10-texte-par-l-api.md`).
 
 Exemple réel, le 8 décembre 2026, avant le paramètre `decalage`
 (`docs/executions/2026-12-08-exemples-api.md`) :
