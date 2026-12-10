@@ -105,8 +105,9 @@ def test_creer_lire_et_lister(base_propre):
 
 def test_un_email_deja_pris_est_refuse(base_propre):
     comptes.creer_un_compte("test-roles-a@exemple.fr", MOT_DE_PASSE)
-    with pytest.raises(ValueError, match="déjà un compte"):
+    with pytest.raises(comptes.EmailDejaPris, match="déjà un compte"):
         comptes.creer_un_compte("TEST-ROLES-A@exemple.fr", MOT_DE_PASSE)
+    assert issubclass(comptes.EmailDejaPris, ValueError)  # l'administration la rattrape aussi
 
 
 def test_les_changements_sont_journalises_sans_l_email(base_propre, caplog):

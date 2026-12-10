@@ -8,7 +8,9 @@ Un compte a l'un de deux rôles :
 Créer un compte :           uv run --env-file .env python -m bloc3_application.comptes prenom.nom@exemple.fr
 Créer un administrateur :   uv run --env-file .env python -m bloc3_application.comptes prenom.nom@exemple.fr --admin
 Le premier administrateur naît ainsi, au terminal. Les suivants peuvent naître
-sur la page « Administration ».
+sur la page « Administration ». Une personne peut aussi créer elle-même son
+compte sur la page « Créer un compte » de l'application : toujours un
+« utilisateur ».
 
 Le mot de passe est demandé au clavier, sans s'afficher, et n'est jamais enregistré :
 la base ne garde que son hachage bcrypt.
@@ -64,12 +66,21 @@ def verifier_le_role(role: str) -> None:
         raise ValueError("Le rôle doit être « utilisateur » ou « administrateur ».")
 
 
+class EmailDejaPris(ValueError):
+    """L'email a déjà un compte.
+
+    C'est une ValueError comme les autres refus : la page d'administration
+    montre son message tel quel. La page d'inscription, elle, la reconnaît et
+    donne un message général, pour ne pas dire qui a déjà un compte.
+    """
+
+
 def creer_un_compte(email: str, mot_de_passe: str, role: str = "utilisateur") -> int:
     """Enregistre un nouveau compte dans la base, et rend son numéro.
 
     Un email sans « @ » ou trop long, un mot de passe trop court ou trop long,
-    un rôle inconnu ou un email qui a déjà un compte : ValueError, avec un
-    message clair.
+    un rôle inconnu : ValueError, avec un message clair. Un email qui a déjà
+    un compte : EmailDejaPris, une sorte de ValueError.
     """
     # Le caractère nul, que PostgreSQL refuse dans un texte, compte comme un email invalide.
     if "@" not in email or "\x00" in email:
@@ -81,6 +92,8 @@ def creer_un_compte(email: str, mot_de_passe: str, role: str = "utilisateur") ->
     if len(mot_de_passe.encode()) > LONGUEUR_MAXIMUM:
         raise ValueError(f"Le mot de passe doit faire au plus {LONGUEUR_MAXIMUM} octets.")
     verifier_le_role(role)
+    # bcrypt calcule l'empreinte avant l'envoi à la base : il tourne aussi quand
+    # l'email est déjà pris. Le temps de réponse ne dit donc pas si le compte existe.
     try:
         with connexion() as conn:
             identifiant = conn.execute(
@@ -89,7 +102,7 @@ def creer_un_compte(email: str, mot_de_passe: str, role: str = "utilisateur") ->
                 (email.strip().lower(), hacher(mot_de_passe), role),
             ).fetchone()[0]
     except psycopg.errors.UniqueViolation:
-        raise ValueError("Cet email a déjà un compte.") from None
+        raise EmailDejaPris("Cet email a déjà un compte.") from None
     log.info("Compte %s créé, rôle %s", identifiant, role)
     return identifiant
 
