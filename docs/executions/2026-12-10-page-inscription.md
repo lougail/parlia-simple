@@ -89,6 +89,11 @@ $ curl -s $A/connexion | grep -o "<a href=\"/inscription\">[^<]*</a>"
 <a href="/inscription">Créer un compte</a>
 ```
 
+Après l'essai, la relecture a changé « (12 mois au plus) » en « (environ
+12 mois) » dans cette phrase : l'historique est effacé chaque mois, après
+12 mois, donc une question peut rester un peu plus de 12 mois
+(`docs/rgpd.md`, procédure 1).
+
 ## 2 · L'inscription réussie, avec un champ `role=administrateur` forgé
 
 ```text

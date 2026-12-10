@@ -161,7 +161,10 @@ zéro. Au-delà de cinq envois en quinze minutes depuis une même adresse, la
 page répond 429, « Trop d'essais. Réessayez dans 15 minutes. », avec
 `Retry-After`, sans lire la base ni créer de compte. Ce compteur est à part
 de celui de la connexion : cinq inscriptions ne bloquent pas la connexion
-depuis le même poste, et l'inverse.
+depuis le même poste, et l'inverse. Une seule exception, sans effet sur un
+vrai compte : une connexion essayée avec le faux email `inscription`, qui
+n'a pas de « @ », partage le compteur de l'inscription, depuis la même
+adresse.
 
 **Un client honnête ne se bloque pas.** Un mot de passe juste remet le
 compteur à zéro. Un client qui donne le bon mot de passe à chaque appel ne

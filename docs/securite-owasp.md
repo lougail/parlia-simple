@@ -192,8 +192,9 @@ ligne 20).
 caractères et un texte de 10 001 aussi. L'application refuse un titre de
 4 caractères (section API4).
 
-**Les limites.** Aucun service ne limite le nombre d'appels par client ou par
-minute. L'application lit le formulaire en entier avant de vérifier sa taille.
+**Les limites.** Hors la page « Créer un compte » (cinq envois par quart
+d'heure et par adresse, voir API6), aucun service ne limite le nombre
+d'appels par client ou par minute. L'application lit le formulaire en entier avant de vérifier sa taille.
 
 ### API5 · Fonction d'administration exposée (Broken Function Level Authorization)
 
@@ -207,7 +208,7 @@ API, elles, n'ont toujours aucune fonction d'administration.
 **Ce qui est fait.**
 
 - Chaque route de l'administration commence par le même contrôle,
-  `controler_l_administrateur` (`app.py`, lignes 350 à 366). Sans cookie
+  `controler_l_administrateur` (`app.py`, lignes 351 à 367). Sans cookie
   valable : retour à la connexion (303). Avec un compte qui n'est pas
   administrateur : une page 403 « Accès refusé », et une ligne dans le
   journal. Le contrôle vaut pour la page et pour chacune de ses trois actions.
@@ -523,7 +524,7 @@ l'accueil (essai du blocage, sections 5, 6, 7 et 11).
 ne dit pas qu'un email a déjà un compte : elle répond « Inscription
 impossible avec cet email et ce mot de passe. » (`app.py`, ligne 281).
 bcrypt calcule l'empreinte avant l'envoi à la base, donc aussi quand
-l'email est pris (`comptes.py`, ligne 102) : les deux cas prennent le même
+l'email est pris (`comptes.py`, ligne 102) : les deux cas prennent à peu près le même
 temps, entre 0,21 et 0,27 seconde (essai de l'inscription, section 7).
 Mais la réponse diffère quand même : 400 et la page pour un email pris, 303
 vers `/connexion?compte=cree` pour un email libre. Sans envoyer d'email, on
@@ -567,7 +568,7 @@ passe, ni jeton. Ces évènements sont notés :
 - une inscription réussie, par le numéro du compte, et une inscription
   refusée, avec la raison, sans l'email (`app.py`, lignes 261, 285 et 288) ;
 - l'administration refusée à un compte qui n'est pas administrateur
-  (`app.py`, lignes 361 à 363) ;
+  (`app.py`, lignes 362 à 364) ;
 - un compte créé, un rôle changé, un compte supprimé (`comptes.py`, lignes
   106, 161 et 181) ;
 - le début d'un blocage (`commun/blocage.py`, lignes 115 à 119) ;
@@ -635,7 +636,8 @@ Deux limites de la revue ont été traitées le 9 décembre 2026, par
 
 Les sept limites qui restent :
 
-1. Aucune limite du nombre d'appels par client.
+1. Aucune limite du nombre d'appels par client, hors la page « Créer un
+   compte » (cinq envois par quart d'heure et par adresse).
 2. Pas d'en-têtes de sécurité dans les réponses de l'application.
 3. `/docs` et `/metrics` répondent sans jeton sur chaque service.
 4. Pas de HTTPS dans la pile : il faut un serveur frontal en ligne, et `COOKIE_SECURISE=1`.
