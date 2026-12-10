@@ -135,7 +135,8 @@ bien que le premier est refusé.
 
 **Depuis.** L'entraînement ne garde que les questions écrites. Le 8 décembre,
 la chaîne mesure 0,74 sur le fichier d'un an, et le modèle complet 0,937 sur
-le poste.
+le poste. Le 9 décembre, sur la base du jour, le modèle complet mesure 0,946
+(`docs/executions/2026-12-09-base-du-jour.md`).
 
 Sous le seuil, le script écrit `Modèle refusé` et s'arrête avec le code 1.
 L'étape 8 ne tourne pas : le modèle n'est pas gardé.

@@ -68,7 +68,7 @@ class Question(BaseModel):
     """Ce que le client envoie. Pydantic refuse un titre ou un texte hors limites (réponse 422).
 
     Le texte est facultatif : sans lui, le modèle lit le titre seul. 10 000
-    caractères suffisent : le plus long texte depuis 2017 en fait 5 356.
+    caractères suffisent : le plus long texte de la base en fait 5 958.
     """
 
     titre: str = Field(min_length=5, max_length=500)

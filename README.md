@@ -6,8 +6,8 @@ Un collaborateur de sénateur écrit le titre d'une question, et son texte s'il
 l'a. L'application propose les trois ministères les plus probables, chacun avec
 un score. La décision reste à la personne.
 
-Les données sont publiques : ce sont les questions écrites publiées par le
-Sénat depuis 2017, sous Licence Ouverte.
+Les données sont publiques : ce sont les questions publiées par le Sénat
+depuis 2017, sous Licence Ouverte. Le modèle apprend sur les questions écrites.
 
 ![Architecture de ParlIA en trois blocs](docs/architecture.png)
 
@@ -56,7 +56,7 @@ sont dans `docs/executions/`, datées.
 | Document | Ce qu'il couvre |
 |---|---|
 | [La collecte et le nettoyage](docs/collecte-et-nettoyage.md) | Les trois sources, les commandes, chaque règle de nettoyage |
-| [Les requêtes SQL](docs/requetes-sql.md) | Chaque requête, ses filtres, ses jointures et ses index |
+| [Les requêtes SQL](docs/requetes-sql.md) | Les requêtes principales, leurs filtres, leurs jointures et leurs index |
 | [Le modèle de données](docs/modele-de-donnees.md) | Le MCD Merise avec ses cardinalités, le modèle logique et les tables |
 | [Les données personnelles](docs/rgpd.md) | Le registre des traitements et les procédures de tri |
 
@@ -285,7 +285,7 @@ Depuis la correction, la collecte prévient, et l'alerte
 **Le blocage des connexions** (`commun/blocage.py`). L'identifiant est le nom
 envoyé à `POST /token`, ou l'email envoyé à la page de connexion. Après cinq
 mots de passe faux d'affilée pour un même identifiant, depuis une même
-adresse, tout essai de cette adresse est refusé pendant 15 minutes, même avec
+adresse, tout essai de cet identifiant depuis cette adresse est refusé pendant 15 minutes, même avec
 le bon mot de passe. Chaque échec est noté dans le journal.
 
 **Les secrets** sont dans le fichier `.env`, jamais dans le code ni dans Git.
@@ -335,6 +335,13 @@ ajoute la colonne `texte`, sans rien effacer. À faire avant les collectes.
 
 ```bash
 docker compose exec -T db psql -U parlia -d parlia < bloc1_donnees/schema.sql
+```
+
+Rejouer aussi `schema_application.sql`. Sur une base créée avant les rôles,
+cela ajoute la colonne `role` des comptes, sans rien effacer.
+
+```bash
+docker compose exec -T db psql -U parlia -d parlia < bloc3_application/schema_application.sql
 ```
 
 Collecter la troisième source, la base complète du Sénat. Une seule commande :

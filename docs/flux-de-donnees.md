@@ -28,6 +28,11 @@ quel moyen.
 
 ## Le diagramme
 
+Ce diagramme suit une question, de sa source à l'écran. Il ne montre pas le
+service d'IA du marché : l'envoi d'un titre et d'un texte à Mistral, et la
+table `proposition_service_ia`, sont décrits dans `docs/service-ia.md` et au
+traitement 7 de `docs/rgpd.md`.
+
 ```mermaid
 flowchart TB
     subgraph sources["Les trois sources, publiques"]
@@ -103,8 +108,9 @@ questions. De l'autre, celles de l'application.
    (`questions.zip`, 285 Mo) dans un dossier temporaire. Il le restaure dans
    une base à part, `senat_source`, par `psql` dans le conteneur `db`.
    `collecte_base_senat.py` y lit les questions écrites depuis 2017, avec leur
-   texte. Il les lit par lots de 5 000, sans les questions de rappel et sans
-   les colonnes de l'auteur (`requete_base_senat.sql`). Puis la copie et les
+   texte. Il les lit par lots de 5 000, sans les colonnes de l'auteur
+   (`requete_base_senat.sql`). Le nettoyage écarte ensuite les questions de
+   rappel. Puis la copie et les
    fichiers sont effacés, parce qu'ils contiennent le nom et le groupe
    politique des sénateurs. Format : un dump SQL de PostgreSQL, dans une
    archive zip.
@@ -170,4 +176,4 @@ Le registre complet et les procédures de tri sont dans `docs/rgpd.md`.
 
 ## Accessibilité du document
 
-Ce document comporte un seul titre de premier niveau et une hiérarchie de titres sans saut de niveau. Chaque figure a une alternative textuelle et, pour les schémas, une description en texte. Les tableaux ont une ligne d'en-tête et aucune cellule fusionnée. Les liens sont explicites hors contexte. Aucune information n'est portée par la couleur seule. Les sigles sont expliqués à leur première apparition. Pour être remis, il s'exporte en PDF balisé (PDF/UA), langue déclarée en français et titre renseigné, comme le décrit le gabarit de documentation accessible du projet. Recommandations suivies : Atalan, guides AcceDe pour les documents bureautiques et PDF accessibles ; association Valentin Haüy, recommandations pour la rédaction de documents accessibles.
+Ce document comporte un seul titre de premier niveau et une hiérarchie de titres sans saut de niveau. Chaque figure a une alternative textuelle et, pour les schémas, une description en texte. Les tableaux ont une ligne d'en-tête et aucune cellule fusionnée. Les liens sont explicites hors contexte. Aucune information n'est portée par la couleur seule. Les sigles sont expliqués à leur première apparition. Pour être remis, il s'exporte en PDF balisé (PDF/UA), langue déclarée en français et titre renseigné. Recommandations suivies : Atalan, guides AcceDe pour les documents bureautiques et PDF accessibles ; association Valentin Haüy, recommandations pour la rédaction de documents accessibles.

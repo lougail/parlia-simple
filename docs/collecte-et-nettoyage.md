@@ -174,13 +174,13 @@ doublons entre sources »). Chaque commande peut se relancer.
    `questions-depuis-un-an.csv`. Si le fichier a disparu, elle lève une
    erreur claire.
 2. `telecharger()` télécharge le fichier et le lit avec pandas.
-3. `nettoyer()` garde 7 colonnes, leur donne leur nom dans la base, puis
+3. `nettoyer()` lit 8 colonnes, leur donne leur nom dans la base, puis
    applique `nettoyer_les_lignes()`.
 4. `charger()` range chaque question dans PostgreSQL.
 
 ### `collecte_base_senat.py` (source 3)
 
-1. `main()` lit `SENAT_SOURCE_URL`. Sans elle, le script s'arrête (code 1)
+1. `main()` lit `SENAT_SOURCE_URL` et `DATABASE_URL`. Sans l'une d'elles, le script s'arrête (code 1)
    avec un message.
 2. `collecter()` ouvre la base du Sénat et lance la requête de
    `requete_base_senat.sql` (expliquée dans `docs/requetes-sql.md`) avec un

@@ -175,7 +175,8 @@ DATABASE_URL=postgresql://parlia:parlia@localhost:5440/parlia uv run pytest --co
 docker stop parlia-test-db
 ```
 
-Les tests créent eux-mêmes les tables (`tests/test_base.py`).
+Les tests créent eux-mêmes les tables (`tests/test_base.py`,
+`tests/test_comptes_base.py`, `tests/test_service_ia_base.py`).
 
 **Sur une pull request** : les contrôles s'affichent en bas de la page de la
 pull request. En ligne de commande :

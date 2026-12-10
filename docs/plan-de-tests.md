@@ -60,7 +60,7 @@ si `DATABASE_URL` est donnée. Sans elle, pytest les saute.
 | `tests/test_chaine_du_modele.py` | Les deux gardes de la chaîne du modèle | Le contrôle des données avant l'entraînement, la validation du score après | Unitaire et simulé | 19 |
 | `tests/test_client_api_modele.py` | L'appel de l'application à l'API du modèle | `POST /token` puis `POST /predire`, avec le jeton ; réseau en panne ; mauvais mot de passe ; vingt jetons de suite pendant qu'un intrus se bloque | Simulé : les appels HTTP sont remplacés | 5 |
 | `tests/test_collecte.py` | La collecte du fichier CSV | L'API de data.gouv.fr, le téléchargement, le nettoyage (dont les questions de rappel écartées), les périmètres | Simulé : le réseau est remplacé | 13 |
-| `tests/test_collecte_base_senat.py` | La troisième source | La requête (sans l'auteur ni les rappels), la lecture par lots, la lecture seule, les erreurs | Simulé : les connexions sont remplacées | 12 |
+| `tests/test_collecte_base_senat.py` | La troisième source | La requête (sans l'auteur), la lecture par lots, la lecture seule, les erreurs | Simulé : les connexions sont remplacées | 12 |
 | `tests/test_comptes_base.py` | Les rôles et l'inscription sur une vraie base | La colonne `role` ajoutée sans rien effacer, le schéma rejoué, le `CHECK`, l'email en double, le changement de rôle, la suppression avec l'historique, le dernier administrateur, deux changements au même instant, le journal sans email ; l'inscription qui crée un `utilisateur` malgré un champ `role` forgé, puis la connexion, le 403 de l'administration et la seconde inscription refusée | Intégration | 15 |
 | `tests/test_inscription.py` | La page « Créer un compte » | Le formulaire (labels, `autocomplete`, aides, aucun champ de rôle, les liens), la phrase sur les données gardées ; la création d'un `utilisateur`, même avec un champ `role` forgé ; les refus (formulaire vide ou incomplet, mots de passe différents, trop court, trop long, email invalide, caractère nul, email déjà pris avec un message général) en 400, l'email gardé, jamais le mot de passe ; la personne déjà connectée ; la base en panne (503) ; le journal sans email ; le frein de cinq envois (429), à part du compteur de la connexion | Simulé : la base est remplacée | 30 |
 | `tests/test_mettre_a_jour_base_senat.py` | La mise à jour de la base du Sénat | Téléchargement (réseau en panne, 404), archive sans `questions.sql`, abîmée ou tronquée, restauration ratée, table vide ou absente, ordre des étapes, effacement de la copie et des fichiers même en cas d'erreur, base du projet refusée comme copie, code de sortie 1 | Simulé : le réseau, `docker compose` et les connexions sont remplacés | 34 |
@@ -116,7 +116,7 @@ l'API que l'application appelle.
 **Stratégie.** Un petit modèle est entraîné dans le test sur 36 titres
 inventés, puis prêté à l'API. Les tests vérifient le comportement, pas le
 score réel. Le score réel se mesure à part, sur les vraies données
-(`docs/executions/2026-12-08-base-senat-et-modele.md`).
+(`docs/executions/2026-12-09-base-du-jour.md`).
 
 | Cas | Partie visée | Ce qu'il vérifie |
 |---|---|---|
@@ -377,9 +377,15 @@ docker stop parlia-test-db
 La chaîne GitHub lance la même commande à chaque pull request, avec sa propre
 base, après ruff et bandit (`docs/ci-cd.md`).
 
-## Lire le dernier passage
+## Lire un passage
 
-Le 8 décembre 2026, avec une base jetable (`docs/executions/2026-12-08-tests.md`) :
+Le dernier passage date du 10 décembre 2026
+(`docs/executions/2026-12-10-texte-par-l-api.md`) : 459 tests réussis, et
+98 % de couverture, soit 27 lignes non couvertes sur 1 320. Sans base, 426
+réussissent et les 33 tests d'intégration sont sautés.
+
+La lecture ci-dessous porte sur un passage plus ancien, celui du 8 décembre
+2026, avec une base jetable (`docs/executions/2026-12-08-tests.md`) :
 
 - **157 tests réussis, aucun échec, aucun sauté.** Les programmes de test
   tournent sans erreur, et le code fait ce que chaque test attend.
@@ -392,10 +398,9 @@ Le 8 décembre 2026, avec une base jetable (`docs/executions/2026-12-08-tests.md
 - **Les lignes non couvertes**, ce 8 décembre, servent à lancer les scripts
   depuis le terminal :
   - la ligne `if __name__ == "__main__"` de chaque script ;
-  - la fin de `main()` dans `collecte.py` (lignes 187 à 190) et
-    `entrainer.py` (lignes 117 à 122) ;
+  - la fin de `main()` dans `collecte.py` et dans `entrainer.py` ;
   - la création d'un compte au clavier dans `comptes.py` (`main()`) ;
-  - le message d'un modèle absent au démarrage (`api_modele.py`, ligne 43).
+  - le message d'un modèle absent au démarrage (`api_modele.py`).
 
   La collecte et l'entraînement ont tourné pour de vrai, pour préparer la
   pile de la revue OWASP (`docs/executions/2026-12-08-owasp.md`, en tête).
@@ -413,9 +418,9 @@ Le 8 décembre 2026, avec une base jetable (`docs/executions/2026-12-08-tests.md
 
 **Ce que les tests ne prouvent pas.** La qualité du modèle sur les vraies
 questions. Elle se mesure à part, sur 20 % des questions gardées pour
-l'évaluation (`docs/executions/2026-12-08-base-senat-et-modele.md`). Et la
+l'évaluation (`docs/executions/2026-12-09-base-du-jour.md`). Et la
 chaîne du modèle refuse un modèle sous le seuil (`docs/chaine-du-modele.md`).
 
 ## Accessibilité du document
 
-Ce document comporte un seul titre de premier niveau et une hiérarchie de titres sans saut de niveau. Chaque figure a une alternative textuelle et, pour les schémas, une description en texte. Les tableaux ont une ligne d'en-tête et aucune cellule fusionnée. Les liens sont explicites hors contexte. Aucune information n'est portée par la couleur seule. Les sigles sont expliqués à leur première apparition. Pour être remis, il s'exporte en PDF balisé (PDF/UA), langue déclarée en français et titre renseigné, comme le décrit le gabarit de documentation accessible du projet. Recommandations suivies : Atalan, guides AcceDe pour les documents bureautiques et PDF accessibles ; association Valentin Haüy, recommandations pour la rédaction de documents accessibles.
+Ce document comporte un seul titre de premier niveau et une hiérarchie de titres sans saut de niveau. Il n'a pas de figure. Les tableaux ont une ligne d'en-tête et aucune cellule fusionnée. Les liens sont explicites hors contexte. Aucune information n'est portée par la couleur seule. Les sigles sont expliqués à leur première apparition. Pour être remis, il s'exporte en PDF balisé (PDF/UA), langue déclarée en français et titre renseigné. Recommandations suivies : Atalan, guides AcceDe pour les documents bureautiques et PDF accessibles ; association Valentin Haüy, recommandations pour la rédaction de documents accessibles.
