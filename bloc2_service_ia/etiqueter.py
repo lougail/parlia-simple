@@ -11,7 +11,7 @@ Un refus ou une réponse hors liste n'est jamais rangé comme une proposition :
 il est compté dans le bilan, et la question sera reproposée au passage suivant.
 
 Les propositions validées ne servent pas, pour l'instant, à entraîner le
-modèle maison : la mesure « avec ou sans ces étiquettes » est écartée (D50).
+modèle maison : la mesure « avec ou sans ces étiquettes » est écartée, faute de temps.
 """
 
 import argparse

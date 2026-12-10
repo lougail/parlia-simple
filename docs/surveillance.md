@@ -1,8 +1,24 @@
 # La surveillance de ParlIA
 
-Ce document dit ce qu'on surveille, avec quel seuil, avec quels outils, et
-comment les installer, les régler et s'en servir. Il couvre aussi les journaux
-des trois services.
+Cette page dit ce qu'on surveille, avec quel seuil et avec quels outils. Elle
+dit comment installer ces outils, les régler et s'en servir. Elle couvre aussi
+les journaux des trois services.
+
+## Les mots utilisés dans cette page
+
+| Mot | Ce qu'il veut dire |
+|---|---|
+| Mesure | Un nombre qu'un service publie sur lui-même, par exemple le nombre de requêtes reçues |
+| `/metrics` | La page où chaque service publie ses mesures, en texte |
+| Prometheus | L'outil qui lit les mesures, les garde dans le temps et vérifie les règles d'alerte |
+| Grafana | L'outil qui affiche les mesures en courbes, dans un tableau de bord |
+| Alerte | Une règle qui sonne quand une mesure dépasse son seuil pendant une durée donnée |
+| « pending », « firing » | Les états d'une alerte : condition vraie mais durée pas encore atteinte, puis alerte qui sonne |
+| Erreur 5xx | Une réponse HTTP qui dit que le serveur n'a pas pu répondre, par sa faute |
+| Histogramme | Une mesure qui range les valeurs par tranches, et garde leur somme et leur nombre |
+| Périmètre | Un ministère d'aujourd'hui, avec tous ses anciens noms. Le modèle en connaît 24 |
+| Journal | Les messages qu'un programme écrit pendant qu'il tourne, pour dire ce qu'il fait |
+| Jeton | Une preuve d'identité temporaire, donnée après un mot de passe juste |
 
 ## Ce qu'on surveille
 
@@ -13,10 +29,10 @@ indiquée.
 
 | Mesure | Publiée par | Ce qu'elle dit | Alerte | Seuil et durée | Pourquoi ce seuil |
 |---|---|---|---|---|---|
-| `up` | Prometheus lui-même | 1 si le service répond, 0 sinon | `ServiceArrete` (critique) | `== 0` pendant 1 minute | Un service arrêté ne rend plus rien : une minute laisse passer un redémarrage normal. |
-| `http_requests_total{status="5xx"}` | les trois services | le nombre de réponses en erreur serveur | `ErreursServeur` (haute) | plus de 0 par seconde sur 5 minutes, pendant 2 minutes | Une erreur 5xx veut dire qu'un service ne peut pas répondre (plantage, base ou modèle indisponible) : aucune n'est normale. |
+| `up` | Prometheus lui-même | 1 si le service répond, 0 sinon | `ServiceArrete` (critique) | `== 0` pendant 1 minute | Un service arrêté ne rend plus rien. Une minute laisse passer un redémarrage normal. |
+| `http_requests_total{status="5xx"}` | les trois services | le nombre de réponses en erreur serveur | `ErreursServeur` (haute) | plus de 0 par seconde sur 5 minutes, pendant 2 minutes | Une erreur 5xx veut dire qu'un service ne peut pas répondre (plantage, base ou modèle indisponible). Aucune n'est normale. |
 | `parlia_confiance` (histogramme) | l'API du modèle | le score du premier ministère proposé | `ConfianceDuModeleBasse` (moyenne) | score moyen sur 1 heure `< 0,20` pendant 10 minutes | Mesuré sur le jeu de test : 0,438 avec le texte, 0,306 avec le titre seul. L'application accepte un titre seul, donc le seuil reste en dessous (`docs/executions/2026-12-08-base-senat-et-modele.md`). |
-| `parlia_ministeres_sans_perimetre` | l'API de données | le nombre de ministères de la base sans périmètre (`perimetre` vide) : leur nom manquait dans `perimetres.csv` à la dernière collecte | `MinistereSansPerimetre` (moyenne) | `> 0` pendant 1 minute | Un seul ministère sans périmètre suffit à perdre ses questions à l'entraînement : c'est l'incident du remaniement (`docs/incidents/2026-12-remaniement.md`). |
+| `parlia_ministeres_sans_perimetre` | l'API de données | le nombre de ministères de la base sans périmètre (`perimetre` vide). Leur nom manquait dans `perimetres.csv` à la dernière collecte | `MinistereSansPerimetre` (moyenne) | `> 0` pendant 1 minute | Un seul ministère sans périmètre suffit à perdre ses questions à l'entraînement. C'est l'incident du remaniement (`docs/incidents/2026-12-remaniement.md`). |
 
 Deux autres mesures servent au tableau de bord, sans alerte :
 
@@ -24,27 +40,31 @@ Deux autres mesures servent au tableau de bord, sans alerte :
 - `parlia_predictions_total` : le nombre de prédictions, par ministère proposé
   en premier. Si un ministère disparaît des propositions, on le voit ici.
 
-`http_requests_total` et `http_request_duration_seconds` viennent de la
-bibliothèque `prometheus-fastapi-instrumentator`, une ligne par service.
-`parlia_confiance`, `parlia_predictions_total` et `parlia_ministeres_sans_perimetre`
-sont écrites dans le code (`bloc2_modele/api_modele.py`, `bloc1_donnees/api_donnees.py`).
+**D'où viennent les mesures.** `http_requests_total` et
+`http_request_duration_seconds` viennent de la bibliothèque
+`prometheus-fastapi-instrumentator`, avec une ligne par service.
+`parlia_confiance`, `parlia_predictions_total` et
+`parlia_ministeres_sans_perimetre` sont écrites dans le code
+(`bloc2_modele/api_modele.py`, `bloc1_donnees/api_donnees.py`).
 
-`parlia_ministeres_sans_perimetre` est lue dans la base à chaque passage de
-Prometheus (`Gauge.set_function`). Si la base ne répond pas, elle vaut NaN
-(« inconnue ») et `/metrics` répond quand même : la connexion abandonne après
-3 secondes (`commun/base_de_donnees.py`), avant que Prometheus ne renonce
-(10 secondes). L'alerte `ServiceArrete` ne sonne donc pas à tort pour l'API de
-données, et son journal dit que la base est injoignable.
+**Quand la base ne répond pas.** `parlia_ministeres_sans_perimetre` est lue
+dans la base à chaque passage de Prometheus (`Gauge.set_function`). Si la base
+ne répond pas, elle vaut NaN (« inconnue »), et `/metrics` répond quand même.
+La connexion abandonne en effet après 3 secondes (`commun/base_de_donnees.py`),
+avant que Prometheus ne renonce (10 secondes). L'alerte `ServiceArrete` ne
+sonne donc pas à tort pour l'API de données, et son journal dit que la base
+est injoignable.
 
 ## Pourquoi Prometheus et Grafana
 
 - **Prometheus** garde les mesures dans le temps et vérifie les règles
-  d'alerte. Il va lui-même lire `/metrics` : les services n'ont rien à envoyer.
-  FastAPI a une bibliothèque toute faite pour publier les mesures HTTP.
+  d'alerte. Il va lui-même lire `/metrics` : les services n'ont rien à
+  envoyer. FastAPI a une bibliothèque toute faite pour publier les mesures
+  HTTP.
 - **Grafana** affiche ces mesures en courbes, sans code, et lit Prometheus
   directement.
-- Les deux sont libres, gratuits, et tournent dans Docker sur l'ordinateur :
-  les mesures restent sur la machine.
+- Les deux sont libres et gratuits. Ils tournent dans Docker sur
+  l'ordinateur, donc les mesures restent sur la machine.
 
 ## Installer
 
@@ -75,28 +95,28 @@ Pour changer un seuil : modifier `alertes.yml`, puis `docker compose restart pro
 
 ## S'en servir
 
-- Voir les alertes : http://localhost:9090/alerts. Chaque règle y est
-  « inactive », « pending » (condition vraie, durée pas encore atteinte) ou
-  « firing ».
-- Lire une mesure : onglet « Query » de Prometheus, par exemple
+- **Voir les alertes** : http://localhost:9090/alerts. Chaque règle y est
+  « inactive », « pending » ou « firing ».
+- **Lire une mesure** : onglet « Query » de Prometheus, par exemple
   `parlia_ministeres_sans_perimetre`.
-- Les mêmes réponses, en texte, par l'API de Prometheus :
+- **Les mêmes réponses, en texte**, par l'API de Prometheus :
   `curl -s localhost:9090/api/v1/alerts`.
-- Voir les courbes : Grafana, dossier « ParlIA », tableau « ParlIA · surveillance ».
-  Il montre les services en marche, les requêtes par seconde, le temps de
-  réponse, les erreurs 5xx, le score moyen du modèle, les prédictions par
-  ministère et les ministères sans périmètre.
+- **Voir les courbes** : Grafana, dossier « ParlIA », tableau « ParlIA ·
+  surveillance ». Il montre les services en marche, les requêtes par seconde,
+  le temps de réponse, les erreurs 5xx, le score moyen du modèle, les
+  prédictions par ministère et les ministères sans périmètre.
 
 Essai du 8 décembre 2026 : l'alerte `MinistereSansPerimetre` a été
-déclenchée dans un Prometheus jetable, la capture est dans
+déclenchée dans un Prometheus jetable. La capture est dans
 `docs/executions/2026-12-08-incident-remaniement.md`.
 
 ## Les journaux
 
-Les trois services et les scripts (collectes, entraînement, contrôles de la
-chaîne du modèle) écrivent leur journal avec le module `logging` de Python,
-jamais avec `print`. `commun/journal.py` donne à tous le même format :
-l'heure, le niveau, le nom du service ou du script, le message.
+**Ce qui écrit un journal.** Les trois services et les scripts (collectes,
+entraînement, contrôles de la chaîne du modèle). Ils l'écrivent avec le module
+`logging` de Python, jamais avec `print`. `commun/journal.py` leur donne à
+tous le même format : l'heure, le niveau, le nom du service ou du script, le
+message.
 
 ```
 2026-12-08 10:15:02,777 WARNING collecte 1 ministère(s) sans périmètre, à ajouter dans perimetres.csv : Santé, solidarités et territoires
@@ -111,11 +131,11 @@ l'heure, le niveau, le nom du service ou du script, le message.
 | Blocage, dans les trois services | `blocage` | le début d'un blocage de 15 minutes, au cinquième échec d'affilée |
 | Collecte | `collecte`, `collecte_base_senat` | chaque étape ; les ministères sans périmètre ; une panne du réseau ou de la base |
 
-Ce que le journal n'écrit jamais : le titre ou le texte d'une question, une
+**Ce que le journal n'écrit jamais.** Le titre ou le texte d'une question, une
 adresse e-mail, un nom d'utilisateur, un mot de passe ou un jeton. Quand la
-base ne répond pas, il écrit le type de l'erreur, pas son message : le message
-de psycopg peut contenir un morceau de l'adresse de la base, donc du mot de
-passe. Des tests le vérifient (`tests/test_journaux.py`).
+base ne répond pas, il écrit le type de l'erreur, pas son message. Le message
+de psycopg peut en effet contenir un morceau de l'adresse de la base, donc du
+mot de passe. Des tests le vérifient (`tests/test_journaux.py`).
 
 Lire le journal d'un service lancé par Docker :
 
@@ -127,7 +147,7 @@ Lancé à la main avec `uvicorn`, le journal s'affiche dans le terminal.
 
 ## Les limites
 
-- Les alertes s'affichent dans Prometheus, sans envoi de message : il
-  faudrait Alertmanager et une adresse où écrire, ce qui sort du projet.
+- Les alertes s'affichent dans Prometheus, sans envoi de message. Il faudrait
+  Alertmanager et une adresse où écrire, ce qui sort du projet.
 - Les journaux restent dans Docker, sans outil pour les chercher sur plusieurs
   jours.

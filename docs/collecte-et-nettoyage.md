@@ -42,7 +42,7 @@ s'appelle l'agrégation.
 - **Docker**, pour la base PostgreSQL 18 : `docker compose up -d db`.
 - Rien de plus pour la troisième source. La commande
   `mettre_a_jour_base_senat` télécharge elle-même le dump du Sénat,
-  `questions.zip`. Le 9 décembre 2026, il pesait 285 Mo, et 952 Mo une fois
+  `questions.zip`. Le 9 décembre 2026, il pesait 285 Mo, et 998 Mo une fois
   décompressé. Il est publié sur
   [data.senat.fr](https://data.senat.fr/la-base-questions/).
 

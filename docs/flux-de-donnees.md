@@ -1,15 +1,30 @@
 # Les flux de données de ParlIA
 
-Ce document montre le chemin des données, de bout en bout : des trois
-sources du Sénat jusqu'à l'application et au tableau de bord Grafana. Chaque
-flèche est un flux : elle dit quelle donnée passe, et par quel moyen.
+Cette page suit le chemin des données, de bout en bout. Elles partent des
+trois sources du Sénat. Elles arrivent à l'application et au tableau de bord
+Grafana.
 
-Les sigles du document :
+Chaque flèche du diagramme est un flux. Elle dit quelle donnée passe, et par
+quel moyen.
 
-- API (Application Programming Interface) : une interface que d'autres programmes appellent ;
-- JSON et CSV : deux formats de fichier texte, l'un pour des objets, l'autre pour un tableau ;
-- SQL : le langage des requêtes à la base de données ;
-- HTML : le langage des pages web.
+## Les mots utilisés dans cette page
+
+| Mot | Ce qu'il veut dire |
+|---|---|
+| Flux | Un passage de données d'un programme à un autre |
+| API (Application Programming Interface) | Une interface que d'autres programmes appellent |
+| JSON | Un format de texte pour décrire des objets |
+| CSV | Un format de texte pour un tableau, une ligne par rangée |
+| SQL | Le langage des requêtes à la base de données |
+| HTML | Le langage des pages web |
+| Dump | Une copie complète d'une base de données, dans un fichier |
+| Conteneur | Un programme lancé à part par Docker, avec ses propres fichiers |
+| Jeton | Une preuve signée qu'un programme s'est identifié (`docs/api.md`) |
+| Empreinte bcrypt | Le résultat d'un calcul à sens unique sur le mot de passe. On ne peut pas retrouver le mot de passe à partir d'elle |
+| Périmètre | Le domaine d'un ministère, par exemple « Culture ». Le modèle propose des périmètres |
+| Prometheus | L'outil de surveillance qui lit les mesures des services |
+| Grafana | L'outil qui affiche ces mesures en graphiques |
+| PromQL | Le langage de requête de Prometheus |
 
 ## Le diagramme
 
@@ -67,69 +82,72 @@ flowchart TB
     prometheus -->|"16 · séries et alertes, PromQL"| grafana
 ```
 
-Le diagramme se lit de haut en bas. Les cylindres sont des tables de la
-base, les rectangles des programmes. Les numéros des flèches renvoient à la
-liste qui suit. Les deux cylindres sont la même base PostgreSQL : les
-tables des questions d'un côté, celles de l'application de l'autre.
+Le diagramme se lit de haut en bas. Les cylindres sont des tables de la base.
+Les rectangles sont des programmes. Les numéros des flèches renvoient à la
+liste qui suit.
+
+Les deux cylindres sont la même base PostgreSQL. D'un côté, les tables des
+questions. De l'autre, celles de l'application.
 
 ## Le même diagramme, en texte
 
 1. **data.gouv.fr vers la collecte.** `collecte.py` demande à l'API de
    data.gouv.fr la liste des fichiers du jeu de données des questions du
-   Sénat, et y trouve l'adresse du fichier CSV. Format : JSON.
+   Sénat. Il y trouve l'adresse du fichier CSV. Format : JSON.
 2. **Le fichier CSV vers la collecte.** Chaque semaine, `collecte.py`
-   télécharge le fichier des questions de l'année écoulée, en mémoire. Format : CSV en
-   Windows-1252, séparé par des points-virgules. Il contient le nom de
-   l'auteur ; la collecte ne le garde pas.
+   télécharge le fichier des questions de l'année écoulée, en mémoire.
+   Format : CSV en Windows-1252, séparé par des points-virgules. Le fichier
+   contient le nom de l'auteur. La collecte ne le garde pas.
 3. **La base complète du Sénat vers la collecte.** Une fois par mois, et
    avant une démonstration, `mettre_a_jour_base_senat.py` télécharge le dump
-   (`questions.zip`, 285 Mo) dans un dossier temporaire et le restaure dans
+   (`questions.zip`, 285 Mo) dans un dossier temporaire. Il le restaure dans
    une base à part, `senat_source`, par `psql` dans le conteneur `db`.
-   `collecte_base_senat.py` y lit les questions écrites depuis 2017 avec leur
-   texte, sans les questions de rappel, par lots de 5 000, sans les colonnes
-   de l'auteur (`requete_base_senat.sql`). Puis la copie et les fichiers
-   sont effacés : ils contiennent le nom et le groupe politique des
-   sénateurs. Format : un dump SQL de PostgreSQL, dans une archive zip.
+   `collecte_base_senat.py` y lit les questions écrites depuis 2017, avec leur
+   texte. Il les lit par lots de 5 000, sans les questions de rappel et sans
+   les colonnes de l'auteur (`requete_base_senat.sql`). Puis la copie et les
+   fichiers sont effacés, parce qu'ils contiennent le nom et le groupe
+   politique des sénateurs. Format : un dump SQL de PostgreSQL, dans une
+   archive zip.
 4. **La collecte vers la base.** Les deux scripts nettoient les questions
-   avec les mêmes règles, puis les rangent dans les tables `ministere` et
+   avec les mêmes règles. Puis ils les rangent dans les tables `ministere` et
    `question`. Une question déjà là est mise à jour, jamais copiée deux fois.
    Chaque nom de ministère reçoit son périmètre, lu dans `perimetres.csv`.
 5. **La base vers l'entraînement.** `entrainer.py` lit le titre, le texte et
-   le périmètre des questions écrites qui ont reçu une réponse. Le texte
-   perd sa formule d'ouverture (`preparer_texte.py`).
+   le périmètre des questions écrites qui ont reçu une réponse. Le texte perd
+   sa formule d'ouverture (`preparer_texte.py`).
 6. **L'entraînement vers les fichiers du modèle.** Le modèle est écrit dans
    `modele/modele.joblib`, ses scores dans `modele/scores.json`. La chaîne du
-   modèle, sur GitHub, refait les étapes 1, 2, 4, 5 et 6 et garde ces deux
+   modèle, sur GitHub, refait les étapes 1, 2, 4, 5 et 6. Elle garde ces deux
    fichiers 30 jours (`docs/chaine-du-modele.md`).
 7. **Les fichiers vers l'API du modèle.** L'API charge le modèle une fois, au
    démarrage. Le dossier lui est prêté en lecture seule.
 8. **La base vers l'API de données.** L'API lit les questions avec des
    requêtes SQL écrites à la main (`docs/requetes-sql.md`).
-9. **L'API de données vers un programme client.** Le client reçoit les
-   questions en JSON, après avoir présenté un jeton (`docs/api.md`). Le texte
-   des questions n'est pas rendu.
+9. **L'API de données vers un programme client.** Le client présente un
+   jeton, puis reçoit les questions en JSON (`docs/api.md`). Le texte des
+   questions n'est pas rendu.
 10. **La personne vers l'application.** Dans son navigateur, le collaborateur
-    se connecte (email, mot de passe), puis écrit le titre d'une question, et
-    son texte s'il l'a. Formulaires HTML.
+    se connecte avec son email et son mot de passe. Puis il écrit le titre
+    d'une question, et son texte s'il l'a. Format : formulaires HTML.
 11. **L'application vers ses tables.** L'application vérifie le compte dans
-    `utilisateur` (le mot de passe ne voyage que pour être comparé à son
-    empreinte bcrypt). Après une proposition, elle range le titre, le premier
+    `utilisateur`. Le mot de passe ne voyage que pour être comparé à son
+    empreinte bcrypt. Après une proposition, elle range le titre, le premier
     périmètre et son score dans `prediction`. Le texte n'est pas gardé.
-12. **L'application et l'API du modèle.** L'application demande un jeton,
-    puis envoie le titre et le texte à `POST /predire`. Elle reçoit trois
+12. **L'application et l'API du modèle.** L'application demande un jeton.
+    Puis elle envoie le titre et le texte à `POST /predire`. Elle reçoit trois
     périmètres avec leur score. Format : JSON.
 13. **L'application vers la personne.** La page affiche les trois
     propositions et les dix dernières questions de la personne. Format : HTML.
 14. **Le prototype vers l'API du modèle.** Le prototype Streamlit, pour
     l'équipe, envoie un titre et un texte de la même façon.
 15. **Les trois services vers Prometheus.** Toutes les 15 secondes,
-    Prometheus lit la page `/metrics` de chaque service : nombre d'appels,
-    erreurs, temps de réponse, score du modèle, ministères sans périmètre.
-    Aucune donnée personnelle (`docs/surveillance.md`).
+    Prometheus lit la page `/metrics` de chaque service. Il y trouve le nombre
+    d'appels, les erreurs, le temps de réponse, le score du modèle et les
+    ministères sans périmètre. Aucune donnée personnelle n'y passe
+    (`docs/surveillance.md`).
 16. **Prometheus vers Grafana.** Grafana demande les séries à Prometheus, en
-    PromQL (le langage de requête de Prometheus), et les affiche dans le
-    tableau de bord « ParlIA · surveillance ». Prometheus vérifie aussi les
-    quatre alertes.
+    PromQL. Il les affiche dans le tableau de bord « ParlIA · surveillance ».
+    Prometheus vérifie aussi les quatre alertes.
 
 ## Les données personnelles dans ces flux
 
@@ -140,7 +158,7 @@ tables des questions d'un côté, celles de l'application de l'autre.
 | 10 et 11 | L'email, le mot de passe, le titre | Email gardé ; mot de passe haché ; titre gardé 12 mois |
 | 12 | Le titre et le texte | Envoyés à l'API du modèle, jamais écrits dans un journal |
 
-Le registre complet et les procédures de tri : `docs/rgpd.md`.
+Le registre complet et les procédures de tri sont dans `docs/rgpd.md`.
 
 ## Accessibilité du document
 

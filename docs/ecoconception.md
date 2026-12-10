@@ -1,16 +1,29 @@
 # L'écoconception de ParlIA
 
-L'écoconception, c'est faire le même service avec moins de ressources : moins
-d'octets envoyés, moins de calculs, moins de machines. Ce document donne ce
-qui a été mesuré pour de vrai, les choix sobres du projet, et ce qui pourrait
-être mieux. Les mesures : `docs/executions/2026-12-08-poids-des-pages.md`.
-
-Une page web, c'est du HTML (le contenu) et du CSS (la mise en forme), parfois
-du JavaScript (un programme qui tourne dans le navigateur).
+L'écoconception, c'est rendre le même service avec moins de ressources : moins
+d'octets envoyés, moins de calculs, moins de machines. Cette page donne ce qui
+a été mesuré pour de vrai, les choix sobres du projet, et ce qui pourrait être
+mieux. Les mesures sont dans `docs/executions/2026-12-08-poids-des-pages.md`.
 
 Le repère suivi : les bonnes pratiques d'écoconception web du collectif
-Green IT (le numérique responsable), et les trois mesures de l'EcoIndex :
-le poids de la page, le nombre de requêtes et le nombre d'éléments HTML.
+Green IT (le numérique responsable), et les trois mesures de l'EcoIndex.
+
+## Les mots utilisés dans cette page
+
+| Mot | Ce qu'il veut dire |
+|---|---|
+| HTML | Le contenu d'une page web |
+| CSS | La mise en forme d'une page web, ici dans un fichier à part |
+| JavaScript | Un programme qui tourne dans le navigateur |
+| Requête | Une demande du navigateur au serveur, pour un fichier. Chaque fichier d'une page coûte une requête |
+| Octet, Ko | L'unité de poids d'un fichier. 1 Ko vaut environ 1 000 octets |
+| Élément HTML | Une balise de la page : un titre, un paragraphe, un bouton |
+| EcoIndex | Une note d'écoconception calculée à partir de trois mesures : le poids de la page, le nombre de requêtes et le nombre d'éléments HTML |
+| Réponse 304, 404 | Ce que le serveur répond. 304 : « le fichier n'a pas changé, garde ta copie ». 404 : « ce fichier n'existe pas » |
+| En-tête | Une information envoyée avec une requête ou une réponse, en plus du contenu |
+| TF-IDF | Une façon de changer un texte en nombres : chaque mot reçoit un poids |
+| Régression logistique | Un modèle simple qui calcule, à partir de ces poids, la probabilité de chaque ministère |
+| Image Docker | Un paquet qui contient un programme et tout ce qu'il lui faut pour tourner |
 
 ## Ce qui a été mesuré
 
@@ -24,89 +37,93 @@ un navigateur Chromium.
 | Résultat, `POST /` (trois propositions) | 2 826 octets | 62 | aucun | `style.css` |
 | La feuille de style, `style.css` | 2 097 octets | — | — | — |
 
-Ce qu'on en lit :
+**Ce qu'on en lit.**
 
-- **Une page entière pèse moins de 5 Ko** : la page de résultat, la plus
+- **Une page entière pèse moins de 5 Ko.** La page de résultat, la plus
   lourde, fait 2,8 Ko de HTML plus 2,1 Ko de CSS. Dans le navigateur, la page
-  de connexion a transféré 3,5 Ko en tout (1 123 octets pour la page, 2 397
-  pour le CSS, en-têtes compris), et s'est chargée en un dixième de seconde.
-- **Deux requêtes par page** : le HTML et le CSS. Le navigateur en ajoute
-  une troisième, `/favicon.ico` (l'icône de l'onglet), qui répond 404.
-- **Le CSS ne se retélécharge pas** : à la deuxième visite, le navigateur
-  demande s'il a changé (en-tête `If-None-Match`), et le serveur répond 304,
-  0 octet.
+  de connexion a transféré 3,5 Ko en tout, en-têtes compris : 1 123 octets
+  pour la page, 2 397 pour le CSS. Elle s'est chargée en un dixième de
+  seconde.
+- **Deux requêtes par page** : le HTML et le CSS. Le navigateur en ajoute une
+  troisième, `/favicon.ico` (l'icône de l'onglet), qui répond 404.
+- **Le CSS ne se retélécharge pas.** À la deuxième visite, le navigateur
+  demande s'il a changé (en-tête `If-None-Match`). Le serveur répond 304,
+  avec 0 octet.
 - **Moins de 70 éléments HTML** par page.
 
-L'EcoIndex en ligne ne peut pas analyser une page lancée sur un poste
-(`localhost`) : la note n'est pas calculée ; ses trois mesures, elles, le sont.
+**La limite de la mesure.** L'EcoIndex en ligne ne peut pas analyser une page
+lancée sur un poste (`localhost`). Sa note n'est donc pas calculée. Ses trois
+mesures, elles, le sont.
 
 ## Les choix sobres
 
 ### L'application
 
-- **Pas de JavaScript.** Les pages sont écrites côté serveur, avec Jinja2 ;
-  les formulaires sont de simples formulaires HTML. Rien à télécharger ni à
-  exécuter dans le navigateur.
+- **Pas de JavaScript.** Les pages sont écrites côté serveur, avec Jinja2.
+  Les formulaires sont de simples formulaires HTML. Il n'y a rien à
+  télécharger ni à exécuter dans le navigateur.
 - **Un seul fichier CSS, d'environ 2 Ko** (`bloc3_application/static/style.css`).
 - **Pas de police à télécharger** : `system-ui`, la police du système.
 - **Pas d'image, pas de bibliothèque d'interface, pas de traceur.**
-- **Deux pages en tout** : la connexion, et l'accueil qui montre le
+- **Deux pages en tout** : la connexion, et l'accueil. L'accueil montre le
   formulaire, les propositions et l'historique, sans rechargement de plus.
 - **L'historique se limite aux dix dernières questions** (`app.py`,
-  `lire_l_historique`) : la page ne grossit pas avec le temps.
+  `lire_l_historique`). La page ne grossit donc pas avec le temps.
 
 Ces choix servent aussi l'accessibilité : une page simple se lit bien au
 clavier et avec un lecteur d'écran.
 
 ### Le modèle
 
-- **Un modèle linéaire** : TF-IDF (chaque mot reçoit un poids) puis une
-  régression logistique (`bloc2_modele/entrainer.py`). Il s'entraîne sur un
-  processeur ordinaire, sans carte graphique : 46 secondes sur les
+- **Un modèle linéaire** : TF-IDF puis une régression logistique
+  (`bloc2_modele/entrainer.py`). Il s'entraîne sur un processeur ordinaire,
+  sans carte graphique. L'entraînement a pris 46 secondes sur les
   32 285 questions depuis 2017, le 9 décembre 2026
   (`docs/executions/2026-12-09-base-du-jour.md`).
 - **Une prédiction répond en 2 à 5 millisecondes** (cinq appels mesurés),
   sans appel à un service extérieur.
-- **Un petit fichier** : le modèle d'essai du 8 décembre, appris sur 1 979
+- **Un petit fichier.** Le modèle d'essai du 8 décembre, appris sur 1 979
   questions, pèse 902 124 octets (moins de 1 Mo).
 - **Le modèle est chargé une fois**, au démarrage de l'API, pas à chaque appel.
 
 ### Les données et les machines
 
-- **On ne garde que ce qui sert** : sept colonnes sur vingt et une du fichier
-  CSV ; la copie de la base du Sénat est effacée après la collecte ;
-  l'historique part après 12 mois (`docs/rgpd.md`). Moins de données, moins
-  de stockage.
+- **On ne garde que ce qui sert.** Moins de données, c'est moins de stockage :
+  - sept colonnes sur vingt et une du fichier CSV ;
+  - la copie de la base du Sénat est effacée après la collecte ;
+  - l'historique part après 12 mois (`docs/rgpd.md`).
 - **Une seule image Docker** pour les quatre services Python, sur une base
-  `python:3.13-slim` ; la base de données sur `postgres:18-alpine`, une image légère.
-- **Prometheus lit les mesures toutes les 15 secondes** : assez pour voir une
-  panne, sans charger les services.
+  `python:3.13-slim`. La base de données tourne sur `postgres:18-alpine`, une
+  image légère.
+- **Prometheus lit les mesures toutes les 15 secondes.** C'est assez pour voir
+  une panne, sans charger les services.
 
 ### Les prestataires
 
 Le projet tourne sur un seul poste, avec Docker Compose. Les services
-extérieurs sont peu nombreux, et choisis parce qu'ils sont déjà là :
+extérieurs sont peu nombreux, et choisis parce qu'ils sont déjà là.
 
 | Service | Usage | Pourquoi c'est sobre |
 |---|---|---|
 | data.gouv.fr et data.senat.fr | Les données, publiques | Aucune copie de plus : on lit à la source, une fois par semaine |
-| GitHub Actions | Les deux chaînes : vérifier, publier, réentraîner | Elles tournent seulement sur une pull request, après une fusion, et une fois par semaine pour le modèle ; une machine prêtée le temps du travail, puis rendue |
+| GitHub Actions | Les deux chaînes : vérifier, publier, réentraîner | Elles tournent seulement sur une pull request, après une fusion, et une fois par semaine pour le modèle. La machine est prêtée le temps du travail, puis rendue |
 | ghcr.io | Le registre de l'image | Lié au dépôt : pas de service ni de compte de plus |
 
-La préproduction en ligne n'est pas encore installée : ce document sera
-complété avec son hébergeur.
+La préproduction en ligne n'est pas encore installée. Cette page sera
+complétée avec son hébergeur.
 
 ## Ce qui pourrait être mieux
 
-- **L'icône de l'onglet** : une ligne `<link rel="icon" href="data:,">` dans
+- **L'icône de l'onglet.** Une ligne `<link rel="icon" href="data:,">` dans
   `templates/base.html` supprimerait la requête `/favicon.ico` en 404, soit
   une requête sur trois.
-- **L'image Docker pèse 750 Mo**, dont 556 Mo de dépendances Python. Streamlit,
-  qui ne sert qu'au prototype, apporte pyarrow (151 Mo) aux quatre services.
-  Une image à part pour le prototype allégerait les trois autres d'environ 185 Mo.
-- **Le CSS est revérifié à chaque visite** (réponse 304) : un en-tête
+- **L'image Docker pèse 750 Mo**, dont 556 Mo de dépendances Python.
+  Streamlit, qui ne sert qu'au prototype, apporte pyarrow (151 Mo) aux quatre
+  services. Une image à part pour le prototype allégerait les trois autres
+  d'environ 185 Mo.
+- **Le CSS est revérifié à chaque visite** (réponse 304). Un en-tête
   `Cache-Control` avec une durée éviterait même cette requête.
-- **Pas de compression** : les réponses ne sont pas compressées (gzip). Pour
+- **Pas de compression.** Les réponses ne sont pas compressées (gzip). Pour
   des pages de 2 à 3 Ko, le gain serait faible.
 - **La chaîne du modèle réentraîne chaque lundi**, même si les données n'ont
   pas changé.

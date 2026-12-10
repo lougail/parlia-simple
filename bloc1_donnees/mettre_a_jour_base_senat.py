@@ -3,10 +3,11 @@
 Lancement :  uv run --env-file .env python -m bloc1_donnees.mettre_a_jour_base_senat
 Il faut que la base du projet tourne :  docker compose up -d db
 
-Le Sénat met à jour chaque jour sa base des questions, publiée sous la forme
-d'un dump PostgreSQL dans une archive zip (environ 285 Mo, 998 Mo décompressé).
-Avant cette commande, on la téléchargeait et on la restaurait à la main, et
-rien ne disait si la copie lue par la collecte était celle du jour.
+Le Sénat met à jour chaque jour sa base des questions. Il la publie sous la
+forme d'un dump : la copie complète d'une base PostgreSQL, écrite dans un
+fichier. Ce fichier est dans une archive zip (environ 285 Mo, 998 Mo
+décompressé). Cette commande fait tout, du téléchargement à l'effacement : la
+copie lue par la collecte est toujours celle du jour.
 
 Six étapes, dans l'ordre :
 1. télécharger l'archive dans un dossier temporaire (adresse : variable

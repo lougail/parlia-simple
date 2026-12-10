@@ -1,28 +1,50 @@
 # Le plan de tests de ParlIA
 
-Ce document liste les tests du projet : ce que vise chaque fichier, son
-périmètre et sa stratégie. Il dit comment installer l'environnement de test,
-lancer les tests, calculer la couverture, et comment lire le résultat du
-dernier passage.
+Cette page liste les tests du projet. Pour chaque fichier de tests, elle dit
+ce qu'il vise, ce qu'il couvre et comment il s'y prend. Elle dit ensuite
+comment installer l'environnement de test, lancer les tests, calculer la
+couverture, et lire le résultat d'un passage.
 
-Le dernier passage complet, le 9 décembre 2026 : 364 tests réussis, aucun
+Le dernier passage complet date du 9 décembre 2026 : 364 tests réussis, aucun
 échec, 97 % du code couvert (`docs/executions/2026-12-09-base-du-jour.md`,
 section 9).
 
+## Les mots utilisés dans cette page
+
+| Mot | Ce qu'il veut dire |
+|---|---|
+| Test | Un petit programme qui lance le code et vérifie ce qu'il rend |
+| pytest | L'outil qui trouve et lance les tests |
+| Couverture | La part des lignes du code qu'au moins un test fait tourner |
+| Fixture | Une préparation que pytest donne à un test, par exemple un faux objet ou une fausse horloge |
+| `monkeypatch` | La fixture de pytest qui remplace une fonction le temps d'un test |
+| Marque | Une étiquette posée sur un test, qui permet de le lancer ou de le sauter à part |
+| Cas limite | Une entrée extrême : vide, absente, trop longue, ou un service en panne |
+| API (Application Programming Interface) | Une interface que d'autres programmes appellent |
+| HTTP | Le protocole du web |
+| Route | Une adresse d'un service, avec son verbe, par exemple `GET /questions` |
+| Jeton JWT (JSON Web Token) | Un jeton signé qui prouve qu'on s'est identifié |
+| Code de réponse | Le nombre que rend un service : 200 tout va bien, 303 aller à une autre page, 401 non authentifié, 404 introuvable, 422 entrée invalide, 429 trop d'essais, 503 service indisponible |
+| Couple | L'adresse de l'appelant et l'identifiant essayé, pris ensemble par le blocage des connexions |
+| Fausse horloge | Une heure que le test avance à la main, pour ne pas attendre 15 minutes pour de vrai |
+| Chaîne GitHub | Les contrôles que GitHub lance seul à chaque pull request (`docs/ci-cd.md`) |
+
 ## Les trois stratégies
+
+Un test peut s'y prendre de trois façons.
 
 | Stratégie | Ce que c'est | Pourquoi |
 |---|---|---|
 | Unitaire | Une fonction seule, avec des données inventées dans le test | Rapide, et vise un cas précis |
-| Simulé | Le code tourne en entier, mais la base, le réseau ou l'API du modèle sont remplacés par de faux objets (`monkeypatch`, la fixture de pytest qui remplace une fonction le temps d'un test) | On teste une route ou un script sans Internet ni base, et on provoque les pannes à volonté |
+| Simulé | Le code tourne en entier, mais la base, le réseau ou l'API du modèle sont remplacés par de faux objets (`monkeypatch`) | On teste une route ou un script sans Internet ni base, et on provoque les pannes à volonté |
 | Intégration | Le code parle à une vraie base PostgreSQL | Les requêtes SQL, les contraintes et la cascade ne se vérifient que sur une vraie base |
 
 Les routes des API et de l'application se testent avec `TestClient` de
-FastAPI : il envoie de vraies requêtes HTTP (le protocole du web) à
-l'application, sans ouvrir de port.
+FastAPI. Il envoie de vraies requêtes HTTP à l'application, sans ouvrir de
+port.
 
-Les tests d'intégration portent la marque `integration` et ne tournent que si
-`DATABASE_URL` est donnée. Sans elle, pytest les saute.
+Les tests d'intégration portent la marque `integration`. Ils ne tournent que
+si `DATABASE_URL` est donnée. Sans elle, pytest les saute.
 
 ## Les fichiers de tests
 
@@ -43,23 +65,30 @@ Les tests d'intégration portent la marque `integration` et ne tournent que si
 | `tests/test_openapi.py` | Les schémas OpenAPI de `docs/openapi/` | Égaux à ce que le code produit, pour les trois services | Unitaire | 3 |
 | `tests/test_preparer_texte.py` | La préparation du texte | Le retrait de la formule d'ouverture | Unitaire | 19 |
 | `tests/test_remaniement.py` | L'incident du remaniement | Un ministère inconnu signalé, la mesure pour Prometheus, l'alerte | Simulé | 8 |
-| `tests/test_securite.py` | Les jetons JWT (JSON Web Token : un jeton signé qui prouve qu'on s'est identifié) | Création, lecture, refus (expiré, abîmé, autre secret, autre audience, champ manquant), `/token` et son blocage après cinq échecs | Unitaire et simulé | 23 |
+| `tests/test_securite.py` | Les jetons JWT | Création, lecture, refus (expiré, abîmé, autre secret, autre audience, champ manquant), `/token` et son blocage après cinq échecs | Unitaire et simulé | 23 |
+| `tests/test_service_ia.py` | Le service d'IA : sa configuration et son client | Les réglages, le message envoyé, la réponse lue, les erreurs du service | Simulé : `requests.post` est remplacé, la clé est une valeur d'essai | 57 |
+| `tests/test_service_ia_acces.py` | La vérification de l'accès au service d'IA | La clé, la liste des modèles, les refus | Simulé : `requests.get` est remplacé | 15 |
+| `tests/test_service_ia_base.py` | Le service d'IA sur une vraie base | Étiqueter, puis valider | Intégration : le service est simulé, la base est vraie | 3 |
+| `tests/test_service_ia_etiquetage.py` | L'étiquetage et la validation | Les propositions rangées, validées ou refusées | Simulé : la base et le service sont remplacés | 10 |
+| `tests/test_service_ia_mesure.py` | La mesure du service d'IA | La mesure de bout en bout, contre une API simulée | Simulé : la base est remplacée par de petites tables inventées | 13 |
 | `tests/test_tri_des_donnees.py` | Le tri RGPD | Les requêtes, les arguments, le journal sans email, la base en panne | Simulé : la connexion est remplacée | 13 |
 
-`tests/conftest.py` donne à chaque test un secret et un compte de service
-d'essai, et 36 petits exemples inventés pour entraîner un modèle en une seconde.
-Il vide aussi le compteur d'échecs de connexion avant chaque test, et prête
-une fausse horloge (`horloge`), qu'un test avance à la main.
+`tests/conftest.py` prépare chaque test. Il lui donne un secret et un compte
+de service d'essai. Il donne aussi 36 petits exemples inventés, pour entraîner
+un modèle en une seconde. Il vide le compteur d'échecs de connexion avant
+chaque test. Il prête enfin une fausse horloge (`horloge`), qu'un test avance
+à la main.
 
 ## Les tests du modèle, cas par cas
 
-Le modèle est une chaîne de deux pièces : la préparation du texte, puis
+Le modèle est une chaîne de deux pièces. D'abord la préparation du texte, puis
 TF-IDF et une régression logistique. Ses tests visent chaque partie.
 
 ### La préparation du texte, `tests/test_preparer_texte.py`
 
-Partie visée : `bloc2_modele/preparer_texte.py`. Stratégie : unitaire, sur
-des textes inventés.
+**Partie visée.** `bloc2_modele/preparer_texte.py`.
+
+**Stratégie.** Unitaire, sur des textes inventés.
 
 | Cas | Ce qu'il vérifie |
 |---|---|
@@ -77,11 +106,13 @@ des textes inventés.
 
 ### L'entraînement et l'API du modèle, `tests/test_modele.py`
 
-Partie visée : `bloc2_modele/entrainer.py` et `bloc2_modele/api_modele.py` (l'API,
-Application Programming Interface : l'interface que l'application appelle).
-Stratégie : un petit modèle est entraîné dans le test sur 36 titres inventés,
-puis prêté à l'API. Les tests vérifient le comportement, pas le score réel,
-mesuré à part sur les vraies données (`docs/executions/2026-12-08-base-senat-et-modele.md`).
+**Partie visée.** `bloc2_modele/entrainer.py` et `bloc2_modele/api_modele.py`,
+l'API que l'application appelle.
+
+**Stratégie.** Un petit modèle est entraîné dans le test sur 36 titres
+inventés, puis prêté à l'API. Les tests vérifient le comportement, pas le
+score réel. Le score réel se mesure à part, sur les vraies données
+(`docs/executions/2026-12-08-base-senat-et-modele.md`).
 
 | Cas | Partie visée | Ce qu'il vérifie |
 |---|---|---|
@@ -104,9 +135,11 @@ mesuré à part sur les vraies données (`docs/executions/2026-12-08-base-senat-
 
 ### Les gardes de la chaîne du modèle, `tests/test_chaine_du_modele.py`
 
-Partie visée : `bloc2_modele/verifier_les_donnees.py` (avant l'entraînement)
-et `bloc2_modele/valider_le_modele.py` (après). Stratégie : unitaire, sur des
-mesures et des scores inventés ; la base est simulée.
+**Partie visée.** `bloc2_modele/verifier_les_donnees.py`, avant
+l'entraînement, et `bloc2_modele/valider_le_modele.py`, après.
+
+**Stratégie.** Unitaire, sur des mesures et des scores inventés. La base est
+simulée.
 
 | Cas | Ce qu'il vérifie |
 |---|---|
@@ -125,15 +158,19 @@ mesures et des scores inventés ; la base est simulée.
 
 ## Les tests du blocage des connexions, cas par cas
 
-Partie visée : `commun/blocage.py`, et son usage par `POST /token`
+**Partie visée.** `commun/blocage.py`, et son usage par `POST /token`
 (`commun/securite.py`) et `POST /connexion` (`bloc3_application/app.py`).
-Stratégie : unitaire pour le compteur, simulé pour les routes. L'heure est une
-fausse horloge, que le test avance de 15 minutes d'un coup : aucun test
+
+**Stratégie.** Unitaire pour le compteur, simulé pour les routes. L'heure est
+une fausse horloge, que le test avance de 15 minutes d'un coup : aucun test
 n'attend. Un second client de test appelle depuis une autre adresse, pour
-jouer l'intrus. Ces 51 tests ont été ajoutés les 8 et 9 décembre 2026. Le
-passage de toute la suite avec eux, 308 tests réussis et 97 % de couverture,
-est dans `docs/executions/2026-12-09-blocage-des-connexions.md`. La section
-« Lire le dernier passage », plus bas, décrit un passage plus ancien.
+jouer l'intrus.
+
+**Le passage.** Ces 51 tests ont été ajoutés les 8 et 9 décembre 2026. Le
+passage de toute la suite avec eux est dans
+`docs/executions/2026-12-09-blocage-des-connexions.md` : 308 tests réussis et
+97 % de couverture. La section « Lire le dernier passage », plus bas, décrit
+un passage plus ancien.
 
 ### Le compteur, `tests/test_blocage.py`
 
@@ -224,23 +261,33 @@ est dans `docs/executions/2026-12-09-blocage-des-connexions.md`. La section
 | `POST /` | question posée, avec le texte, titre trop court, texte trop long, retour à la ligne, sans connexion, API du modèle en panne ou en 503 |
 
 L'application utilise deux routes de l'API du modèle, `POST /token` et
-`POST /predire`, par `commun/client_api_modele.py`. `test_client_api_modele.py`
-vérifie les deux appels dans l'ordre, avec le jeton dans l'en-tête, le texte
-envoyé, le réseau en panne et un mauvais mot de passe du service. Ces tests
-simulent le réseau : l'appel réel, de l'application à l'API du modèle sur la
-pile lancée, est montré dans `docs/executions/2026-12-08-owasp.md` (section API1).
+`POST /predire`, par `commun/client_api_modele.py`.
+`test_client_api_modele.py` vérifie les deux appels dans l'ordre, avec le
+jeton dans l'en-tête et le texte envoyé. Il vérifie aussi le réseau en panne
+et un mauvais mot de passe du service.
+
+Ces tests simulent le réseau. L'appel réel, de l'application à l'API du
+modèle sur la pile lancée, est montré dans `docs/executions/2026-12-08-owasp.md`
+(section API1).
 
 ### Les composants métier et la gestion des accès
 
-- Les composants métier : la collecte (`test_collecte.py`,
-  `test_collecte_base_senat.py`, `test_base.py`), la préparation et le modèle
-  (`test_preparer_texte.py`, `test_modele.py`), les gardes de la chaîne
-  (`test_chaine_du_modele.py`), l'incident du remaniement
-  (`test_remaniement.py`), le tri RGPD (`test_tri_des_donnees.py`).
-- La gestion des accès : les jetons (`test_securite.py`), le blocage après
-  cinq échecs (`test_blocage.py`), la connexion, le
-  cookie et la déconnexion (`test_application.py`), le compte et l'historique
-  sur une vraie base (`test_base.py`, `test_compte_puis_historique`).
+**Les composants métier.**
+
+- la collecte : `test_collecte.py`, `test_collecte_base_senat.py`,
+  `test_base.py` ;
+- la préparation et le modèle : `test_preparer_texte.py`, `test_modele.py` ;
+- les gardes de la chaîne : `test_chaine_du_modele.py` ;
+- l'incident du remaniement : `test_remaniement.py` ;
+- le tri RGPD : `test_tri_des_donnees.py`.
+
+**La gestion des accès.**
+
+- les jetons : `test_securite.py` ;
+- le blocage après cinq échecs : `test_blocage.py` ;
+- la connexion, le cookie et la déconnexion : `test_application.py` ;
+- le compte et l'historique sur une vraie base : `test_base.py`,
+  `test_compte_puis_historique`.
 
 ## Installer l'environnement de test
 
@@ -251,7 +298,7 @@ uv sync
 ```
 
 `uv sync` installe les dépendances du projet et celles du groupe `dev` de
-`pyproject.toml`, aux versions exactes de `uv.lock` :
+`pyproject.toml`. Il prend les versions exactes de `uv.lock`.
 
 | Outil | Rôle |
 |---|---|
@@ -261,18 +308,19 @@ uv sync
 | ruff | vérifie le style |
 | bandit | cherche les failles connues dans le code |
 
-Pour les tests d'intégration, une base PostgreSQL jetable, sur un port libre :
+Les tests d'intégration demandent une base PostgreSQL jetable, sur un port
+libre :
 
 ```bash
 docker run -d --rm --name parlia-test-db -e POSTGRES_DB=parlia -e POSTGRES_USER=parlia -e POSTGRES_PASSWORD=parlia -p 127.0.0.1:5440:5432 postgres:18-alpine
 ```
 
 Les tests créent eux-mêmes les tables (`schema.sql` et
-`schema_application.sql`), et effacent ce qu'ils ont écrit.
+`schema_application.sql`). Ils effacent ce qu'ils ont écrit.
 
 ## Lancer les tests et calculer la couverture
 
-Sans base, les tests d'intégration sautés :
+Sans base, les tests d'intégration sont sautés :
 
 ```bash
 uv run pytest
@@ -290,11 +338,14 @@ Un seul fichier, pendant le travail :
 uv run pytest tests/test_modele.py
 ```
 
-La couverture est réglée dans `pyproject.toml` (`[tool.coverage.run]`) : elle
-mesure `commun`, `bloc1_donnees`, `bloc2_modele` et `bloc3_application`, sans
-le prototype Streamlit, une page d'essai sans logique propre.
-`--cov-report=term-missing` ajoute la liste des lignes qu'aucun test ne fait
-tourner ; `--cov-fail-under=80` fait échouer la commande sous 80 %.
+**Ce que mesure la couverture.** Elle est réglée dans `pyproject.toml`
+(`[tool.coverage.run]`). Elle mesure `commun`, `bloc1_donnees`,
+`bloc2_modele`, `bloc2_service_ia` et `bloc3_application`. Elle laisse de côté le prototype
+Streamlit, une page d'essai sans logique propre.
+
+**Les deux options.** `--cov-report=term-missing` ajoute la liste des lignes
+qu'aucun test ne fait tourner. `--cov-fail-under=80` fait échouer la commande
+sous 80 %.
 
 À la fin, arrêter la base :
 
@@ -310,30 +361,34 @@ base, après ruff et bandit (`docs/ci-cd.md`).
 Le 8 décembre 2026, avec une base jetable (`docs/executions/2026-12-08-tests.md`) :
 
 - **157 tests réussis, aucun échec, aucun sauté.** Les programmes de test
-  eux-mêmes tournent sans erreur, et le code fait ce que chaque test attend.
-- **Sans base, 148 réussis et 9 sautés** : les 9 tests de `test_base.py`,
-  qui attendent `DATABASE_URL`. C'est voulu.
-- **Couverture : 96 %**, 24 lignes non couvertes sur 561, au-dessus des 80 %
-  exigés. Les routes des trois services (`api_donnees.py`, `api_modele.py`
-  sauf une ligne, `app.py`) et la sécurité (`securite.py`) sont couvertes à 100 %.
-- **Les lignes non couvertes** sont le lancement des scripts depuis le
-  terminal : la ligne `if __name__ == "__main__"` de chaque script, la fin de
-  `main()` dans `collecte.py` (lignes 187 à 190) et `entrainer.py` (lignes
-  117 à 122), la création d'un compte au clavier dans `comptes.py` (lignes 64
-  à 68), et le message d'un modèle absent au démarrage (`api_modele.py`,
-  ligne 43). La collecte et l'entraînement ont tourné pour de vrai pour
-  préparer la pile de la revue OWASP (`docs/executions/2026-12-08-owasp.md`,
-  en tête). Une seule règle n'a pas de test : le refus, à la création d'un
-  compte, d'un mot de passe de plus de 72 octets (`comptes.py`, ligne 46) ;
-  la connexion, elle, refuse un tel mot de passe, et ce cas est testé.
-- **Deux avertissements**, retirés de la sortie gardée : l'un vient de
-  Starlette, qui annonce un changement de son client de test ; l'autre de
-  scikit-learn, qui signale que « le bon dans les trois » vaut toujours 1
+  tournent sans erreur, et le code fait ce que chaque test attend.
+- **Sans base, 148 réussis et 9 sautés.** Ce sont les 9 tests de
+  `test_base.py`, qui attendent `DATABASE_URL`. C'est voulu.
+- **Couverture : 96 %**, 24 lignes non couvertes sur 561. C'est au-dessus des
+  80 % exigés. Les routes des trois services (`api_donnees.py`,
+  `api_modele.py` sauf une ligne, `app.py`) et la sécurité (`securite.py`)
+  sont couvertes à 100 %.
+- **Les lignes non couvertes** servent à lancer les scripts depuis le
+  terminal :
+  - la ligne `if __name__ == "__main__"` de chaque script ;
+  - la fin de `main()` dans `collecte.py` (lignes 187 à 190) et
+    `entrainer.py` (lignes 117 à 122) ;
+  - la création d'un compte au clavier dans `comptes.py` (lignes 64 à 68) ;
+  - le message d'un modèle absent au démarrage (`api_modele.py`, ligne 43).
+
+  La collecte et l'entraînement ont tourné pour de vrai, pour préparer la
+  pile de la revue OWASP (`docs/executions/2026-12-08-owasp.md`, en tête).
+- **Une seule règle n'a pas de test.** C'est le refus, à la création d'un
+  compte, d'un mot de passe de plus de 72 octets (`comptes.py`, ligne 46). La
+  connexion, elle, refuse un tel mot de passe, et ce cas est testé.
+- **Deux avertissements**, retirés de la sortie gardée. L'un vient de
+  Starlette, qui annonce un changement de son client de test. L'autre vient
+  de scikit-learn. Il signale que « le bon dans les trois » vaut toujours 1
   quand il n'y a que trois périmètres, ce que le test vérifie justement.
 
-Ce que les tests ne prouvent pas : la qualité du modèle sur les vraies
+**Ce que les tests ne prouvent pas.** La qualité du modèle sur les vraies
 questions. Elle se mesure à part, sur 20 % des questions gardées pour
-l'évaluation (`docs/executions/2026-12-08-base-senat-et-modele.md`), et la
+l'évaluation (`docs/executions/2026-12-08-base-senat-et-modele.md`). Et la
 chaîne du modèle refuse un modèle sous le seuil (`docs/chaine-du-modele.md`).
 
 ## Accessibilité du document

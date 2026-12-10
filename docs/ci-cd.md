@@ -1,11 +1,27 @@
 # L'intégration et la livraison continues de ParlIA
 
-Ce document décrit la chaîne qui vérifie chaque changement et publie l'image
-Docker du projet. Il couvre les outils, chaque étape, les déclencheurs,
-l'installation, la configuration et la façon de tester la chaîne.
+Cette page décrit la chaîne qui vérifie chaque changement et publie l'image
+Docker du projet. Elle donne les outils, chaque étape, les déclencheurs, puis
+comment installer, configurer et tester la chaîne.
 
-La chaîne du modèle, qui réentraîne et valide le modèle, est une autre chaîne :
-elle est décrite dans `docs/chaine-du-modele.md`.
+La chaîne du modèle, qui réentraîne et valide le modèle, est une autre chaîne.
+Elle est décrite dans `docs/chaine-du-modele.md`.
+
+## Les mots utilisés dans cette page
+
+| Mot | Ce qu'il veut dire |
+|---|---|
+| Intégration continue | Vérifier chaque changement du code dès qu'il est proposé, par une machine |
+| Livraison continue | Publier automatiquement une version prête à installer après chaque changement accepté |
+| Chaîne | Une suite d'étapes lancées l'une après l'autre par une machine, sans geste humain entre elles |
+| Job | Un groupe d'étapes de la chaîne, lancé sur sa propre machine. La chaîne en a trois |
+| Pull request | Une demande de fusion d'une branche dans une autre, qu'on relit avant d'accepter |
+| Envoi | Le `push` de git : envoyer ses commits sur GitHub |
+| Image Docker | Un paquet qui contient un programme et tout ce qu'il lui faut pour tourner |
+| Registre | Le service en ligne où l'on range les images, ici ghcr.io |
+| Étiquette | Le nom d'une version d'une image, écrit après son nom, par exemple `latest` |
+| Jeton | Une clé d'accès temporaire, qui donne seulement certains droits |
+| Couverture | La part des lignes du code que les tests font tourner |
 
 ## En une phrase
 
@@ -48,24 +64,27 @@ Il tourne à chaque déclenchement. Une base PostgreSQL 18 démarre à côté (l
 2. installer uv (`astral-sh/setup-uv`) ;
 3. installer les dépendances aux versions verrouillées : `uv sync --frozen` ;
 4. le style : `uv run ruff check .` puis `uv run ruff format --check .` ;
-5. la sécurité du code : `uv run bandit -q -r commun bloc1_donnees bloc2_modele bloc3_application` ;
+5. la sécurité du code : `uv run bandit -q -r commun bloc1_donnees bloc2_modele bloc2_service_ia bloc3_application` ;
 6. les tests avec la couverture : `uv run pytest --cov --cov-fail-under=80`.
 
 Si une étape échoue, le job s'arrête, et les jobs suivants ne tournent pas.
 
 ### Job 2 · `image` : construire l'image (pull request seulement)
 
-Il attend que `verifier` réussisse, puis lance `docker build`. Il vérifie que
-l'image se construit, sans l'envoyer nulle part.
+**Ce qu'il fait.** Il attend que `verifier` réussisse, puis lance
+`docker build`.
+
+**Pourquoi.** Il vérifie que l'image se construit, sans l'envoyer nulle part.
 
 ### Job 3 · `publier` : publier l'image (après un envoi sur `main` seulement)
 
-Il attend aussi que `verifier` réussisse : une image n'est jamais publiée si
-un test échoue.
+Il attend aussi que `verifier` réussisse. Une image n'est donc jamais publiée
+si un test échoue.
 
 1. récupérer le code ;
 2. se connecter à `ghcr.io` avec le jeton que GitHub crée pour ce job
-   (`GITHUB_TOKEN`) : il expire à la fin du job, et aucun secret n'est à créer ;
+   (`GITHUB_TOKEN`). Il expire à la fin du job, et aucun secret n'est à
+   créer ;
 3. construire l'image avec deux étiquettes :
    - `latest` : la dernière version de `main` ;
    - le numéro complet du commit : une version précise, pour revenir à une
@@ -73,9 +92,11 @@ un test échoue.
 4. envoyer les deux étiquettes : `docker push --all-tags` ;
 5. écrire l'adresse de l'image dans le résumé du passage.
 
-Deux fusions rapprochées ne publient pas en même temps : le réglage
+**Deux fusions rapprochées** ne publient pas en même temps. Le réglage
 `concurrency` fait attendre la seconde publication, pour que `latest` désigne
-bien le dernier commit.
+bien le dernier commit. Une seule publication peut attendre : si une
+troisième fusion arrive, sa publication remplace celle qui attendait. Le
+commit du milieu n'a alors pas d'image, mais la dernière image est la bonne.
 
 ## Les permissions, au plus juste
 
@@ -94,13 +115,13 @@ Il n'y a rien à installer sur un serveur. GitHub lit tout fichier
 `.github/workflows/*.yml` du dépôt.
 
 1. Vérifier que GitHub Actions est activé : onglet « Settings », puis
-   « Actions », puis « General ». Le dépôt est privé : chaque passage consomme
-   des minutes du quota gratuit du compte GitHub.
-2. Le premier envoi sur `main` crée le paquet `parlia-simple` dans le registre.
-   Un nouveau paquet est privé par défaut. Le `Dockerfile` porte l'étiquette
-   `org.opencontainers.image.source`, qui relie l'image au dépôt : le paquet
-   apparaît dans l'onglet « Packages » du dépôt. À vérifier après le premier
-   passage.
+   « Actions », puis « General ». Le dépôt est privé, donc chaque passage
+   consomme des minutes du quota gratuit du compte GitHub.
+2. Le premier envoi sur `main` crée le paquet `parlia-simple` dans le
+   registre. Un nouveau paquet est privé par défaut. Le `Dockerfile` porte
+   l'étiquette `org.opencontainers.image.source`, qui relie l'image au dépôt.
+   Le paquet apparaît alors dans l'onglet « Packages » du dépôt. À vérifier
+   après le premier passage.
 
 ## Configurer la chaîne
 
@@ -114,8 +135,8 @@ Tout se règle dans des fichiers versionnés avec le code.
 | les règles de ruff, les marques de pytest | `pyproject.toml` |
 | le contenu de l'image | `Dockerfile` et `.dockerignore` |
 
-Les tests de la chaîne n'utilisent aucun secret : la base est jetable, son mot
-de passe (`parlia`) n'existe que le temps du passage.
+Les tests de la chaîne n'utilisent aucun secret. La base est jetable, et son
+mot de passe (`parlia`) n'existe que le temps du passage.
 
 ## Tester la chaîne
 
@@ -127,7 +148,7 @@ uv run ruff check . && uv run ruff format --check .
 ```
 
 ```bash
-uv run bandit -q -r commun bloc1_donnees bloc2_modele bloc3_application
+uv run bandit -q -r commun bloc1_donnees bloc2_modele bloc2_service_ia bloc3_application
 ```
 
 ```bash
@@ -139,8 +160,8 @@ docker build -t parlia-simple .
 ```
 
 Sans `DATABASE_URL`, les tests `integration` sont sautés. Pour les lancer
-comme sur GitHub, une base jetable sur un port libre (ici 5440), puis les tests,
-puis on la supprime :
+comme sur GitHub, on démarre une base jetable sur un port libre (ici 5440),
+on lance les tests, puis on la supprime :
 
 ```bash
 docker run -d --rm --name parlia-test-db -e POSTGRES_DB=parlia -e POSTGRES_USER=parlia -e POSTGRES_PASSWORD=parlia -p 127.0.0.1:5440:5432 postgres:18-alpine
@@ -164,11 +185,11 @@ gh pr checks <numéro>
 ```
 
 **Après une fusion sur `main`** : dans l'onglet « Actions », le passage de
-« CI » montre le job `publier` et, dans son résumé, l'adresse de l'image. Pour
-récupérer l'image, on se connecte au registre avec un jeton qui a le droit
-`read:packages` :
+« CI » montre le job `publier` et, dans son résumé, l'adresse de l'image.
 
-Le jeton de `gh` n'a pas ce droit au départ. On l'ajoute une fois :
+Pour récupérer l'image, on se connecte au registre avec un jeton qui a le
+droit `read:packages`. Le jeton de `gh` n'a pas ce droit au départ. On
+l'ajoute une fois :
 
 ```bash
 gh auth refresh -h github.com -s read:packages
@@ -192,9 +213,10 @@ docker pull ghcr.io/lougail/parlia-simple:<numéro-du-commit>
 ## Ce qui est vérifié, et ce qui ne l'est pas encore
 
 - Sur la pull request #6, `verifier` et `image` passent, et le job `publier`
-  est sauté (« skipping ») : la capture est dans
+  est sauté (« skipping »). La capture est dans
   `docs/executions/2026-12-08-ci-cd.md`.
-- Le job `publier` ne peut tourner qu'après une fusion sur `main`. Son premier
-  passage, la création du paquet et sa visibilité sont donc à observer après la
-  fusion de cette pull request.
-- La chaîne livre une image ; elle ne la déploie sur aucun serveur.
+- Le job `publier` ne tourne qu'après une fusion sur `main`. Son premier
+  passage date du 8 décembre 2026, au commit `c91af00` : l'image a été
+  publiée avec ses deux étiquettes (lancement 48091130766 de GitHub Actions).
+  Depuis, chaque fusion publie la sienne.
+- La chaîne livre une image. Elle ne la déploie sur aucun serveur.

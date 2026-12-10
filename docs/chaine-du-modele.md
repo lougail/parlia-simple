@@ -1,38 +1,56 @@
 # La chaîne du modèle
 
 La chaîne du modèle refait tout le chemin du modèle sur une machine neuve de
-GitHub : elle collecte les données, les contrôle, entraîne le modèle, le valide
-contre un seuil fixé à l'avance, puis garde le modèle et ses scores. Si une
-étape échoue, les suivantes ne tournent pas : un modèle n'est gardé que si les
-données et les scores sont bons.
+GitHub. Elle collecte les données, les contrôle et entraîne le modèle. Puis
+elle le valide contre un seuil fixé à l'avance, et garde le modèle et ses
+scores. Si une étape échoue, les suivantes ne tournent pas. Un modèle n'est
+donc gardé que si les données et les scores sont bons.
 
 - Le fichier de la chaîne : `.github/workflows/modele.yml`.
 - Le contrôle des données : `bloc2_modele/verifier_les_donnees.py`.
 - La validation du modèle : `bloc2_modele/valider_le_modele.py`.
 - Leurs tests : `tests/test_chaine_du_modele.py`.
 
+## Les mots utilisés dans cette page
+
+| Mot | Ce qu'il veut dire |
+|---|---|
+| Chaîne | Une suite d'étapes lancées l'une après l'autre par une machine, sans geste humain entre elles |
+| GitHub Actions | Le service de GitHub qui lance une chaîne sur une machine prêtée le temps du travail |
+| Déclencheur | L'événement qui lance la chaîne : un clic, une date, un envoi de code |
+| UTC | L'heure de référence mondiale, sur laquelle GitHub règle ses lancements |
+| Journal | Les messages qu'un programme écrit pendant qu'il tourne, pour dire ce qu'il fait |
+| Code de sortie | Le nombre qu'un script rend en s'arrêtant. 0 veut dire « réussi », 1 veut dire « échoué » et arrête la chaîne |
+| Seuil | La valeur sous laquelle un contrôle refuse |
+| Périmètre | Un ministère d'aujourd'hui, avec tous ses anciens noms. Le modèle en connaît 24 |
+| Artefact | Un fichier que la chaîne garde après son lancement, pour qu'on le télécharge |
+| Dump | La copie complète d'une base de données, écrite dans un fichier |
+
 ## L'outil : GitHub Actions
 
-La chaîne tourne sur GitHub Actions, comme l'intégration continue
-(`.github/workflows/ci.yml`). Pourquoi : le code est déjà sur GitHub, il n'y a
-rien à installer (les minutes gratuites de GitHub suffisent : un lancement prend environ une minute), et chaque lancement garde
-son journal, étape par étape, dans l'onglet « Actions » du dépôt.
+**Ce qu'il fait.** La chaîne tourne sur GitHub Actions, comme l'intégration
+continue (`.github/workflows/ci.yml`).
+
+**Pourquoi.** Le code est déjà sur GitHub. Il n'y a rien à installer : les
+minutes gratuites de GitHub suffisent, et un lancement prend environ une
+minute. Chaque lancement garde son journal, étape par étape, dans l'onglet
+« Actions » du dépôt.
 
 ## Les déclencheurs
 
 | Déclencheur | Quand | Pourquoi |
 |---|---|---|
 | `workflow_dispatch` | À la main, depuis l'onglet « Actions » ou avec `gh workflow run modele.yml` | Réentraîner quand on le décide, ou essayer un refus avec un seuil forcé |
-| `schedule` | Chaque lundi à 6 h (UTC), `cron: "0 6 * * 1"` | Le fichier du Sénat change chaque jour : la chaîne vérifie chaque semaine que tout le chemin marche sur le fichier du moment. Elle ne remplace pas le vrai modèle, réentraîné sur le poste après chaque base complète (README, « Tenir les données à jour ») |
+| `schedule` | Chaque lundi à 6 h (UTC), `cron: "0 6 * * 1"` | Le fichier du Sénat change chaque jour. La chaîne vérifie chaque semaine que tout le chemin marche sur le fichier du moment. Elle ne remplace pas le vrai modèle, réentraîné sur le poste après chaque base complète (README, « Tenir les données à jour ») |
 | `push` | Quand un envoi touche `bloc2_modele/**`, `bloc1_donnees/perimetres.csv` ou le fichier de la chaîne | Un changement du modèle ou du rattachement des ministères doit être vérifié tout de suite |
 
-GitHub ne propose le lancement à la main et le lancement du lundi qu'une fois
-le fichier de la chaîne dans la branche `main`. Le déclencheur `push`, lui,
+GitHub ne propose le lancement à la main et celui du lundi qu'une fois le
+fichier de la chaîne dans la branche `main`. Le déclencheur `push`, lui,
 marche sur toutes les branches.
 
 ## Les étapes
 
-Chaque étape est une ligne du fichier, avec son nom numéroté : on la retrouve
+Chaque étape est une ligne du fichier, avec son nom numéroté. On la retrouve
 telle quelle dans le journal de GitHub.
 
 | N° | Étape | Commande | Elle échoue si |
@@ -49,20 +67,26 @@ telle quelle dans le journal de GitHub.
 
 ### Les données de la chaîne
 
-La chaîne collecte le fichier CSV public du Sénat : un an de questions, avec
-leur titre seulement. La base complète du Sénat (un dump de 285 Mo à
-télécharger, près d'1 Go une fois décompressé, à restaurer : une dizaine de
-minutes le 9 décembre 2026) est trop lourde pour une machine qui repart de zéro
-à chaque lancement. Le modèle complet, sur le titre et le texte depuis 2017,
-s'entraîne sur le poste (README, « Lancer le projet »). La chaîne vérifie donc
-que tout le chemin marche et que le modèle reste au-dessus du seuil ; elle ne
-remplace pas le modèle complet.
+**Ce qu'elle collecte.** Le fichier CSV public du Sénat : un an de questions,
+avec leur titre seulement.
 
-Le modèle complet se refait sur le poste à deux moments : juste après chaque
-mise à jour de la base complète du Sénat (une fois par mois, et avant une
-démonstration), et quand une alerte de la surveillance sonne (`ConfianceDuModeleBasse`,
-ou `MinistereSansPerimetre` une fois le nouveau nom rangé dans
-`perimetres.csv`). Les commandes :
+**Pourquoi pas la base complète.** La base complète du Sénat est un dump de
+285 Mo à télécharger, près d'1 Go une fois décompressé. Il faut ensuite la
+restaurer : une dizaine de minutes le 9 décembre 2026. C'est trop lourd pour
+une machine qui repart de zéro à chaque lancement. Le modèle complet, sur le
+titre et le texte depuis 2017, s'entraîne donc sur le poste (README, « Lancer
+le projet »). La chaîne vérifie que tout le chemin marche et que le modèle
+reste au-dessus du seuil. Elle ne remplace pas le modèle complet.
+
+**Quand refaire le modèle complet.** Sur le poste, à deux moments :
+
+- juste après chaque mise à jour de la base complète du Sénat (une fois par
+  mois, et avant une démonstration) ;
+- quand une alerte de la surveillance sonne : `ConfianceDuModeleBasse`, ou
+  `MinistereSansPerimetre` une fois le nouveau nom rangé dans
+  `perimetres.csv`.
+
+Les commandes :
 
 ```bash
 uv run --env-file .env python -m bloc1_donnees.mettre_a_jour_base_senat
@@ -82,8 +106,8 @@ docker compose restart api-modele
 
 ### Le contrôle des données (étape 4)
 
-Quatre contrôles, avec leur seuil et son origine, écrits dans
-`verifier_les_donnees.py` :
+Quatre contrôles sont écrits dans `verifier_les_donnees.py`, chacun avec son
+seuil et l'origine de ce seuil.
 
 | Contrôle | Seuil | Origine |
 |---|---|---|
@@ -93,35 +117,42 @@ Quatre contrôles, avec leur seuil et son origine, écrits dans
 | Assez de périmètres ont au moins 10 exemples | 20 au moins | Le fichier d'un an en donne 22 sur 24, la base complète 24 |
 
 Chaque problème est écrit dans le journal, par exemple
-`Données refusées : le ministère « … » n'a pas de périmètre (perimetres.csv)`,
-puis le script s'arrête avec le code 1.
+`Données refusées : le ministère « … » n'a pas de périmètre (perimetres.csv)`.
+Puis le script s'arrête avec le code 1.
 
 ### La validation du modèle (étape 7)
 
-Le score suivi est la part des questions où le bon ministère est dans les
-trois propositions (`exactitude_top_3`), ce que voit l'utilisateur. Le seuil,
-`SEUIL_TOP_3 = 0.65`, est écrit dans `valider_le_modele.py` avant tout
-entraînement : on ne le choisit pas après avoir vu le score. Son origine : le
-premier modèle publié (7 décembre 2026, titre seul, un an, questions orales
-comprises) faisait 0,653. C'est le plancher, arrondi à 0,65 : un nouveau modèle
-qui fait moins bien que le premier est refusé. Depuis, l'entraînement ne garde
-que les questions écrites ; le 8 décembre, la chaîne mesure 0,74 sur le fichier
-d'un an, et le modèle complet 0,937 sur le poste.
+**Le score suivi.** C'est la part des questions où le bon ministère est dans
+les trois propositions (`exactitude_top_3`). C'est ce que voit l'utilisateur.
 
-Sous le seuil, le script écrit `Modèle refusé` et s'arrête avec le code 1 :
-l'étape 8 ne tourne pas, le modèle n'est pas gardé.
+**Le seuil.** `SEUIL_TOP_3 = 0.65`, écrit dans `valider_le_modele.py` avant
+tout entraînement. On ne le choisit pas après avoir vu le score.
+
+**Son origine.** Le premier modèle publié faisait 0,653. Il date du
+7 décembre 2026, lisait le titre seul, sur un an, questions orales comprises.
+Le seuil est ce plancher, arrondi à 0,65. Un nouveau modèle qui fait moins
+bien que le premier est refusé.
+
+**Depuis.** L'entraînement ne garde que les questions écrites. Le 8 décembre,
+la chaîne mesure 0,74 sur le fichier d'un an, et le modèle complet 0,937 sur
+le poste.
+
+Sous le seuil, le script écrit `Modèle refusé` et s'arrête avec le code 1.
+L'étape 8 ne tourne pas : le modèle n'est pas gardé.
 
 ## Installer et configurer
 
-Il n'y a rien à installer : GitHub lit le fichier `.github/workflows/modele.yml`
+Il n'y a rien à installer. GitHub lit le fichier `.github/workflows/modele.yml`
 dès qu'il est dans le dépôt.
 
 - **Les secrets** : aucun. La base de la chaîne est jetable, son mot de passe
-  (`parlia`) n’existe que le temps du lancement, et les données sont publiques.
+  (`parlia`) n'existe que le temps du lancement, et les données sont
+  publiques.
 - **Les droits** : `permissions: contents: read`. La chaîne lit le dépôt et
   n'écrit que ses artefacts.
-- **Changer le jour du lancement** : la ligne `cron` (minute, heure, jour du
-  mois, mois, jour de la semaine, en heure UTC).
+- **Changer le jour du lancement** : la ligne `cron`. Elle donne, dans
+  l'ordre, la minute, l'heure, le jour du mois, le mois et le jour de la
+  semaine, en heure UTC.
 - **Changer un seuil** : la constante dans le script, avec son origine en
   commentaire, dans une pull request.
 - **Lancer la même chose sur son poste**, avec une base PostgreSQL et
@@ -145,23 +176,24 @@ dès qu'il est dans le dépôt.
 
 ## L'essayer
 
-1. **Un lancement normal** : onglet « Actions », « Chaîne du modèle »,
+1. **Un lancement normal.** Onglet « Actions », « Chaîne du modèle »,
    « Run workflow », sans rien remplir. Ou en ligne de commande :
 
    ```bash
    gh workflow run modele.yml
    ```
 
-   Les huit étapes passent au vert ; le résumé affiche les scores ; l'artefact
-   `modele` se télécharge en bas de la page du lancement, ou avec :
+   Les huit étapes passent au vert, et le résumé affiche les scores.
+   L'artefact `modele` se télécharge en bas de la page du lancement, ou
+   avec :
 
    ```bash
    gh run download --name modele
    ```
 
-2. **Un refus, à dessein** : lancer la chaîne avec un seuil impossible. La
-   variable `SEUIL_FORCE` remplace alors le seuil du code, seulement s'il est
-   plus haut : on ne peut pas faire passer un modèle sous 0,65.
+2. **Un refus, à dessein.** On lance la chaîne avec un seuil impossible. La
+   variable `SEUIL_FORCE` remplace alors le seuil du code, mais seulement
+   s'il est plus haut. On ne peut donc pas faire passer un modèle sous 0,65.
 
    ```bash
    gh workflow run modele.yml -f seuil=0.99
