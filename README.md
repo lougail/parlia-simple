@@ -228,10 +228,16 @@ chaque proposition. Sa clé est `MISTRAL_API_KEY`. Tout est dans
 
 ## Bloc 3 · L'application
 
-**L'application** (`app.py`) : on se connecte, on écrit un titre (et le texte,
+**L'application** (`app.py`) : on crée son compte, on se connecte, on écrit un titre (et le texte,
 si on l'a), et on voit trois ministères. On voit aussi son historique, qui ne
 garde que le titre.
 
+- Une personne crée elle-même son compte sur la page « Créer un compte »
+  (`/inscription`), avec le lien de la page de connexion. Ce compte a
+  toujours le rôle `utilisateur`. La page ne dit pas qu'un email a déjà un
+  compte, mais la réponse diffère quand même : quelqu'un peut encore tester
+  une adresse. Un frein limite ces essais à cinq envois par quinze minutes
+  et par adresse.
 - Les mots de passe sont hachés avec bcrypt (`comptes.py`) : la base ne garde
   qu'une empreinte, d'où l'on ne peut pas retrouver le mot de passe.
 - Après la connexion, le navigateur garde un jeton dans un cookie protégé
@@ -253,7 +259,8 @@ garde que le titre.
 - **Grafana** les affiche dans le tableau de bord « ParlIA · surveillance » ;
 - chaque service écrit son **journal** (`logging`, même format partout, défini
   dans `commun/journal.py`). Il note le démarrage, une base injoignable, une
-  prédiction, un jeton ou une connexion refusés, un identifiant bloqué. Il ne
+  prédiction, un jeton ou une connexion refusés, une inscription réussie ou
+  refusée, un identifiant bloqué. Il ne
   note jamais le titre d'une question, un e-mail ni un mot de passe.
 
 Chaque mesure, son seuil et son alerte, l'installation et l'usage :
@@ -371,7 +378,9 @@ uv run --env-file .env python -m bloc3_application.comptes prenom.nom@exemple.fr
 Sans `--admin`, la même commande crée un utilisateur. Elle demande le mot de
 passe du compte au clavier (12 caractères au moins). Il ne s'affiche pas
 pendant la frappe. Les comptes suivants peuvent se créer sur la page
-« Administration » de l'application.
+« Administration » de l'application. Chaque personne peut aussi créer son
+propre compte d'utilisateur sur la page « Créer un compte »
+(http://localhost:8002/inscription).
 
 ### 3. Lancer les sept services
 
@@ -436,7 +445,7 @@ uv run pytest --cov
 Chaque fichier de tests, ce qu'il vise et la lecture du dernier passage :
 `docs/plan-de-tests.md`.
 
-Les tests simulent le réseau et la base. Les 32 tests marqués `integration`
+Les tests simulent le réseau et la base. Les 33 tests marqués `integration`
 utilisent une vraie base : ils tournent quand `DATABASE_URL` est donnée, et sur
 GitHub Actions.
 
@@ -479,5 +488,9 @@ Elle tourne à la main, chaque lundi, et quand le code du modèle ou
 - Le blocage des connexions compte les essais dans la mémoire de chaque
   service : il repart de zéro quand le service redémarre. Il dépend aussi de
   l'adresse de l'appelant : un intrus qui change d'adresse recommence à zéro.
+  Le frein de l'inscription a les mêmes limites.
+- L'application n'envoie aucun email. Elle ne vérifie donc pas que la
+  personne qui crée un compte possède l'adresse qu'elle tape. Un
+  administrateur peut supprimer un compte créé avec l'adresse d'un autre.
 - Après un nouvel entraînement, l'API du modèle doit être redémarrée :
   `docker compose restart api-modele`.

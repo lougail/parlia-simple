@@ -5,10 +5,10 @@ ce qu'il vise, ce qu'il couvre et comment il s'y prend. Elle dit ensuite
 comment installer l'environnement de test, lancer les tests, calculer la
 couverture, et lire le résultat d'un passage.
 
-Le dernier passage complet date du 10 décembre 2026 : 425 tests réussis,
+Le dernier passage complet date du 10 décembre 2026 : 456 tests réussis,
 aucun échec, 98 % du code couvert
-(`docs/executions/2026-12-10-roles-et-administration.md`, section 11). Sans
-base, 393 tests réussissent et les 32 tests d'intégration sont sautés.
+(`docs/executions/2026-12-10-page-inscription.md`, section 9). Sans
+base, 423 tests réussissent et les 33 tests d'intégration sont sautés.
 
 ## Les mots utilisés dans cette page
 
@@ -61,7 +61,8 @@ si `DATABASE_URL` est donnée. Sans elle, pytest les saute.
 | `tests/test_client_api_modele.py` | L'appel de l'application à l'API du modèle | `POST /token` puis `POST /predire`, avec le jeton ; réseau en panne ; mauvais mot de passe ; vingt jetons de suite pendant qu'un intrus se bloque | Simulé : les appels HTTP sont remplacés | 5 |
 | `tests/test_collecte.py` | La collecte du fichier CSV | L'API de data.gouv.fr, le téléchargement, le nettoyage (dont les questions de rappel écartées), les périmètres | Simulé : le réseau est remplacé | 13 |
 | `tests/test_collecte_base_senat.py` | La troisième source | La requête (sans l'auteur ni les rappels), la lecture par lots, la lecture seule, les erreurs | Simulé : les connexions sont remplacées | 12 |
-| `tests/test_comptes_base.py` | Les rôles sur une vraie base | La colonne `role` ajoutée sans rien effacer, le schéma rejoué, le `CHECK`, l'email en double, le changement de rôle, la suppression avec l'historique, le dernier administrateur, deux changements au même instant, le journal sans email | Intégration | 14 |
+| `tests/test_comptes_base.py` | Les rôles et l'inscription sur une vraie base | La colonne `role` ajoutée sans rien effacer, le schéma rejoué, le `CHECK`, l'email en double, le changement de rôle, la suppression avec l'historique, le dernier administrateur, deux changements au même instant, le journal sans email ; l'inscription qui crée un `utilisateur` malgré un champ `role` forgé, puis la connexion, le 403 de l'administration et la seconde inscription refusée | Intégration | 15 |
+| `tests/test_inscription.py` | La page « Créer un compte » | Le formulaire (labels, `autocomplete`, aides, aucun champ de rôle, les liens), la phrase sur les données gardées ; la création d'un `utilisateur`, même avec un champ `role` forgé ; les refus (formulaire vide ou incomplet, mots de passe différents, trop court, trop long, email invalide, caractère nul, email déjà pris avec un message général) en 400, l'email gardé, jamais le mot de passe ; la personne déjà connectée ; la base en panne (503) ; le journal sans email ; le frein de cinq envois (429), à part du compteur de la connexion | Simulé : la base est remplacée | 30 |
 | `tests/test_mettre_a_jour_base_senat.py` | La mise à jour de la base du Sénat | Téléchargement (réseau en panne, 404), archive sans `questions.sql`, abîmée ou tronquée, restauration ratée, table vide ou absente, ordre des étapes, effacement de la copie et des fichiers même en cas d'erreur, base du projet refusée comme copie, code de sortie 1 | Simulé : le réseau, `docker compose` et les connexions sont remplacés | 34 |
 | `tests/test_journaux.py` | Les journaux des trois services | Ce qu'ils écrivent, et jamais un titre, un email ou un nom essayé ; les connexions refusées et les blocages | Simulé | 9 |
 | `tests/test_modele.py` | Le modèle et son API | Entraînement, scores, `/predire`, `/token` et son blocage, `/sante`, `/metrics` | Unitaire, sur un petit modèle entraîné dans le test | 18 |
@@ -235,6 +236,12 @@ un passage plus ancien.
 | `test_une_base_en_panne_ne_compte_pas_comme_un_echec` | `test_application.py` | Panne : six réponses 503 ne bloquent pas le compte |
 | `test_un_nom_bloque_est_journalise_sans_le_nom_ni_le_mot_de_passe` | `test_journaux.py` | Cinq échecs, un blocage, un essai refusé : sept lignes, sans le nom |
 | `test_une_connexion_refusee_est_journalisee_sans_l_email_ni_le_mot_de_passe` | `test_journaux.py` | La même chose pour l'application, sans l'email |
+| `test_le_sixieme_envoi_est_bloque_sans_creer_de_compte` | `test_inscription.py` | `/inscription` : cinq comptes créés, puis 429, `Retry-After: 900`, sans lire la base |
+| `test_les_refus_comptent_aussi_et_le_frein_part_apres_quinze_minutes` | `test_inscription.py` | Cinq refus bloquent aussi ; « Réessayez dans 1 minute. » à 14 minutes 30, puis 303 |
+| `test_le_blocage_est_journalise_sans_l_email` | `test_inscription.py` | Le début du blocage et l'envoi refusé écrivent une ligne, sans l'email |
+| `test_une_autre_adresse_n_est_pas_bloquee` | `test_inscription.py` | Une adresse bloquée, une autre crée son compte |
+| `test_cinq_inscriptions_ne_bloquent_pas_la_connexion` | `test_inscription.py` | L'inscription bloquée, la connexion du même poste passe |
+| `test_cinq_connexions_ratees_ne_bloquent_pas_l_inscription` | `test_inscription.py` | La connexion bloquée, l'inscription du même poste passe |
 
 ## Chaque point d'entrée et son test
 
@@ -257,9 +264,11 @@ un passage plus ancien.
 | Route | Tests |
 |---|---|
 | `GET /sante`, `GET /metrics` | `test_application.py`, `test_sante_de_l_application`, `test_metrics_de_l_application` |
-| `GET /connexion` | `test_page_de_connexion` |
+| `GET /connexion` | `test_page_de_connexion` ; le lien « Créer un compte », le message après une inscription et son absence sinon (`test_inscription.py`) |
 | `POST /connexion` | réussie (cookie `HttpOnly`, `SameSite`), mauvais mot de passe, email inconnu ; base en panne (503, `test_journaux.py`) ; le blocage après cinq échecs (429) : onze cas dans `test_application.py` |
 | `POST /deconnexion` | le cookie part ; un simple lien ne déconnecte pas |
+| `GET /inscription` | dans `test_inscription.py` : le formulaire et ses labels, la phrase sur les données, déjà connecté (303 vers `/`), cookie d'un compte supprimé (le formulaire), base en panne (503) |
+| `POST /inscription` | dans `test_inscription.py` : compte créé (303 vers `/connexion?compte=cree`), champ `role` forgé, sept refus (400), email déjà pris (400, message général), email gardé et échappé, déjà connecté (303), base en panne (503), le journal, le frein (429) ; sur une vraie base, `test_comptes_base.py` |
 | `GET /` | sans cookie, cookie abîmé, jeton des API, compte supprimé entre-temps : retour à la connexion ; connecté, avec et sans historique ; le lien « Administration » pour un administrateur seulement (`test_administration.py`) |
 | `POST /` | question posée, avec le texte, titre trop court, texte trop long, retour à la ligne, sans connexion, API du modèle en panne ou en 503 |
 | `GET /administration` | dans `test_administration.py` : sans connexion (303), utilisateur (403, et la ligne du journal), administrateur (200, le tableau et les labels), le rôle relu à chaque requête, compte supprimé entre-temps ; base en panne (503), pour cette route et les trois suivantes |
@@ -294,6 +303,7 @@ modèle sur la pile lancée, est montré dans `docs/executions/2026-12-08-owasp.
 - le blocage après cinq échecs : `test_blocage.py` ;
 - la connexion, le cookie et la déconnexion : `test_application.py` ;
 - les deux rôles et la page d'administration : `test_administration.py` ;
+- la page « Créer un compte » et son frein : `test_inscription.py` ;
 - les garde-fous des comptes (dernier administrateur, email en double,
   colonne `role` ajoutée sans rien effacer) sur une vraie base :
   `test_comptes_base.py` ;

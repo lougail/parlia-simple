@@ -152,7 +152,7 @@ l'inscription », plus bas.
 | La réponse des API | 429, `{"detail": "Trop d'échecs pour ce nom. Réessayez plus tard."}`, et l'en-tête `Retry-After` : le nombre de secondes à attendre |
 | La réponse de l'application | 429, la page de connexion avec « Trop d'essais de connexion avec cet email. Réessayez dans 15 minutes. » (les minutes qui restent), et le même en-tête |
 | La remise à zéro | Une connexion réussie du même couple avant le cinquième échec ; ou 15 minutes sans essai |
-| Un identifiant qui n'existe pas | Il se bloque de la même façon : la réponse ne dit pas si le compte existe |
+| Un identifiant qui n'existe pas | Il se bloque de la même façon : la réponse de la connexion ne dit pas si le compte existe. La page d'inscription, elle, laisse tester une adresse (voir le frein, plus bas) |
 
 **Le frein de l'inscription.** `POST /inscription` compte chaque envoi du
 formulaire, réussi ou refusé, pour l'adresse de l'appelant, avec
