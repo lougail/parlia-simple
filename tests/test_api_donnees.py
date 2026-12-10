@@ -82,6 +82,25 @@ def test_une_question_trouvee(monkeypatch):
     assert client.get("/questions/SEQ1", headers=entete()).json() == {"reference": "SEQ1"}
 
 
+def test_une_question_rend_son_texte(monkeypatch):
+    question = {"reference": "SEQ1", "texte": "M. X attire l'attention sur la gare."}
+    monkeypatch.setattr(api_donnees, "lire_une_question", lambda reference: question)
+    assert client.get("/questions/SEQ1", headers=entete()).json()["texte"] == question["texte"]
+
+
+def test_une_question_sans_texte_rend_null(monkeypatch):
+    # Une question venue du fichier CSV seul n'a pas de texte en base.
+    question = {"reference": "SEQ1", "texte": None}
+    monkeypatch.setattr(api_donnees, "lire_une_question", lambda reference: question)
+    assert client.get("/questions/SEQ1", headers=entete()).json() == question
+
+
+def test_seule_la_requete_d_une_question_lit_le_texte():
+    # La liste reste légère : le texte ne vient qu'avec une question demandée seule.
+    assert "q.texte" in api_donnees.REQUETE_UNE_QUESTION
+    assert "texte" not in api_donnees.REQUETE_QUESTIONS
+
+
 def test_metrics_pour_prometheus():
     reponse = client.get("/metrics")
     assert reponse.status_code == 200
