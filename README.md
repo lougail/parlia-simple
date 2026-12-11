@@ -390,6 +390,12 @@ Entraîner le modèle :
 uv run --env-file .env python -m bloc2_modele.entrainer
 ```
 
+L'entraînement occupe un peu plus de 3 Go de mémoire. Sur une machine de
+4 Go, Linux l'arrête sans message : je l'ai vu en préproduction
+(`docs/executions/2026-12-11-preproduction-azure.md`). Dans ce cas, entraîner
+sur un autre poste, puis copier `modele/modele.joblib` et `modele/scores.json`
+dans le dossier `modele/` de la machine.
+
 Créer le premier administrateur de l'application :
 
 ```bash
