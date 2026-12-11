@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="fr">
+{# La base des pages où l'on est connecté : le bandeau à gauche, avec le menu et le compte. #}
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -8,23 +9,29 @@
 </head>
 <body>
   <a class="lien-evitement" href="#contenu">Aller au contenu</a>
-  <header>
-    <p class="marque">ParlIA</p>
-    {% if email %}
-    <nav aria-label="Compte">
-      {% if administrateur %}
-      <a href="/">Accueil</a>
-      <a href="/administration">Administration</a>
-      {% endif %}
-      <span>{{ email }}</span>
-      <form method="post" action="/deconnexion" class="deconnexion">
-        <button type="submit">Se déconnecter</button>
-      </form>
-    </nav>
-    {% endif %}
-  </header>
-  <main id="contenu">
-    {% block contenu %}{% endblock %}
-  </main>
+  <div class="page">
+    <header class="bandeau">
+      <p class="marque">ParlIA</p>
+      <p class="devise">Les questions écrites du Sénat au Gouvernement</p>
+      <nav class="menu" aria-label="Menu principal">
+        <a href="/"{% if request.url.path == "/" %} aria-current="page"{% endif %}>Adresser une question</a>
+        {% if administrateur %}
+        <a href="/administration"{% if request.url.path.startswith("/administration") %} aria-current="page"{% endif %}>Administration</a>
+        {% endif %}
+      </nav>
+      <div class="compte">
+        <p>{{ email }}</p>
+        <form method="post" action="/deconnexion">
+          <button type="submit">Se déconnecter</button>
+        </form>
+      </div>
+    </header>
+    <main class="contenu" id="contenu">
+      {% block contenu %}{% endblock %}
+      <footer class="pied">
+        <p>Données du Sénat, publiées sous Licence Ouverte.</p>
+      </footer>
+    </main>
+  </div>
 </body>
 </html>

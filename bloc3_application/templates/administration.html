@@ -2,13 +2,13 @@
 {% block titre %}Administration{% endblock %}
 {% block contenu %}
 <h1>Administration</h1>
+<p class="chapo">Les comptes de l'application : changer un rôle, supprimer un compte, en créer un.</p>
 
 {% if message %}<p class="message" role="status">{{ message }}</p>{% endif %}
 {% if erreur %}<p class="erreur" role="alert">{{ erreur }}</p>{% endif %}
 
 <section aria-labelledby="titre-comptes">
   <h2 id="titre-comptes">Les comptes</h2>
-  <p class="aide">Supprimer un compte efface aussi son historique, sans retour possible.</p>
   <table>
     <thead>
       <tr><th scope="col">Email</th><th scope="col">Rôle</th><th scope="col">Changer le rôle</th><th scope="col">Supprimer</th></tr>
@@ -42,11 +42,12 @@
       {% endfor %}
     </tbody>
   </table>
+  <p class="aide">Supprimer un compte efface aussi son historique, sans retour possible.</p>
 </section>
 
-<section aria-labelledby="titre-creer">
+<section class="suite" aria-labelledby="titre-creer">
   <h2 id="titre-creer">Créer un compte</h2>
-  <form method="post" action="/administration/comptes">
+  <form method="post" action="/administration/comptes" class="panneau etroit">
     <label for="email">Email</label>
     <input id="email" name="email" type="email" autocomplete="off" maxlength="254" required>
     <label for="mot_de_passe">Mot de passe</label>

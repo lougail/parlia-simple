@@ -4,6 +4,8 @@ Lancement :  uv run --env-file .env uvicorn bloc3_application.app:app --port 800
 Puis ouvrir http://localhost:8002
 
 Les pages HTML sont dans templates/, le style dans static/style.css.
+Deux gabarits de base : base_entree.html pour la connexion et la création de
+compte, base.html pour les pages où l'on est connecté.
 Après la connexion, le navigateur garde un jeton JWT dans un cookie « session ».
 L'application ne contient pas le modèle : elle appelle l'API du modèle (bloc 2).
 
@@ -60,6 +62,15 @@ log = logging.getLogger("application")
 
 DOSSIER = Path(__file__).parent
 NOM_DU_COOKIE = "session"
+
+# Trois titres à essayer, montrés sur l'accueil tant qu'aucune proposition n'est affichée.
+# Un clic envoie le titre par le même formulaire que la saisie (POST /) : il ne passe
+# jamais dans l'adresse de la page, que le journal du serveur écrit.
+EXEMPLES = (
+    "Lutte contre la prolifération du frelon asiatique",
+    "Désertification médicale dans les territoires ruraux",
+    "Fermeture de classes dans les écoles rurales",
+)
 
 app = FastAPI(title="ParlIA · application")
 app.mount("/static", StaticFiles(directory=DOSSIER / "static"), name="static")
@@ -289,23 +300,35 @@ def s_inscrire(
     return page_d_inscription(request, email_saisi=email, erreur=erreur, status_code=400)
 
 
+def contexte_de_l_accueil(
+    email: str,
+    role: str,
+    titre: str = "",
+    texte: str = "",
+    propositions: list[dict] | None = None,
+    erreur: str | None = None,
+) -> dict:
+    """Ce que la page d'accueil affiche : le formulaire, le résultat et l'historique."""
+    return {
+        "email": email,
+        "administrateur": role == "administrateur",  # le lien « Administration » du menu
+        "propositions": propositions,
+        "titre": titre,
+        "texte": texte,
+        "erreur": erreur,
+        "exemples": EXEMPLES,
+        "historique": lire_l_historique(email),
+    }
+
+
 @app.get("/", response_class=HTMLResponse)
 def accueil(request: Request):
-    """La page principale : le formulaire et l'historique."""
+    """La page principale : le formulaire, trois titres à essayer et l'historique."""
     compte = compte_connecte(request)
     if compte is None:
         return RedirectResponse("/connexion", status_code=303)
     _, email, role = compte
-    contexte = {
-        "email": email,
-        "administrateur": role == "administrateur",  # le lien « Administration » du menu
-        "propositions": None,
-        "titre": "",
-        "texte": "",
-        "erreur": None,
-        "historique": lire_l_historique(email),
-    }
-    return pages.TemplateResponse(request, "accueil.html", contexte)
+    return pages.TemplateResponse(request, "accueil.html", contexte_de_l_accueil(email, role))
 
 
 @app.post("/", response_class=HTMLResponse)
@@ -336,15 +359,7 @@ def poser_une_question(request: Request, titre: str = Form(...), texte: str = Fo
             log.error("Appel à l'API du modèle en erreur : %s", panne)
             erreur = "Le service de proposition est indisponible. Réessayez dans un instant."
 
-    contexte = {
-        "email": email,
-        "administrateur": role == "administrateur",
-        "propositions": propositions,
-        "titre": titre,
-        "texte": texte,
-        "erreur": erreur,
-        "historique": lire_l_historique(email),
-    }
+    contexte = contexte_de_l_accueil(email, role, titre, texte, propositions, erreur)
     return pages.TemplateResponse(request, "accueil.html", contexte)
 
 

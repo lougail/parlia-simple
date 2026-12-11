@@ -2,51 +2,97 @@
 {% block titre %}Proposer un ministère{% endblock %}
 {% block contenu %}
 <h1>À quel ministère adresser la question ?</h1>
-
-<form method="post" action="/">
-  <label for="titre">Titre de la question écrite</label>
-  <textarea id="titre" name="titre" rows="3" minlength="5" maxlength="500" required
-            aria-describedby="aide-titre">{{ titre }}</textarea>
-  <p id="aide-titre" class="aide">Entre 5 et 500 caractères.</p>
-  <label for="texte">Texte de la question (facultatif)</label>
-  <textarea id="texte" name="texte" rows="6" maxlength="10000"
-            aria-describedby="aide-texte">{{ texte }}</textarea>
-  <p id="aide-texte" class="aide">Avec le texte, la proposition est plus sûre. 10 000 caractères au plus.</p>
-  <button type="submit">Proposer trois ministères</button>
-</form>
+<p class="chapo">Collez le titre de votre question écrite. ParlIA propose trois ministères, à partir
+  des questions du Sénat qui ont reçu une réponse depuis 2017.</p>
 
 {% if erreur %}<p class="erreur" role="alert">{{ erreur }}</p>{% endif %}
 
-{% if propositions %}
-<section aria-labelledby="titre-propositions">
-  <h2 id="titre-propositions">Les trois ministères proposés</h2>
-  <ol class="propositions">
-    {% for p in propositions %}
-    <li>
-      <span class="perimetre">{{ p.perimetre }}</span>
-      <span class="score">{{ (p.score * 100) | round | int }} %</span>
-    </li>
-    {% endfor %}
-  </ol>
-  <p class="aide">Le modèle propose, vous décidez.</p>
-</section>
-{% endif %}
+{# Trois zones, dans l'ordre où on les lit : la saisie, le résultat, l'historique.
+   Sur un grand écran, le résultat passe à droite ; sur un téléphone, tout s'empile. #}
+<div class="deux-colonnes">
 
-<section aria-labelledby="titre-historique">
-  <h2 id="titre-historique">Mes dernières questions</h2>
-  {% if historique %}
-  <table>
-    <thead>
-      <tr><th scope="col">Titre</th><th scope="col">Premier ministère proposé</th><th scope="col">Score</th></tr>
-    </thead>
-    <tbody>
-      {% for titre_passe, perimetre, score, date in historique %}
-      <tr><td>{{ titre_passe }}</td><td>{{ perimetre }}</td><td>{{ (score * 100) | round | int }} %</td></tr>
-      {% endfor %}
-    </tbody>
-  </table>
-  {% else %}
-  <p>Aucune question pour l'instant.</p>
-  {% endif %}
-</section>
+  <form method="post" action="/" class="panneau zone-saisie">
+    <label for="titre">Titre de la question écrite</label>
+    <textarea id="titre" name="titre" rows="2" minlength="5" maxlength="500" required
+              aria-describedby="aide-titre">{{ titre }}</textarea>
+    <p id="aide-titre" class="aide">Entre 5 et 500 caractères.</p>
+    <label for="texte">Texte de la question (facultatif)</label>
+    <textarea id="texte" name="texte" rows="7" maxlength="10000"
+              aria-describedby="aide-texte">{{ texte }}</textarea>
+    <p id="aide-texte" class="aide">Avec le texte, la proposition est plus sûre. 10 000 caractères au plus.</p>
+    <button type="submit">Proposer trois ministères</button>
+  </form>
+
+  <div class="zone-resultat">
+    {% if propositions %}
+    <section class="panneau" aria-labelledby="titre-propositions">
+      <h2 id="titre-propositions">Les trois ministères proposés</h2>
+      <ol class="propositions">
+        {% for p in propositions %}
+        {% set pourcentage = (p.score * 100) | round | int %}
+        <li>
+          <span class="perimetre">{{ p.perimetre }}</span>
+          <span class="score">{{ pourcentage }} %</span>
+          {# La barre répète le score : le lecteur d'écran lit déjà le pourcentage. #}
+          <meter min="0" max="100" value="{{ pourcentage }}" aria-hidden="true"></meter>
+        </li>
+        {% endfor %}
+      </ol>
+      <p class="aide">Le pourcentage dit à quel point le modèle est sûr de lui. Le modèle propose, vous décidez.</p>
+    </section>
+    {% else %}
+    <section class="panneau" aria-labelledby="titre-essayer">
+      <h2 id="titre-essayer">Pour essayer</h2>
+      <p>Un clic sur un de ces titres pose la question.</p>
+      <ul class="exemples">
+        {% for exemple in exemples %}
+        <li>
+          <form method="post" action="/">
+            <input type="hidden" name="titre" value="{{ exemple }}">
+            <button type="submit" class="comme-un-lien">{{ exemple }}</button>
+          </form>
+        </li>
+        {% endfor %}
+      </ul>
+    </section>
+    <section class="panneau" aria-labelledby="titre-resultat">
+      <h2 id="titre-resultat">Ce que vous obtenez</h2>
+      <ul class="points">
+        <li>Trois ministères, du plus probable au moins probable.</li>
+        <li>Pour chacun, un pourcentage : à quel point le modèle est sûr de lui.</li>
+        <li>Un avis, pas une décision : le modèle propose, vous décidez.</li>
+      </ul>
+    </section>
+    {% endif %}
+  </div>
+
+  <section class="zone-historique" aria-labelledby="titre-historique">
+    <h2 id="titre-historique">Mes dernières questions</h2>
+    {% if historique %}
+    <table>
+      <thead>
+        <tr><th scope="col">Titre</th><th scope="col">Premier ministère proposé</th><th scope="col" class="nombre">Score</th></tr>
+      </thead>
+      <tbody>
+        {% for titre_passe, perimetre, score, date in historique %}
+        <tr>
+          <td>
+            <form method="post" action="/">
+              <input type="hidden" name="titre" value="{{ titre_passe }}">
+              <button type="submit" class="comme-un-lien">{{ titre_passe }}</button>
+            </form>
+          </td>
+          <td>{{ perimetre }}</td>
+          <td class="nombre">{{ (score * 100) | round | int }} %</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    <p class="aide">Un clic sur un titre repose la question.</p>
+    {% else %}
+    <p>Aucune question pour l'instant.</p>
+    {% endif %}
+  </section>
+
+</div>
 {% endblock %}
