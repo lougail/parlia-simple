@@ -4,7 +4,7 @@ Ce que l'essai montre : les cinq pages de l'application s'affichent avec leur
 nouveau style, sur un grand écran et sur un téléphone ; l'accueil montre
 trois titres à essayer, puis les trois ministères avec une barre par score ;
 un clic sur un titre de l'historique repose la question ; la page la plus
-lourde pèse environ 15 Ko, sans image, sans police téléchargée et sans
+lourde pèse environ 16 Ko, sans image, sans police téléchargée et sans
 JavaScript ; le journal ne contient aucun titre de question. Le code :
 `bloc3_application/static/style.css`, les gabarits de
 `bloc3_application/templates/` et `bloc3_application/app.py`
@@ -32,11 +32,11 @@ l'environnement.
 
 ```
 $ uv run pytest -q -m "not integration"
-494 passed, 40 deselected, 2 warnings in 17.94s
+497 passed, 40 deselected, 2 warnings in 17.46s
 $ uv run ruff check .
 All checks passed!
 $ uv run ruff format --check .
-101 files already formatted
+102 files already formatted
 $ uv run bandit -q -r bloc3_application
 ```
 
@@ -48,7 +48,10 @@ demandent une base : la chaîne GitHub les lance sur la pull request.
 Un navigateur Chromium piloté par un script ouvre les pages dans cet ordre,
 à 1 440 pixels de large, et capture chacune :
 
-1. la connexion, puis « Créer un compte », sans être connecté ;
+1. la connexion, puis « Créer un compte », sans être connecté : le script
+   se déconnecte d'abord, et relève l'adresse de chaque page
+   (`/connexion`, `/inscription`) pour être sûr de ne pas avoir été
+   renvoyé vers l'accueil ;
 2. l'accueil de `camille.martin@exemple.fr` à sa première visite : trois
    titres à essayer, « Aucune question pour l'instant. » ;
 3. un clic sur le premier titre, « Lutte contre la prolifération du frelon
@@ -57,13 +60,19 @@ Un navigateur Chromium piloté par un script ouvre les pages dans cet ordre,
 4. une deuxième question tapée, « Désertification médicale dans les
    territoires ruraux » : Territoires et décentralisation 28 %, Santé,
    familles et autonomie 12 %, Intérieur 8 % ; l'historique a deux lignes ;
-5. la même page à 390 pixels de large, la largeur d'un téléphone : le
+5. la même page à 1 024 pixels de large : les deux colonnes tiennent,
+   l'historique prend toute la largeur dessous ;
+6. la même page à 390 pixels de large, la largeur d'un téléphone : le
    résultat suit le formulaire, l'historique vient après ;
-6. `/administration` avec ce compte : la page « Accès refusé » ;
-7. `/administration` avec `admin@exemple.fr` : les deux comptes et le
-   formulaire de création.
+7. `/administration` avec ce compte : la page « Accès refusé », à 1 440
+   puis à 390 pixels ;
+8. `/administration` avec `admin@exemple.fr` : les deux comptes et le
+   formulaire de création, à 1 440 puis à 390 pixels. À 390 pixels, le
+   tableau des comptes défile dans son cadre et la page ne dépasse pas :
 
-Les captures sont dans mon rapport E4.
+```
+administration à 390 px : largeur du contenu 390, largeur de la fenêtre 390
+```
 
 ## 3. Le poids des pages
 
@@ -75,24 +84,30 @@ et le nombre d'octets, puis un petit script Python (`html.parser`) compte les
 ```
 GET /connexion : HTTP 200, 1227 octets, 23 éléments, 0 script, fichiers liés : http://127.0.0.1:8042/static/style.css
 GET /inscription : HTTP 200, 1979 octets, 28 éléments, 0 script, fichiers liés : http://127.0.0.1:8042/static/style.css
-GET / (connecté, deux questions dans l'historique) : HTTP 200, 5013 octets, 79 éléments, 0 script, fichiers liés : http://127.0.0.1:8042/static/style.css
-POST / (trois propositions affichées) : HTTP 200, 4928 octets, 80 éléments, 0 script, fichiers liés : http://127.0.0.1:8042/static/style.css
-GET /administration (compte utilisateur) : HTTP 403, 1194 octets, 25 éléments, 0 script, fichiers liés : http://127.0.0.1:8042/static/style.css
-GET /administration (administrateur, deux comptes) : HTTP 200, 4379 octets, 75 éléments, 0 script, fichiers liés : http://127.0.0.1:8042/static/style.css
-GET /static/style.css : HTTP 200, 10336 octets
+GET / (connecté, deux questions dans l'historique) : HTTP 200, 5096 octets, 81 éléments, 0 script, fichiers liés : http://127.0.0.1:8042/static/style.css
+POST / (trois propositions affichées) : HTTP 200, 5125 octets, 85 éléments, 0 script, fichiers liés : http://127.0.0.1:8042/static/style.css
+GET /administration (compte utilisateur) : HTTP 403, 1221 octets, 26 éléments, 0 script, fichiers liés : http://127.0.0.1:8042/static/style.css
+GET /administration (administrateur, deux comptes) : HTTP 200, 4442 octets, 77 éléments, 0 script, fichiers liés : http://127.0.0.1:8042/static/style.css
+GET /static/style.css : HTTP 200, 10828 octets
 GET /static/style.css, deuxième visite (If-None-Match) : HTTP 304, 0 octets
-GET /static/style.css avec Accept-Encoding: gzip : 10336 octets reçus
+GET /static/style.css avec Accept-Encoding: gzip : 10828 octets reçus
 Appels à un autre site dans style.css (url, @import, http) : 0
 ```
 
-Le serveur ne compresse pas : avec ou sans `gzip`, le CSS fait 10 336 octets.
+Le serveur ne compresse pas : avec ou sans `gzip`, le CSS fait 10 828 octets.
+Compressé, il en ferait 3 389 :
+
+```
+$ gzip -c bloc3_application/static/style.css | wc -c
+    3389
+```
 
 La page de connexion dans le navigateur, lue avec
 `performance.getEntriesByType('navigation')` et `('resource')`, et
 `document.fonts.size` pour les polices :
 
 ```
-{ "elementsDOM": 23, "page": { "transfert": 1527, "contenu": 1227, "chargeEnMs": 11 }, "ressources": [ { "nom": "/static/style.css", "transfert": 10636, "statut": 200 } ], "policesChargees": 0}
+{ "elementsDOM": 23, "page": { "transfert": 1527, "contenu": 1227, "chargeEnMs": 15 }, "ressources": [ { "nom": "/static/style.css", "transfert": 11128, "statut": 200 } ], "policesChargees": 0}
 ```
 
 ## 4. Le journal ne garde aucun titre
@@ -108,7 +123,7 @@ journal neuf :
 
 ```
 $ grep -c "" application.log
-38
+43
 $ grep -c '"POST / HTTP/1.1" 200' application.log
 3
 $ grep -c -i "frelon\|sertification\|titre=" application.log
@@ -130,14 +145,17 @@ def luminance(couleur):
     couleur = couleur.lstrip("#")
     valeurs = []
     for i in (0, 2, 4):
-        c = int(couleur[i:i + 2], 16) / 255
+        c = int(couleur[i : i + 2], 16) / 255
         valeurs.append(c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4)
     return 0.2126 * valeurs[0] + 0.7152 * valeurs[1] + 0.0722 * valeurs[2]
+
 
 def contraste(a, b):
     clair, sombre = sorted((luminance(a), luminance(b)), reverse=True)
     return (clair + 0.05) / (sombre + 0.05)
 ```
+
+Le résultat, avec les deux couleurs de chaque couple :
 
 ```
 blanc sur le bandeau (#ffffff sur #7a1733) : 10.5 pour 1
@@ -165,4 +183,5 @@ balise `<meter>`, que chaque navigateur colore avec ses propres règles : son
 rendu dans Firefox et Safari reste à regarder. Aucun outil d'accessibilité
 n'a tourné sur les nouvelles pages : les contrastes sont calculés, la
 navigation au clavier et la lecture par un lecteur d'écran ne sont pas
-essayées.
+essayées. Sur un téléphone, le tableau des comptes défile de gauche à droite
+dans son cadre : je ne l'ai pas essayé au clavier.

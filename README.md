@@ -244,8 +244,8 @@ Sa clé est `MISTRAL_API_KEY`. Tout est dans `docs/service-ia.md`.
 **L'application** (`app.py`) : on crée son compte, on se connecte, on écrit un titre (et le texte,
 si on l'a), et on voit trois ministères, le premier en grand, chacun avec une
 barre pour son score. On voit aussi son historique, qui ne garde que le
-titre : un clic sur un titre repose la question. À la première visite, la
-page propose trois titres à essayer.
+titre : un clic sur un titre repose la question, sans son texte. Tant
+qu'aucune proposition n'est affichée, la page propose trois titres à essayer.
 
 - Une personne crée elle-même son compte sur la page « Créer un compte »
   (`/inscription`), avec le lien de la page de connexion. Ce compte a
