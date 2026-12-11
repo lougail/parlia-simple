@@ -463,6 +463,31 @@ La base complète, le premier samedi du mois à 7 h (le jour du mois entre 1 et
 Le modèle se refait ensuite à la main : on relit ses scores avant de
 redémarrer l'API.
 
+### 5. La préproduction
+
+Le projet tourne aussi sur une machine Azure (Ubuntu 24.04, 2 cœurs, 4 Go),
+installée en suivant les étapes 1 à 3 de cette page. Une seule chose change :
+le modèle est entraîné sur mon poste, puis copié sur la machine, qui n'a pas
+assez de mémoire pour l'entraîner.
+
+Les ports restent fermés à Internet, comme sur mon poste. Pour ouvrir
+l'application depuis un autre ordinateur, je passe par un tunnel SSH : il
+relie un port de mon poste au même service sur la machine.
+
+```bash
+ssh -i <clé> -N -L 18002:localhost:8002 -L 13000:localhost:3000 azureuser@<adresse>
+```
+
+Tant que cette commande tourne, l'application répond sur
+http://localhost:18002 et Grafana sur http://localhost:13000.
+
+La machine s'éteint seule chaque soir à 23 heures. Après un arrêt, les
+services se relancent avec `docker compose up -d`. La préproduction n'a ni clé
+Mistral ni vecteurs : la commande `repondre` n'y tourne pas.
+
+L'installation, avec ses sorties :
+`docs/executions/2026-12-11-preproduction-azure.md`.
+
 ## Les tests
 
 ```bash
