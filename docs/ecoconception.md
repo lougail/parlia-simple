@@ -105,7 +105,8 @@ clavier et avec un lecteur d'écran.
 
 ### Les prestataires
 
-Le projet tourne sur un seul poste, avec Docker Compose. Les services
+Le projet tourne sur mon poste et, en préproduction, sur une machine Azure,
+avec Docker Compose. Les services
 extérieurs sont peu nombreux, et choisis parce qu'ils sont déjà là.
 
 | Service | Usage | Pourquoi c'est sobre |
@@ -113,9 +114,10 @@ extérieurs sont peu nombreux, et choisis parce qu'ils sont déjà là.
 | data.gouv.fr et data.senat.fr | Les données, publiques | Aucune copie de plus : on lit à la source, une fois par semaine pour le fichier CSV, une fois par mois pour la base complète |
 | GitHub Actions | Les deux chaînes : vérifier, publier, réentraîner | Elles tournent seulement sur une pull request, après une fusion, et une fois par semaine pour le modèle. La machine est prêtée le temps du travail, puis rendue |
 | ghcr.io | Le registre de l'image | Lié au dépôt : pas de service ni de compte de plus |
+| Azure | La machine de préproduction | Une seule petite machine (2 cœurs, 4 Go), qui s'éteint seule chaque soir à 23 heures et que j'arrête entre deux usages. Elle n'entraîne pas le modèle : elle le reçoit |
 
-La préproduction en ligne n'est pas installée : son hébergeur n'est pas dans
-ce tableau.
+L'installation de la préproduction est dans
+`docs/executions/2026-12-11-preproduction-azure.md`.
 
 ## Ce qui pourrait être mieux
 
