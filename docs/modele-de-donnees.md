@@ -149,6 +149,13 @@ des questions n'a pas encore de réponse, et une réponse a sa propre date. La
 table `question` reste ainsi celle que lisent l'API de données et le modèle,
 et la table `reponse` ne sert qu'à la commande `repondre`.
 
+**Le vecteur d'une question n'est pas une entité.** La table
+`embedding_question` est un rangement technique : elle garde, pour chaque
+question qui a une réponse, le vecteur calculé par Mistral
+(`bloc2_service_ia/calculer_les_embeddings.py`), avec le nom du modèle. Elle
+n'apparaît donc pas dans le MCD. Sa clé primaire est la référence de la
+question, qui est aussi une clé étrangère vers `question`.
+
 **L'auteur de la question n'est pas une entité.** Le projet ne le collecte
 pas (`docs/rgpd.md`).
 
@@ -180,6 +187,8 @@ par `#`.
   - `ministere_reponse_id` renvoie à MINISTERE.id (RÉPONDRE), facultative
 - **REPONSE** (<u>#reference</u>, date_publication, texte)
   - `reference` renvoie à QUESTION.reference (RECEVOIR), obligatoire, et clé primaire
+- **EMBEDDING_QUESTION** (<u>#reference</u>, modele, vecteur), une table technique, hors du MCD
+  - `reference` renvoie à QUESTION.reference, obligatoire, et clé primaire
 - **PROPOSITION_SERVICE_IA** (<u>id</u>, #reference, perimetre, modele, version_consigne, propose_le, statut, decide_le)
   - `reference` renvoie à QUESTION.reference (CONCERNER), obligatoire et unique
 - **UTILISATEUR** (<u>id</u>, email, mot_de_passe_hache, role)
@@ -189,7 +198,7 @@ par `#`.
 ## Le modèle physique (MPD)
 
 Ce que PostgreSQL crée, vérifié contre les deux fichiers SQL le 8 décembre
-2026, et le 10 décembre pour la colonne `role`.
+2026, et le 10 décembre pour la colonne `role` et la table `embedding_question`.
 
 ### `bloc1_donnees/schema.sql`
 
@@ -206,10 +215,12 @@ Ce que PostgreSQL crée, vérifié contre les deux fichiers SQL le 8 décembre
 | question | ministere_reponse_id | INTEGER | clé étrangère vers `ministere (id)`, facultative |
 | question | url | TEXT | facultatif |
 | question | texte | TEXT | facultatif ; vide pour les questions venues du seul fichier CSV |
-| question | recherche | TSVECTOR | calculée par PostgreSQL (`GENERATED ALWAYS AS … STORED`) : les mots du titre (poids A) et du texte (poids D) sous leur forme racine ; index GIN `question_recherche_idx` |
 | reponse | reference | TEXT | clé primaire ; clé étrangère vers `question (reference)` |
 | reponse | date_publication | DATE | facultatif ; la date de la réponse au Journal officiel |
 | reponse | texte | TEXT | obligatoire ; précédé de l'erratum s'il y en a un |
+| embedding_question | reference | TEXT | clé primaire ; clé étrangère vers `question (reference)` |
+| embedding_question | modele | TEXT | obligatoire ; par exemple `mistral-embed-2312` |
+| embedding_question | vecteur | BYTEA | obligatoire ; 1 024 nombres de 4 octets (float32), de longueur 1 |
 | proposition_service_ia | id | SERIAL | clé primaire |
 | proposition_service_ia | reference | TEXT | obligatoire, unique ; clé étrangère vers `question (reference)` |
 | proposition_service_ia | perimetre | TEXT | obligatoire ; un des 24 périmètres de `perimetres.csv` |
@@ -221,13 +232,12 @@ Ce que PostgreSQL crée, vérifié contre les deux fichiers SQL le 8 décembre
 
 **Les index.** `question_date_idx` (`date_publication DESC NULLS LAST`)
 accélère la liste des questions les plus récentes (`docs/requetes-sql.md`).
-`question_recherche_idx` (GIN sur `recherche`) sert la recherche des questions
-proches de `bloc2_service_ia/repondre.py` quand les mots cherchés sont rares.
 
-**Une question avec une proposition ou une réponse ne s'efface pas seule.**
-Les clés étrangères de `proposition_service_ia` et de `reponse` n'ont pas de
-`ON DELETE CASCADE`. PostgreSQL refuse donc d'effacer une question qui a une
-proposition ou une réponse, tant qu'elles ne sont pas effacées d'abord (`docs/rgpd.md`, procédure 5 ; essai dans
+**Une question avec une proposition, une réponse ou un vecteur ne s'efface
+pas seule.** Les clés étrangères de `proposition_service_ia`, de `reponse` et
+d'`embedding_question` n'ont pas de `ON DELETE CASCADE`. PostgreSQL refuse
+donc d'effacer une question qui a l'un d'eux, tant qu'il n'est pas effacé
+d'abord (`docs/rgpd.md`, procédure 5 ; essai dans
 `docs/executions/2026-12-08-corrections-bloc1.md`).
 
 **La liste des 24 périmètres n'est pas une contrainte de la base.** C'est le

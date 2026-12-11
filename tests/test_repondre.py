@@ -2,11 +2,13 @@
 
 La recherche dans la base est remplacée par une fausse fonction, et
 requests.post par une fausse réponse : aucun appel ne part chez Mistral.
-Le test de la recherche sur une vraie base est dans test_repondre_base.py.
+Le test de la recherche sur une vraie base est dans test_repondre_base.py, et
+les vecteurs (embeddings) de Mistral sont testés dans test_embeddings.py.
 """
 
 import datetime
 
+import numpy as np
 import psycopg
 import pytest
 import requests
@@ -131,31 +133,95 @@ class FausseConnexion:
         return self.lignes
 
 
-def test_chercher_garde_seulement_les_questions_au_dessus_du_seuil(monkeypatch):
+def vecteur(*debut: float) -> np.ndarray:
+    """Un vecteur de DIMENSION nombres qui commence par « debut », normalisé."""
+    v = np.zeros(configuration.DIMENSION, dtype=np.float32)
+    v[: len(debut)] = debut
+    return v / np.linalg.norm(v)
+
+
+def reponse_de_vecteurs(*vecteurs, entree: int = 30) -> dict:
+    """Le JSON que rend Mistral pour des embeddings."""
+    return {
+        "id": "emb1",
+        "data": [{"index": i, "embedding": list(map(float, v))} for i, v in enumerate(vecteurs)],
+        "usage": {"prompt_tokens": entree, "total_tokens": entree},
+    }
+
+
+def base_de_vecteurs(monkeypatch, references, vecteurs):
+    """Remplace la lecture des vecteurs de la base, et la lecture des sources."""
+    monkeypatch.setattr(
+        repondre, "lire_les_vecteurs", lambda: (references, np.array(vecteurs, dtype=np.float32))
+    )
+    monkeypatch.setattr(
+        repondre,
+        "lire_les_sources",
+        lambda similarites: [une_source(r, score=s) for r, s in similarites.items()],
+    )
+
+
+def test_chercher_garde_les_plus_proches_au_dessus_du_seuil(monkeypatch, caplog):
+    caplog.set_level("INFO")
+    base_de_vecteurs(
+        monkeypatch,
+        ["SEQ1", "SEQ2", "SEQ3"],
+        [vecteur(1, 0), vecteur(0, 1), vecteur(1, 1)],
+    )
+    appels = simuler(monkeypatch, FausseReponse(200, reponse_de_vecteurs(vecteur(1, 0.1))))
+    sources = repondre.chercher_les_questions_proches("le frelon", nombre=2, seuil=0.5)
+    assert [s.reference for s in sources] == ["SEQ1", "SEQ3"]  # SEQ2 n'est pas dans les deux
+    assert sources[0].score == pytest.approx(0.995, abs=0.001)
+    assert appels[0]["json"] == {"model": "mistral-embed-2312", "input": ["le frelon"]}
+    assert "Source SEQ1 : similarité 0.995" in caplog.text
+    assert "le frelon" not in caplog.text  # jamais la question dans le journal
+
+
+def test_chercher_sous_le_seuil_ne_trouve_rien(monkeypatch):
+    base_de_vecteurs(monkeypatch, ["SEQ1"], [vecteur(1, 0)])
+    simuler(monkeypatch, FausseReponse(200, reponse_de_vecteurs(vecteur(0, 1))))
+    assert repondre.chercher_les_questions_proches("wifi", seuil=0.5) == []
+
+
+def test_chercher_sans_vecteur_en_base_n_appelle_pas_mistral(monkeypatch):
+    monkeypatch.setattr(
+        repondre, "lire_les_vecteurs", lambda: ([], np.zeros((0, configuration.DIMENSION)))
+    )
+    appels = simuler(monkeypatch)
+    with pytest.raises(repondre.AucunVecteur, match="calculer_les_embeddings"):
+        repondre.chercher_les_questions_proches("frelon")
+    assert appels == []
+
+
+def test_lire_les_vecteurs_relit_les_octets(monkeypatch):
+    lignes = [("SEQ1", vecteur(1, 0).tobytes()), ("SEQ2", vecteur(0, 1).tobytes())]
+    conn = FausseConnexion(lignes)
+    monkeypatch.setattr(repondre, "connexion", lambda: conn)
+    references, vecteurs = repondre.lire_les_vecteurs()
+    assert references == ["SEQ1", "SEQ2"]
+    assert vecteurs.shape == (2, configuration.DIMENSION)
+    assert vecteurs[1][1] == pytest.approx(1.0)
+    assert conn.valeurs == ("mistral-embed-2312",)  # seulement les vecteurs du modèle d'aujourd'hui
+
+
+def test_lire_les_vecteurs_d_une_base_vide(monkeypatch):
+    monkeypatch.setattr(repondre, "connexion", lambda: FausseConnexion([]))
+    references, vecteurs = repondre.lire_les_vecteurs()
+    assert references == []
+    assert vecteurs.shape == (0, configuration.DIMENSION)
+
+
+def test_lire_les_sources_les_range_par_similarite(monkeypatch):
     date = datetime.date(2023, 1, 1)
     lignes = [
-        ("SEQ1", "Frelon", date, None, "Texte", date, "Réponse", 0.07),
-        ("SEQ2", "Maison", date, None, "Texte", date, "Réponse", 0.01),
+        ("SEQ1", "Frelon", date, None, "Texte", date, "Réponse"),
+        ("SEQ2", "Abeilles", date, None, "Texte", date, "Réponse"),
     ]
     conn = FausseConnexion(lignes)
     monkeypatch.setattr(repondre, "connexion", lambda: conn)
-    sources = repondre.chercher_les_questions_proches("frelon", nombre=5, seuil=0.04)
-    assert [s.reference for s in sources] == ["SEQ1"]
-    assert conn.valeurs == {"question": "frelon", "nombre": 5}  # la question part en paramètre
-
-
-def test_chercher_sans_resultat(monkeypatch):
-    monkeypatch.setattr(repondre, "connexion", lambda: FausseConnexion([]))
-    assert repondre.chercher_les_questions_proches("wifi") == []
-
-
-def test_la_requete_cherche_en_ou_et_classe_par_score():
-    requete = repondre.REQUETE_QUESTIONS_PROCHES
-    assert "plainto_tsquery('french'" in requete
-    assert "' & ', ' | '" in requete  # « et » devient « ou »
-    assert "ts_rank(question.recherche" in requete
-    assert "JOIN reponse" in requete  # seulement les questions qui ont une réponse
-    assert "ORDER BY score DESC" in requete
+    sources = repondre.lire_les_sources({"SEQ1": 0.2, "SEQ2": 0.9})
+    assert [(s.reference, s.score) for s in sources] == [("SEQ2", 0.9), ("SEQ1", 0.2)]
+    assert conn.valeurs == (["SEQ1", "SEQ2"],)
 
 
 # --- preparer_les_extraits ---
@@ -193,7 +259,7 @@ def test_une_question_vide_est_refusee(monkeypatch):
     assert appels == []
 
 
-def test_sans_question_proche_on_ne_sait_pas_et_mistral_n_est_pas_appele(monkeypatch):
+def test_sans_question_proche_on_ne_sait_pas_et_ne_demande_pas_de_reponse(monkeypatch):
     appels = simuler(monkeypatch)
     trouver(monkeypatch, [])
     resultat = repondre.repondre("Quelle est la recette de la tarte aux pommes ?")
@@ -346,6 +412,18 @@ def test_main_quand_la_base_ne_repond_pas(monkeypatch, caplog):
     assert sortie.value.code == 1
     assert "OperationalError" in caplog.text
     assert "secret" not in caplog.text
+
+
+def test_main_sans_vecteur_en_base(monkeypatch, caplog):
+    def sans_vecteur(question):
+        raise repondre.AucunVecteur("lancer d'abord calculer_les_embeddings")
+
+    monkeypatch.setenv("DATABASE_URL", "postgresql://essai")
+    monkeypatch.setattr(repondre, "repondre", sans_vecteur)
+    with pytest.raises(SystemExit) as sortie:
+        lancer(monkeypatch, "frelon")
+    assert sortie.value.code == 1
+    assert "calculer_les_embeddings" in caplog.text
 
 
 def test_main_quand_le_service_echoue(monkeypatch, caplog):

@@ -1,9 +1,11 @@
 """Bloc 2 — Appeler le service d'IA de Mistral pour une question, et lire sa réponse.
 
-Deux fonctions servent aux commandes. proposer_un_perimetre(titre, texte)
+Trois fonctions servent aux commandes. proposer_un_perimetre(titre, texte)
 prépare la question, l'envoie avec la clé, et rend une Reponse dont le
 périmètre est lu dans un JSON. demander_un_texte(consigne, message) sert à
 repondre.py : elle envoie un message déjà préparé, et rend une Reponse en texte.
+demander_des_vecteurs(textes) rend le vecteur de chaque texte (les embeddings),
+pour chercher les questions proches par le sens.
 
 Ce qui part chez Mistral : le titre et le texte de la question, publics, sans la
 formule d'ouverture ni le nom de l'auteur : le périmètre dépend de ce que dit la
@@ -34,6 +36,7 @@ import time
 from dataclasses import dataclass
 from datetime import datetime
 
+import numpy as np
 import requests
 
 from bloc2_modele.preparer_texte import CIVILITE, DEBUT_MAX_DE_LA_CIVILITE, retirer_la_formule
@@ -163,11 +166,11 @@ def verifier_le_code(code: int) -> None:
     raise ErreurServiceIA(message)
 
 
-def poster(corps: dict, cle: str) -> requests.Response:
+def poster(corps: dict, cle: str, adresse: str = configuration.ADRESSE) -> requests.Response:
     """Un envoi de la requête, avec la clé dans l'en-tête et un délai maximum."""
     try:
         return requests.post(
-            configuration.ADRESSE,
+            adresse,
             json=corps,
             headers={"Authorization": f"Bearer {cle}"},
             timeout=configuration.DELAI_MAX_EN_SECONDES,
@@ -177,14 +180,16 @@ def poster(corps: dict, cle: str) -> requests.Response:
         raise ErreurServiceIA(f"Service d'IA injoignable : {type(erreur).__name__}") from erreur
 
 
-def envoyer(corps: dict, cle: str) -> tuple[requests.Response, float]:
+def envoyer(
+    corps: dict, cle: str, adresse: str = configuration.ADRESSE
+) -> tuple[requests.Response, float]:
     """Envoie la requête ; après un 429, attend puis réessaie une seule fois.
 
     Rend la réponse et la durée de la dernière tentative, en secondes : l'attente
     après un 429 n'est pas comptée.
     """
     debut = time.perf_counter()
-    reponse = poster(corps, cle)
+    reponse = poster(corps, cle, adresse)
     if reponse.status_code == 429:
         log.warning(
             "Service d'IA : 429, nouvel essai dans %s s",
@@ -192,7 +197,7 @@ def envoyer(corps: dict, cle: str) -> tuple[requests.Response, float]:
         )
         time.sleep(configuration.ATTENTE_APRES_429_EN_SECONDES)
         debut = time.perf_counter()
-        reponse = poster(corps, cle)
+        reponse = poster(corps, cle, adresse)
     duree = time.perf_counter() - debut
     verifier_le_code(reponse.status_code)
     return reponse, duree
@@ -248,13 +253,17 @@ def lire_la_reponse(donnees: dict, duree: float, perimetres: list[str]) -> Repon
 
 
 def noter_l_appel(
-    commande: str, reponse: Reponse, version_consigne: str = configuration.VERSION_CONSIGNE
+    commande: str,
+    reponse: Reponse,
+    version_consigne: str = configuration.VERSION_CONSIGNE,
+    modele: str = configuration.MODELE,
+    adresse: str = configuration.ADRESSE,
 ) -> None:
     """Journalise un appel : une ligne dans le journal, une ligne dans le fichier des appels.
 
     Jamais le texte de la question, ni la clé.
     """
-    cout = configuration.cout_estime(reponse.jetons_entree, reponse.jetons_sortie)
+    cout = configuration.cout_estime(reponse.jetons_entree, reponse.jetons_sortie, modele)
     log.info(
         "Appel au service d'IA : %s, %.2f s, %s jetons en entrée, %s en sortie, %.6f $, %s",
         reponse.statut,
@@ -267,8 +276,8 @@ def noter_l_appel(
     ligne = {
         "date": datetime.now().isoformat(timespec="seconds"),
         "commande": commande,
-        "adresse": configuration.ADRESSE,
-        "modele": configuration.MODELE,
+        "adresse": adresse,
+        "modele": modele,
         "consigne": version_consigne,
         "statut": reponse.statut,
         "duree_s": reponse.duree,
@@ -286,7 +295,13 @@ def noter_l_appel(
         ecrivain.writerow(ligne)
 
 
-def appeler(corps: dict, commande: str, version_consigne: str) -> tuple[dict, float]:
+def appeler(
+    corps: dict,
+    commande: str,
+    version_consigne: str,
+    modele: str = configuration.MODELE,
+    adresse: str = configuration.ADRESSE,
+) -> tuple[dict, float]:
     """Envoie la requête avec la clé, et rend le JSON de la réponse et la durée.
 
     Un appel en échec laisse aussi sa ligne dans le fichier des appels, puis l'erreur repart.
@@ -296,12 +311,12 @@ def appeler(corps: dict, commande: str, version_consigne: str) -> tuple[dict, fl
         raise ServiceInutilisable("La variable MISTRAL_API_KEY est vide : voir docs/service-ia.md")
     debut = time.perf_counter()
     try:
-        reponse_http, duree = envoyer(corps, cle)
+        reponse_http, duree = envoyer(corps, cle, adresse)
         return lire_le_json(reponse_http), duree
     except ErreurServiceIA:
         duree_de_l_echec = round(time.perf_counter() - debut, 3)
         echec = Reponse("erreur", None, "", 0, 0, duree_de_l_echec, "")
-        noter_l_appel(commande, echec, version_consigne)
+        noter_l_appel(commande, echec, version_consigne, modele, adresse)
         raise
 
 
@@ -359,6 +374,55 @@ def demander_un_texte(
     )
     noter_l_appel(commande, reponse, version_consigne)
     return reponse
+
+
+def demander_des_vecteurs(textes: list[str], commande: str) -> np.ndarray:
+    """Demande à Mistral le vecteur de chaque texte, et les rend dans un tableau numpy.
+
+    Le tableau a une ligne par texte, dans l'ordre des textes, et DIMENSION
+    colonnes. Chaque ligne est ramenée à une longueur de 1 (normalisée) : la
+    similarité cosinus de deux vecteurs devient alors leur simple produit.
+    On ne compte pas sur Mistral pour le faire : cela ne coûte rien.
+    """
+    if not textes:
+        return np.zeros((0, configuration.DIMENSION), dtype=np.float32)
+    corps = {"model": configuration.MODELE_D_EMBEDDINGS, "input": textes}
+    modele, adresse = configuration.MODELE_D_EMBEDDINGS, configuration.ADRESSE_DES_EMBEDDINGS
+    donnees, duree = appeler(corps, commande, "", modele, adresse)
+    usage = donnees.get("usage") or {}
+    reponse = Reponse(
+        statut="vecteurs",
+        perimetre=None,
+        brut="",
+        jetons_entree=int(usage.get("prompt_tokens") or 0),
+        jetons_sortie=0,
+        duree=round(duree, 3),
+        identifiant=str(donnees.get("id") or ""),
+    )
+    try:
+        # Mistral numérote chaque vecteur (« index ») : on les remet dans l'ordre des textes.
+        lignes = sorted(donnees["data"], key=lambda ligne: ligne["index"])
+        if [ligne["index"] for ligne in lignes] != list(range(len(textes))):
+            raise ValueError("numéros des vecteurs inattendus")
+        vecteurs = np.array([ligne["embedding"] for ligne in lignes], dtype=np.float32)
+    except (KeyError, TypeError, ValueError) as erreur:
+        reponse.statut = "erreur"
+        noter_l_appel(commande, reponse, "", modele, adresse)
+        raise ErreurServiceIA("Service d'IA : la réponse n'a pas de vecteurs lisibles") from erreur
+    if vecteurs.shape != (len(textes), configuration.DIMENSION):
+        reponse.statut = "erreur"
+        noter_l_appel(commande, reponse, "", modele, adresse)
+        raise ErreurServiceIA(
+            f"Service d'IA : {vecteurs.shape} vecteurs reçus, "
+            f"{(len(textes), configuration.DIMENSION)} attendus"
+        )
+    longueurs = np.linalg.norm(vecteurs, axis=1, keepdims=True)
+    if not np.all(longueurs > 0):
+        reponse.statut = "erreur"
+        noter_l_appel(commande, reponse, "", modele, adresse)
+        raise ErreurServiceIA("Service d'IA : un vecteur reçu est nul")
+    noter_l_appel(commande, reponse, "", modele, adresse)
+    return vecteurs / longueurs
 
 
 def bilan(reponses: list[Reponse], erreurs: int) -> dict:

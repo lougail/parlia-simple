@@ -308,49 +308,62 @@ disque, et cet ordre change quand une collecte met des lignes à jour. Le
 découpage ne bouge plus (`docs/executions/2026-12-09-base-du-jour.md`), et un
 test sur une vraie base le vérifie (`tests/test_base.py`).
 
-## 4. Le service d'IA : chercher les questions proches
+## 4. Le service d'IA : chercher les questions proches par le sens
 
-Constante `REQUETE_QUESTIONS_PROCHES`, dans `bloc2_service_ia/repondre.py`.
+Fichiers : `bloc2_service_ia/calculer_les_embeddings.py` et
+`bloc2_service_ia/repondre.py`.
+
+### Trouver les questions sans vecteur
 
 ```sql
-WITH question_tapee AS (
-    SELECT replace(plainto_tsquery('french', %(question)s)::text, ' & ', ' | ')::tsquery
-           AS mots
-)
-SELECT question.reference, question.titre, question.date_publication, question.url,
-       question.texte, reponse.date_publication, reponse.texte,
-       ts_rank(question.recherche, question_tapee.mots, 1) AS score
+SELECT question.reference, question.titre, question.texte
 FROM question
 JOIN reponse ON reponse.reference = question.reference
-CROSS JOIN question_tapee
-WHERE question.recherche @@ question_tapee.mots
-ORDER BY score DESC, question.reference
+LEFT JOIN embedding_question
+       ON embedding_question.reference = question.reference
+      AND embedding_question.modele = %(modele)s
+WHERE embedding_question.reference IS NULL
+ORDER BY question.reference
 LIMIT %(nombre)s
 ```
 
-**Les mots de la question tapée.** `plainto_tsquery('french', …)` ramène
-chaque mot à sa racine et enlève les mots vides de la liste `french` (« de », « la »). Il
-relie les mots par « et » : il faudrait alors une question qui les contienne
-tous, et on ne trouverait presque rien. `replace` change chaque « et » en
-« ou ».
+`JOIN reponse` garde les questions qui ont une réponse. `LEFT JOIN` avec
+`IS NULL` garde celles qui n'ont pas encore de vecteur pour le modèle
+d'aujourd'hui : c'est ce qui permet de relancer le calcul sans tout refaire.
+Sans `--nombre`, la valeur est vide, et `LIMIT NULL` veut dire « sans limite ».
 
-**Les questions candidates.** `@@` garde celles qui partagent au moins un mot.
-La colonne `recherche` est calculée par PostgreSQL à partir du titre et du
-texte (`schema.sql`). `JOIN reponse` ne garde que les questions qui ont une
-réponse.
+### Ranger un vecteur
 
-**Le classement.** `ts_rank` donne un score qui monte avec le nombre de mots
-partagés, et un mot du titre compte dix fois plus qu'un mot du texte. L'option
-1 divise par 1 + le logarithme de la longueur du texte : un long texte ne gagne
-pas seulement parce qu'il a beaucoup de mots. Le code écarte ensuite les
-questions sous le seuil de `configuration.py`.
+```sql
+INSERT INTO embedding_question (reference, modele, vecteur)
+VALUES (%s, %s, %s)
+ON CONFLICT (reference) DO UPDATE
+SET modele = EXCLUDED.modele, vecteur = EXCLUDED.vecteur
+```
 
-**L'index.** `question_recherche_idx` (GIN) donne, pour chaque mot, les
-questions qui le contiennent. Il sert quand les mots tapés sont rares : 26 ms
-au lieu de 90 ms. Quand la question contient un mot présent presque partout
-(« les » devient « le », gardé par la configuration `french`), PostgreSQL lit
-plutôt toute la table, de 92 à 216 ms
-(`docs/executions/2026-12-10-recherche-des-questions-proches.md`).
+Le vecteur arrive en octets : 1 024 nombres de 4 octets. Une question qui
+avait le vecteur d'un ancien modèle prend le nouveau.
+
+### Lire les vecteurs, puis les sources
+
+```sql
+SELECT reference, vecteur FROM embedding_question WHERE modele = %s ORDER BY reference
+```
+
+Tous les vecteurs du modèle d'aujourd'hui partent dans un tableau numpy. Le
+classement se fait en Python, par un produit matrice-vecteur : PostgreSQL ne
+calcule pas ici de similarité. Les cinq questions gardées sont ensuite lues
+avec leur réponse :
+
+```sql
+SELECT question.reference, question.titre, question.date_publication, question.url,
+       question.texte, reponse.date_publication, reponse.texte
+FROM question
+JOIN reponse ON reponse.reference = question.reference
+WHERE question.reference = ANY(%s)
+```
+
+`ANY(%s)` reçoit la liste des cinq références en une seule valeur.
 
 ## 5. L'application
 
@@ -403,7 +416,7 @@ ses dix dernières questions.
 | `ixi_datejodepot` | `questions.tam_questions` (Sénat) | La base du Sénat | Lire les questions depuis 2017 dans l'ordre des dates. Mesuré : aucun gain de temps |
 | `question_pkey` | `question` | La clé primaire | `GET /questions/{reference}`, et `ON CONFLICT (reference)` |
 | `question_date_idx` | `question` | `schema.sql` | `GET /questions`, les plus récentes d'abord |
-| `question_recherche_idx` | `question` | `schema.sql` | La recherche des questions proches (`repondre.py`), quand les mots sont rares |
+| `embedding_question_pkey` | `embedding_question` | La clé primaire | `ON CONFLICT (reference)` au calcul des vecteurs, et le `LEFT JOIN` qui trouve les questions sans vecteur |
 | `reponse_pkey` | `reponse` | La clé primaire | `ON CONFLICT (reference)` à la collecte, et la jointure avec `question` |
 | `ministere_nom_key` | `ministere` | `UNIQUE` sur `nom` | `ON CONFLICT (nom)` à la collecte |
 | `utilisateur_email_key` | `utilisateur` | `UNIQUE` sur `email` | La connexion et l'historique |

@@ -19,6 +19,7 @@ dependencies = [
     # Bloc 2 : le modèle et son prototype
     "scikit-learn>=1.7",
     "joblib>=1.5",
+    "numpy>=2.3",             # les vecteurs (embeddings) des questions : lecture, produit, tri
     "streamlit>=1.45",
     # Bloc 3 : les mesures que lit Prometheus
     "prometheus-client>=0.22",
