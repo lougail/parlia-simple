@@ -277,9 +277,9 @@ médiane de toute la base : 0.695
 - 0.742 · SEQ220700693 · Besoin en formation pour les métiers du transport de voyageurs par car
 ```
 
-## 5. Deux réponses complètes, avant de régler le seuil
+## 5. Des réponses complètes, avant et après le réglage du seuil
 
-Ces deux essais ont été faits avec le seuil à 0, pour voir les similarités.
+Les deux premiers essais ont été faits avec le seuil à 0, pour voir les similarités.
 
 La question qui échouait avec la recherche par mots (partie 6) :
 
@@ -336,8 +336,17 @@ Sources :
 ```
 
 Sans seuil, Mistral reçoit cinq questions sur les pommes et répond qu'il n'a
-rien trouvé. Avec le seuil à 0,81, la commande s'arrête avant de lui demander
-une réponse.
+rien trouvé.
+
+La même question, une fois le seuil réglé à 0,81 : la commande s'arrête après
+le vecteur, sans demander de réponse à Mistral.
+
+```
+$ uv run --env-file .env python -m bloc2_service_ia.repondre "Quelle est la recette de la tarte aux pommes ?"
+2026-12-11 11:47:03,279 INFO service_ia Appel au service d'IA : vecteurs, 0.37 s, 16 jetons en entrée, 0 en sortie, 0.000002 $, d519c82ae0634c26a944af88da1e721f
+2026-12-11 11:47:03,300 INFO repondre 0 question(s) proche(s) trouvée(s)
+Je ne sais pas : aucune question écrite du Sénat ayant reçu une réponse n'est assez proche de la vôtre.
+```
 
 ## 6. Pour mémoire : la recherche par mots, la veille
 
