@@ -8,7 +8,7 @@
 {% if erreur %}<p class="erreur" role="alert">{{ erreur }}</p>{% endif %}
 
 {# Trois zones, dans l'ordre où on les lit : la saisie, le résultat, l'historique.
-   Sur un grand écran, le résultat passe à droite ; sur un téléphone, tout s'empile. #}
+   Sur un grand écran, le résultat est à droite de la saisie ; sur un téléphone, tout s'empile. #}
 <div class="deux-colonnes">
 
   <form method="post" action="/" class="panneau zone-saisie">
@@ -31,6 +31,7 @@
         {% for p in propositions %}
         {% set pourcentage = (p.score * 100) | round | int %}
         <li>
+          <span class="rang">{{ loop.index }}</span>
           <span class="perimetre">{{ p.perimetre }}</span>
           <span class="score">{{ pourcentage }} %</span>
           {# La barre répète le score : le lecteur d'écran lit déjà le pourcentage. #}
@@ -69,6 +70,7 @@
   <section class="zone-historique" aria-labelledby="titre-historique">
     <h2 id="titre-historique">Mes dernières questions</h2>
     {% if historique %}
+    <div class="defilement">
     <table>
       <thead>
         <tr><th scope="col">Titre</th><th scope="col">Premier ministère proposé</th><th scope="col" class="nombre">Score</th></tr>
@@ -88,7 +90,8 @@
         {% endfor %}
       </tbody>
     </table>
-    <p class="aide">Un clic sur un titre repose la question.</p>
+    </div>
+    <p class="aide">Un clic sur un titre repose la question, sans son texte.</p>
     {% else %}
     <p>Aucune question pour l'instant.</p>
     {% endif %}

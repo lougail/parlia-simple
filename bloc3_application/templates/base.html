@@ -26,12 +26,14 @@
         </form>
       </div>
     </header>
-    <main class="contenu" id="contenu">
-      {% block contenu %}{% endblock %}
+    <div class="contenu">
+      <main id="contenu">
+        {% block contenu %}{% endblock %}
+      </main>
       <footer class="pied">
         <p>Données du Sénat, publiées sous Licence Ouverte.</p>
       </footer>
-    </main>
+    </div>
   </div>
 </body>
 </html>

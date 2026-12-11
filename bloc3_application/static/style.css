@@ -12,7 +12,14 @@
   --trait: #d5dae3;          /* les bordures */
   --brume: #f2f4f7;          /* le fond de la page */
   --blanc: #ffffff;
-  --titres: Charter, "Bitstream Charter", "Sitka Text", Cambria, Georgia, serif;
+  --bordure-champ: #6b7280;  /* le tour des champs de saisie */
+  --alerte: #991b1b;         /* un message d'erreur, le bouton « Supprimer » */
+  --alerte-fonce: #7f1d1d;   /* le même, au survol */
+  --fond-alerte: #fee2e2;
+  --succes: #166534;         /* un message qui confirme */
+  --fond-succes: #dcfce7;
+  --bleu-clavier: #1d4ed8;   /* le contour de l'élément atteint au clavier */
+  --titres: Charter, Cambria, Georgia, serif;
   --texte: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 
@@ -29,6 +36,7 @@ body {
 
 /* ---------- Une fois connecté : un bandeau à gauche, le contenu à droite ---------- */
 
+/* minmax(0, 1fr) : la colonne prend la place qui reste, et rétrécit même si son contenu est large. */
 .page {
   display: grid;
   grid-template-columns: 17.5rem minmax(0, 1fr);
@@ -137,18 +145,17 @@ a { color: var(--velours); text-underline-offset: 0.15em; }
 a:hover { color: var(--velours-fonce); }
 
 .erreur, .message { margin: 1rem 0; padding: 0.7rem 0.9rem; border-radius: 6px; }
-.erreur { color: #991b1b; background: #fee2e2; }
-.message { color: #166534; background: #dcfce7; }
+.erreur { color: var(--alerte); background: var(--fond-alerte); }
+.message { color: var(--succes); background: var(--fond-succes); }
 
-/* ---------- L'accueil : la saisie et l'historique à gauche, le résultat à droite ---------- */
+/* ---------- L'accueil : la saisie à gauche, le résultat à droite, l'historique dessous ---------- */
 
 .deux-colonnes {
   display: grid;
   grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
-  grid-template-rows: auto 1fr;
   grid-template-areas:
     "saisie     resultat"
-    "historique resultat";
+    "historique historique";
   gap: 2.25rem 3rem;
   align-items: start;
 }
@@ -165,7 +172,6 @@ a:hover { color: var(--velours-fonce); }
 }
 
 .panneau + .panneau { margin-top: 1.5rem; }
-.panneau p { margin-top: 0; }
 .etroit { max-width: 32rem; }
 .suite { margin-top: 2.25rem; }
 
@@ -182,7 +188,7 @@ input, textarea, select {
   font: inherit;
   color: var(--encre);
   background: var(--blanc);
-  border: 1px solid #6b7280;
+  border: 1px solid var(--bordure-champ);
   border-radius: 6px;
 }
 
@@ -221,7 +227,7 @@ button:hover { background: var(--velours-fonce); }
 /* Le contour visible quand on navigue au clavier. */
 a:focus-visible, button:focus-visible, input:focus-visible,
 textarea:focus-visible, select:focus-visible {
-  outline: 3px solid #1d4ed8;
+  outline: 3px solid var(--bleu-clavier);
   outline-offset: 2px;
 }
 
@@ -230,10 +236,10 @@ textarea:focus-visible, select:focus-visible {
 
 /* ---------- Les trois ministères proposés ---------- */
 
-.propositions { margin: 0 0 1rem; padding: 0; list-style: none; counter-reset: rang; }
+.propositions { margin: 0 0 1rem; padding: 0; list-style: none; }
 
+/* Trois colonnes : le rang, le nom du ministère, le score. */
 .propositions li {
-  counter-increment: rang;
   display: grid;
   grid-template-columns: 2rem minmax(0, 1fr) auto;
   column-gap: 0.75rem;
@@ -244,16 +250,8 @@ textarea:focus-visible, select:focus-visible {
 
 .propositions li:first-child { padding-top: 0; border-top: none; }
 
-/* Le rang, écrit par le navigateur : 1, 2, 3. */
-.propositions li::before {
-  content: counter(rang);
-  font-family: var(--titres);
-  font-size: 1.1rem;
-  color: var(--gris);
-}
-
-.perimetre { font-weight: 600; }
-.score { font-variant-numeric: tabular-nums; font-weight: 600; }
+.rang { font-family: var(--titres); font-size: 1.1rem; color: var(--gris); }
+.perimetre, .score { font-weight: 600; }
 
 /* La barre du score prend toute la largeur, sous le nom du ministère. */
 .propositions meter {
@@ -271,7 +269,7 @@ textarea:focus-visible, select:focus-visible {
 }
 
 .propositions li:first-child .score { font-size: 1.75rem; color: var(--velours); }
-.propositions li:first-child::before { font-size: 1.75rem; color: var(--velours); }
+.propositions li:first-child .rang { font-size: 1.75rem; color: var(--velours); }
 .propositions li:first-child meter { height: 0.9rem; }
 
 /* La balise <meter> dessine la barre. Chaque navigateur a ses propres noms pour la colorer. */
@@ -297,17 +295,21 @@ meter::-moz-meter-bar { background: var(--velours); border-radius: 999px; }
 
 /* ---------- Les tableaux ---------- */
 
+/* Le cadre d'un tableau : sur un petit écran, c'est lui qui défile de gauche à droite, pas la page.
+   position: relative garde dans ce cadre les textes cachés des boutons du tableau. */
+.defilement { position: relative; overflow-x: auto; }
+
 table { width: 100%; border-collapse: collapse; background: var(--blanc); border: 1px solid var(--trait); }
 th, td { padding: 0.75rem 1rem; text-align: left; border-bottom: 1px solid var(--trait); }
 th { font-size: 0.95rem; color: var(--gris); }
-.nombre { text-align: right; font-variant-numeric: tabular-nums; }
+.nombre { text-align: right; }
 
 /* La page d'administration : un formulaire par ligne du tableau. */
 .dans-le-tableau { display: flex; gap: 0.5rem; align-items: center; }
 .dans-le-tableau select { width: auto; margin: 0; }
 .dans-le-tableau button { margin: 0; padding: 0.45rem 0.9rem; }
-.supprimer { background: #991b1b; border-color: #991b1b; }
-.supprimer:hover { background: #7f1d1d; }
+.supprimer { background: var(--alerte); border-color: var(--alerte); }
+.supprimer:hover { background: var(--alerte-fonce); }
 
 /* ---------- Le pied de page ---------- */
 
@@ -332,8 +334,8 @@ th { font-size: 0.95rem; color: var(--gris); }
 
 @media (max-width: 60rem) {
   .page, .entree, .deux-colonnes { grid-template-columns: minmax(0, 1fr); }
-  .deux-colonnes { grid-template-areas: "saisie" "resultat" "historique"; grid-template-rows: auto; gap: 1.5rem; }
-  .entree { min-height: 0; }
+  .deux-colonnes { grid-template-areas: "saisie" "resultat" "historique"; gap: 1.5rem; }
+  .page, .entree { min-height: 0; }
   .bandeau { padding: 1rem 1.25rem; }
   .devise { margin-bottom: 1rem; }
   .menu { flex-direction: row; flex-wrap: wrap; }
@@ -343,5 +345,4 @@ th { font-size: 0.95rem; color: var(--gris); }
   .presentation .marque { font-size: 2.5rem; }
   h1 { font-size: 1.8rem; }
   th, td { padding: 0.6rem; }
-  table { display: block; overflow-x: auto; }
 }

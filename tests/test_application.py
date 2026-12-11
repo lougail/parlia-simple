@@ -350,17 +350,30 @@ def test_chaque_exemple_est_un_formulaire_qui_pose_la_question(base_simulee):
     connecter()
     page = client.get("/").text
     for exemple in application.EXEMPLES:
-        assert f'<input type="hidden" name="titre" value="{exemple}">' in page
-    # Le titre part dans le formulaire, jamais dans l'adresse : le journal du serveur écrit les adresses.
+        # Le titre part par POST, dans le formulaire : il ne passe jamais dans l'adresse,
+        # que le journal du serveur écrit.
+        formulaire = (
+            '<form method="post" action="/">\n'
+            f'            <input type="hidden" name="titre" value="{exemple}">'
+        )
+        assert formulaire in page
     assert "?titre=" not in page
 
 
+def test_chaque_exemple_est_un_titre_que_le_formulaire_accepte():
+    for exemple in application.EXEMPLES:
+        assert 5 <= len(exemple) <= 500
+
+
 def test_l_historique_repose_une_question_par_un_formulaire(base_simulee, monkeypatch):
-    historique = [("Gare & <b>trains</b>", "Transports", 0.7, None)]
+    # Un titre avec les caractères qui cassent du HTML : &, < et le guillemet, qui fermerait value="…".
+    historique = [('Gare & <b>trains</b> "express"', "Transports", 0.7, None)]
     monkeypatch.setattr(application, "lire_l_historique", lambda email: historique)
     connecter()
     page = client.get("/").text
-    assert '<input type="hidden" name="titre" value="Gare &amp; &lt;b&gt;trains&lt;/b&gt;">' in page
+    titre_neutralise = "Gare &amp; &lt;b&gt;trains&lt;/b&gt; &#34;express&#34;"
+    assert f'<input type="hidden" name="titre" value="{titre_neutralise}">' in page
+    assert f'<button type="submit" class="comme-un-lien">{titre_neutralise}</button>' in page
     assert "<b>trains</b>" not in page  # le titre s'affiche comme du texte
 
 
@@ -383,6 +396,15 @@ def test_une_saisie_refusee_garde_les_exemples(base_simulee):
     connecter()
     page = client.post("/", data={"titre": "abc"}).text
     assert "Pour essayer" in page and "<meter" not in page
+
+
+def test_la_page_suit_l_ordre_saisie_resultat_historique(base_simulee, monkeypatch):
+    # Sur un téléphone, les zones s'empilent dans l'ordre du HTML : le résultat doit suivre la saisie.
+    propositions = [{"perimetre": "Transports", "score": 0.7}]
+    monkeypatch.setattr(application, "proposer_des_ministeres", lambda titre, texte: propositions)
+    connecter()
+    page = client.post("/", data={"titre": "Fermeture de la gare"}).text
+    assert page.index("zone-saisie") < page.index("zone-resultat") < page.index("zone-historique")
 
 
 def test_le_menu_dit_la_page_ou_l_on_est(base_simulee):

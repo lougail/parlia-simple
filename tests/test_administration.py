@@ -142,6 +142,16 @@ def test_le_lien_administration_n_apparait_que_pour_un_administrateur(base_simul
     assert 'href="/administration"' in client.get("/").text
 
 
+def test_le_menu_dit_la_page_ou_l_on_est(base_simulee):
+    connecter("admin@exemple.fr")
+    accueil = client.get("/").text
+    assert '<a href="/" aria-current="page">Adresser une question</a>' in accueil
+    assert '<a href="/administration">Administration</a>' in accueil
+    administration = client.get("/administration").text
+    assert '<a href="/administration" aria-current="page">Administration</a>' in administration
+    assert '<a href="/">Adresser une question</a>' in administration
+
+
 def test_le_lien_reste_apres_une_question_posee_par_l_administrateur(base_simulee, monkeypatch):
     monkeypatch.setattr(application, "enregistrer_la_prediction", lambda *args: None)
     monkeypatch.setattr(
