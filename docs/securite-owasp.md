@@ -469,11 +469,21 @@ du SQL ou du HTML, et exécutée.
 **Ce qui est fait.** Chaque valeur venue de l'extérieur passe en paramètre de
 la requête SQL (`%s`, `%(nom)s`). Elle n'est jamais collée dans son texte
 (`docs/requetes-sql.md`). Les pages HTML sont écrites avec Jinja2, qui
-échappe chaque valeur affichée : `<` devient `&lt;`.
+échappe chaque valeur affichée : `<` devient `&lt;`. Depuis le 11 décembre,
+l'accueil propose trois titres à essayer, et chaque titre de l'historique
+repose sa question d'un clic. Ce sont de petits formulaires, envoyés par
+`POST /` comme la saisie : le titre passe par le même contrôle et le même
+échappement, et il ne va jamais dans l'adresse de la page, que le journal du
+serveur écrit.
 
 **La preuve.** `perimetre=x' OR 1=1 --` rend une liste vide, et la table garde
 ses 5 230 questions. Un titre `<script>alert(1)</script>` s'affiche comme du
-texte, et la page ne contient aucune balise `<script>` (section A05).
+texte, et la page ne contient aucune balise `<script>` (section A05). Un
+titre de l'historique qui contient `<b>` s'affiche comme du texte, dans la
+page et dans son formulaire
+(`test_l_historique_repose_une_question_par_un_formulaire`). Après un essai
+de bout en bout, le journal ne contient aucun titre
+(`docs/executions/2026-12-11-nouveau-visuel.md`, partie 4).
 **La limite.** Aucune.
 
 ### A06 · Conception non sûre (Insecure Design)
