@@ -171,14 +171,19 @@ NOMBRE_DE_SOURCES = 5
 
 # En dessous de cette similarité, une question n'est pas assez proche, et on ne
 # l'envoie pas. La similarité va de -1 à 1 : 1 pour deux textes de même sens.
-# À 0, toute question au sens un tant soit peu proche est gardée.
-SEUIL_DE_PROXIMITE = 0.0
+# Mesuré le 11 décembre 2026 sur seize questions tapées
+# (docs/executions/2026-12-11-recherche-par-embeddings-essais-reels.md) :
+# - hors sujet (recette, wifi, football…), la meilleure similarité va de 0,745 à 0,797 ;
+# - dans le sujet, les cinquante sources trouvées vont de 0,814 à 0,904.
+# 0,81 tombe entre les deux. Il est placé du côté bas exprès : une question
+# hors sujet gardée à tort coûte un appel, et Mistral répond qu'il n'a rien
+# trouvé ; une vraie question refusée à tort perd sa réponse.
+SEUIL_DE_PROXIMITE = 0.81
 
 # Chaque extrait (une question, ou une réponse) est coupé à 1 500 caractères.
-# Le message envoyé ne dépasse donc pas 17 000 caractères environ ; sur l'essai,
-# il en fait de 12 500 à 14 500, soit de l'ordre de 4 000 jetons (estimé : le
-# service n'a pas encore été appelé). L'erratum d'une réponse est placé avant
-# son texte, pour ne jamais être coupé.
+# Le message envoyé ne dépasse donc pas 17 000 caractères environ ; sur les
+# essais réels, il fait de 3 400 à 3 700 jetons. L'erratum d'une réponse est
+# placé avant son texte, pour ne jamais être coupé.
 LONGUEUR_MAX_D_UN_EXTRAIT = 1500
 
 # La question tapée est coupée à la même longueur, pour la même raison.

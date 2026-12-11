@@ -284,7 +284,8 @@ vecteur, puis lit tous les vecteurs de la base dans un tableau numpy. Les
 vecteurs ont tous une longueur de 1 : la similarité de deux questions est
 alors le produit de leurs vecteurs, entre -1 et 1. Un seul produit
 matrice-vecteur donne la similarité de la question tapée avec chacune des
-31 647 questions, et on garde les cinq plus grandes. Sur la base de l'essai,
+questions qui ont une réponse (32 285 sur ma base le 11 décembre), et on garde
+les cinq plus grandes. Sur la base de l'essai,
 avec de faux vecteurs, la lecture prend de 0,55 à 0,84 seconde, le calcul
 moins de 12 millisecondes (`docs/executions/2026-12-10-recherche-par-embeddings.md`).
 Le journal écrit la similarité de chaque source trouvée, sans le texte de la
@@ -293,9 +294,19 @@ question : c'est ce qui sert à régler le seuil.
 Les réglages sont dans `configuration.py`, avec leur raison : cinq sources, un
 seuil de similarité, des extraits coupés à 1 500 caractères, 600 jetons au
 plus pour la réponse, la température à 0. Une réponse coupée par la limite de
-jetons est signalée dans le journal. Le seuil est à 0 tant qu'il n'a pas été
-mesuré sur de vrais vecteurs. Il n'y a ni conversation ni mémoire : une
+jetons est signalée dans le journal. Il n'y a ni conversation ni mémoire : une
 question, une réponse.
+
+**Le seuil.** Je l'ai mesuré le 11 décembre sur seize questions tapées, dix
+dans le sujet et six hors sujet (une recette, le wifi, le football, la météo).
+Hors sujet, la question la plus proche a une similarité de 0,745 à 0,797. Dans
+le sujet, les cinquante sources trouvées vont de 0,814 à 0,904. Le seuil est à
+0,81, entre les deux : en dessous, la commande répond qu'elle ne sait pas, sans
+demander de réponse à Mistral. Il est placé du côté bas, parce qu'une vraie
+question refusée à tort perd sa réponse, alors qu'une question hors sujet
+gardée à tort coûte seulement un appel, auquel Mistral répond qu'il n'a rien
+trouvé. Seize questions, c'est peu : le seuil se remesure si le modèle
+d'embeddings change (`docs/executions/2026-12-11-recherche-par-embeddings-essais-reels.md`).
 
 Une même réponse de ministre sert parfois à plusieurs questions, jusqu'à 56 :
 deux sources peuvent alors porter le même texte.
@@ -485,18 +496,19 @@ une dizaine en sortie. Cela fait autour de 0,0003 $ la question, et environ
 0,03 $ pour la mesure de 96 questions. Le chiffre réel est dans le résumé de
 la mesure, à comparer avec la page Usage de la console.
 
-**Pour la commande `repondre`.** Le message envoyé fait de 12 500 à 14 500
-caractères sur les huit questions de l'essai, soit de l'ordre de 4 000 jetons.
-Avec 600 jetons au plus en sortie, une réponse coûte environ 0,001 $. Le
-vecteur de la question tapée ne coûte presque rien.
+**Pour la commande `repondre`.** Sur les quatre réponses réelles des 10 et
+11 décembre, le message envoyé fait de 3 362 à 3 704 jetons, et la réponse de
+25 à 309 jetons. Une réponse coûte de 0,0006 $ à 0,0008 $. Le vecteur de la
+question tapée coûte 0,000002 $.
 
 **Pour le calcul des vecteurs.** Mistral Embed coûte 0,10 $ par million de
 jetons ([fiche du modèle sur docs.mistral.ai](https://docs.mistral.ai/models/mistral-embed-23-12)),
-0,11 $ par le point d'accès européen. Les 31 647 textes de l'essai font
-40,5 millions de caractères. À trois ou quatre caractères par jeton, cela
-fait de 10 à 13,5 millions de jetons, soit de 1,10 $ à 1,50 $ pour tout
-calculer, une fois. C'est une estimation : les jetons réels sont dans le
-fichier des appels.
+0,11 $ par le point d'accès européen. Le 11 décembre, j'ai calculé les
+vecteurs des 32 285 questions de ma base : 2 019 appels, 12,4 millions de
+jetons, 1,37 $ en tout, en 24 minutes
+(`docs/executions/2026-12-11-recherche-par-embeddings-essais-reels.md`). Ce
+calcul se fait une fois ; ensuite, seules les nouvelles questions sont
+envoyées.
 
 ## Accessibilité du document
 
