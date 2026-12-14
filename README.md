@@ -230,13 +230,17 @@ texte facultatif. Elle rend trois ministères. Elle demande un jeton.
 propose un périmètre pour les questions sans réponse, et une personne valide
 chaque proposition. Il sait aussi répondre à une question à partir des
 réponses déjà publiées par les ministres, en citant ses sources. Il faut
-d'abord calculer, une fois, le vecteur de chaque question qui a une réponse,
-puis on pose la question :
+d'abord calculer le vecteur de chaque question qui a une réponse, puis on
+pose la question :
 
 ```bash
 uv run --env-file .env python -m bloc2_service_ia.calculer_les_embeddings
 uv run --env-file .env python -m bloc2_service_ia.repondre "Que fait l'État contre le frelon asiatique ?"
 ```
+
+Après chaque nouvelle collecte, la première commande se relance : elle ne
+calcule que les questions qui n'ont pas encore de vecteur. Rien ne le fait
+tout seul. Sans cela, `repondre` ne voit pas les réponses arrivées depuis.
 
 Sa clé est `MISTRAL_API_KEY`. Tout est dans `docs/service-ia.md`.
 
