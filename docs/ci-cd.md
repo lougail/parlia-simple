@@ -220,4 +220,13 @@ docker pull ghcr.io/lougail/parlia-simple:<numéro-du-commit>
   passage date du 8 décembre 2026, au commit `c91af00` : l'image a été
   publiée avec ses deux étiquettes (lancement 48091130766 de GitHub Actions).
   Depuis, chaque fusion publie la sienne.
+- Les tests tournent sur Python 3.13, la version de l'image : le fichier
+  `.python-version` la fixe, et uv la télécharge sur la machine de GitHub.
+  Avant le 14 décembre, rien ne la fixait et les tests tournaient en 3.14.
+- La chaîne a déjà refusé une pull request : le 9 décembre, une erreur de
+  mise en forme a arrêté le premier job, et les deux suivants n'ont pas été
+  lancés. Les sorties sont dans `docs/executions/2026-12-14-chaine-github.md`,
+  avec le dernier passage des tests et la liste des images publiées.
+- Rien n'interdit de fusionner une pull request rouge : GitHub ne propose pas
+  la protection de branche sur un dépôt privé d'un compte gratuit.
 - La chaîne livre une image. Elle ne la déploie sur aucun serveur.
