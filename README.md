@@ -504,7 +504,7 @@ uv run pytest --cov
 Chaque fichier de tests, ce qu'il vise et la lecture du dernier passage :
 `docs/plan-de-tests.md`.
 
-Les tests simulent le réseau et la base. Les 33 tests marqués `integration`
+Les tests simulent le réseau et la base. Les 40 tests marqués `integration`
 utilisent une vraie base : ils tournent quand `DATABASE_URL` est donnée, et sur
 GitHub Actions.
 

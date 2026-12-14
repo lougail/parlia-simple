@@ -5,10 +5,10 @@ ce qu'il vise, ce qu'il couvre et comment il s'y prend. Elle dit ensuite
 comment installer l'environnement de test, lancer les tests, calculer la
 couverture, et lire le résultat d'un passage.
 
-Le dernier passage complet date du 10 décembre 2026 : 459 tests réussis,
+Le dernier passage complet date du 14 décembre 2026 : 537 tests réussis,
 aucun échec, 98 % du code couvert
-(`docs/executions/2026-12-10-texte-par-l-api.md`, section 7). Sans
-base, 426 tests réussissent et les 33 tests d'intégration sont sautés.
+(`docs/executions/2026-12-14-chaine-github.md`, partie 1). Sans
+base, 497 tests réussissent et les 40 tests d'intégration sont écartés.
 
 ## Les mots utilisés dans cette page
 
@@ -54,13 +54,13 @@ si `DATABASE_URL` est donnée. Sans elle, pytest les saute.
 | `tests/test_administration.py` | Les rôles et la page d'administration | Les quatre routes de l'administration : non connecté (303), utilisateur (403), administrateur (200) ; créer, changer le rôle, supprimer, avec leurs refus (400, 404, 422) ; le rôle lu à chaque requête ; le lien du menu ; la base en panne (503) ; les règles de `comptes.py` vérifiées avant d'ouvrir la base ; la commande avec et sans `--admin` | Simulé : la base est remplacée | 48 |
 | `tests/test_api_donnees.py` | L'API de données | Ses routes : `/sante`, `/questions` (avec `limite` et `decalage`), `/questions/{reference}` (avec et sans texte), `/metrics` ; 401, 404, 422 | Simulé : la lecture en base est remplacée | 17 |
 | `tests/test_application.py` | L'application web et les comptes | Connexion, blocage après cinq échecs, cookie, déconnexion, accueil, question posée, historique, erreurs ; hachage bcrypt | Simulé : la base et l'API du modèle sont remplacées | 44 |
-| `tests/test_base.py` | Le SQL sur une vraie base | Collecte puis relecture par l'API, rattachement des ministères, troisième source, comptes et historique, tri RGPD | Intégration | 15 |
+| `tests/test_base.py` | Le SQL sur une vraie base | Collecte puis relecture par l'API, rattachement des ministères, troisième source, comptes et historique, tri RGPD | Intégration | 17 |
 | `tests/test_blocage.py` | Le blocage des connexions | Le compteur d'essais par adresse et par identifiant : le seuil de cinq, les 15 minutes, la remise à zéro, les essais en même temps, la mémoire, le journal | Unitaire, avec une fausse horloge | 24 |
 | `tests/test_base_de_donnees.py` | La connexion à la base | L'adresse lue dans l'environnement, le délai de 3 secondes | Unitaire | 2 |
 | `tests/test_chaine_du_modele.py` | Les deux gardes de la chaîne du modèle | Le contrôle des données avant l'entraînement, la validation du score après | Unitaire et simulé | 19 |
 | `tests/test_client_api_modele.py` | L'appel de l'application à l'API du modèle | `POST /token` puis `POST /predire`, avec le jeton ; réseau en panne ; mauvais mot de passe ; vingt jetons de suite pendant qu'un intrus se bloque | Simulé : les appels HTTP sont remplacés | 5 |
 | `tests/test_collecte.py` | La collecte du fichier CSV | L'API de data.gouv.fr, le téléchargement, le nettoyage (dont les questions de rappel écartées), les périmètres | Simulé : le réseau est remplacé | 13 |
-| `tests/test_collecte_base_senat.py` | La troisième source | La requête (sans l'auteur), la lecture par lots, la lecture seule, les erreurs | Simulé : les connexions sont remplacées | 12 |
+| `tests/test_collecte_base_senat.py` | La troisième source | La requête (sans l'auteur), la lecture par lots, la lecture seule, les erreurs | Simulé : les connexions sont remplacées | 14 |
 | `tests/test_comptes_base.py` | Les rôles et l'inscription sur une vraie base | La colonne `role` ajoutée sans rien effacer, le schéma rejoué, le `CHECK`, l'email en double, le changement de rôle, la suppression avec l'historique, le dernier administrateur, deux changements au même instant, le journal sans email ; l'inscription qui crée un `utilisateur` malgré un champ `role` forgé, puis la connexion, le 403 de l'administration et la seconde inscription refusée | Intégration | 15 |
 | `tests/test_inscription.py` | La page « Créer un compte » | Le formulaire (labels, `autocomplete`, aides, aucun champ de rôle, les liens), la phrase sur les données gardées ; la création d'un `utilisateur`, même avec un champ `role` forgé ; les refus (formulaire vide ou incomplet, mots de passe différents, trop court, trop long, email invalide, caractère nul, email déjà pris avec un message général) en 400, l'email gardé, jamais le mot de passe ; la personne déjà connectée ; la base en panne (503) ; le journal sans email ; le frein de cinq envois (429), à part du compteur de la connexion | Simulé : la base est remplacée | 30 |
 | `tests/test_mettre_a_jour_base_senat.py` | La mise à jour de la base du Sénat | Téléchargement (réseau en panne, 404), archive sans `questions.sql`, abîmée ou tronquée, restauration ratée, table vide ou absente, ordre des étapes, effacement de la copie et des fichiers même en cas d'erreur, base du projet refusée comme copie, code de sortie 1 | Simulé : le réseau, `docker compose` et les connexions sont remplacés | 34 |
@@ -69,9 +69,12 @@ si `DATABASE_URL` est donnée. Sans elle, pytest les saute.
 | `tests/test_openapi.py` | Les schémas OpenAPI de `docs/openapi/` | Égaux à ce que le code produit, pour les trois services | Unitaire | 3 |
 | `tests/test_preparer_texte.py` | La préparation du texte | Le retrait de la formule d'ouverture | Unitaire | 19 |
 | `tests/test_remaniement.py` | L'incident du remaniement | Un ministère inconnu signalé, la mesure pour Prometheus, l'alerte | Simulé | 8 |
+| `tests/test_embeddings.py` | Les vecteurs du service d'IA | La demande de vecteurs à Mistral, ses erreurs, et la commande qui calcule les vecteurs manquants par lots | Simulé : `requests.post` et la base sont remplacés, la clé est une valeur d'essai | 25 |
+| `tests/test_repondre.py` | La commande `repondre` | La recherche des questions proches, le seuil, la réponse « je ne sais pas », le message envoyé, les sources citées, les erreurs | Simulé : la recherche en base et `requests.post` sont remplacés | 33 |
+| `tests/test_repondre_base.py` | Les vecteurs et la recherche sur une vraie base | Un vecteur rangé une seule fois par question, recalculé quand le modèle change, la recherche de la question de même sens, un vecteur abîmé ignoré | Intégration : les vecteurs sont inventés, la base est vraie | 5 |
 | `tests/test_securite.py` | Les jetons JWT | Création, lecture, refus (expiré, abîmé, autre secret, autre audience, champ manquant), `/token` et son blocage après cinq échecs | Unitaire et simulé | 23 |
 | `tests/test_service_ia.py` | Le service d'IA : sa configuration et son client | Les réglages, le message envoyé, la réponse lue, les erreurs du service | Simulé : `requests.post` est remplacé, la clé est une valeur d'essai | 57 |
-| `tests/test_service_ia_acces.py` | La vérification de l'accès au service d'IA | La clé, la liste des modèles, les refus | Simulé : `requests.get` est remplacé | 15 |
+| `tests/test_service_ia_acces.py` | La vérification de l'accès au service d'IA | La clé, la liste des modèles, les refus | Simulé : `requests.get` est remplacé | 16 |
 | `tests/test_service_ia_base.py` | Le service d'IA sur une vraie base | Étiqueter, puis valider | Intégration : le service est simulé, la base est vraie | 3 |
 | `tests/test_service_ia_etiquetage.py` | L'étiquetage et la validation | Les propositions rangées, validées ou refusées | Simulé : la base et le service sont remplacés | 10 |
 | `tests/test_service_ia_mesure.py` | La mesure du service d'IA | La mesure de bout en bout, contre une API simulée | Simulé : la base est remplacée par de petites tables inventées | 13 |
@@ -379,10 +382,10 @@ base, après ruff et bandit (`docs/ci-cd.md`).
 
 ## Lire un passage
 
-Le dernier passage date du 10 décembre 2026
-(`docs/executions/2026-12-10-texte-par-l-api.md`) : 459 tests réussis, et
-98 % de couverture, soit 27 lignes non couvertes sur 1 320. Sans base, 426
-réussissent et les 33 tests d'intégration sont sautés.
+Le dernier passage date du 14 décembre 2026
+(`docs/executions/2026-12-14-chaine-github.md`, partie 1) : 537 tests
+réussis, et 98 % de couverture, soit 28 lignes non couvertes sur 1 537. Sans
+base, 497 réussissent et les 40 tests d'intégration sont écartés.
 
 La lecture ci-dessous porte sur un passage plus ancien, celui du 8 décembre
 2026, avec une base jetable (`docs/executions/2026-12-08-tests.md`) :
