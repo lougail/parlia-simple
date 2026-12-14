@@ -153,3 +153,14 @@ Lancé à la main avec `uvicorn`, le journal s'affiche dans le terminal.
   Alertmanager et une adresse où écrire, ce qui sort du projet.
 - Les journaux restent dans Docker, sans outil pour les chercher sur plusieurs
   jours.
+
+## Accessibilité du document
+
+Ce document comporte un seul titre de premier niveau et une hiérarchie de
+titres sans saut de niveau. Il n'a pas de figure : les commandes et les
+sorties sont en texte. Les tableaux ont une ligne d'en-tête et aucune
+cellule fusionnée. Aucune information n'est portée par la couleur seule.
+Pour être remis, il s'exporte en PDF balisé (PDF/UA), langue déclarée en
+français et titre renseigné. Recommandations suivies : Atalan, guides
+AcceDe pour les documents bureautiques et PDF accessibles ; association
+Valentin Haüy, recommandations pour la rédaction de documents accessibles.
