@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Administration · ParlIA (maquette)</title>
+  <link rel="stylesheet" href="../../bloc3_application/static/style.css">
+</head>
+<body>
+<a class="lien-evitement" href="#contenu">Aller au contenu</a>
+<div class="page">
+  <header class="bandeau">
+    <p class="marque">ParlIA</p>
+    <p class="devise">Les questions écrites du Sénat au Gouvernement</p>
+    <nav class="menu" aria-label="Menu principal">
+      <a href="adresser.html">Adresser une question</a>
+      <a href="administration.html" aria-current="page">Administration</a>
+    </nav>
+    <div class="compte">
+      <p>admin@exemple.fr</p>
+      <form><button type="button">Se déconnecter</button></form>
+    </div>
+  </header>
+  <div class="contenu">
+  <main id="contenu">
+    <h1>Administration</h1>
+    <p class="chapo">Les comptes de l'application : changer un rôle, supprimer un compte, en créer un.</p>
+
+    <section aria-labelledby="titre-comptes">
+      <h2 id="titre-comptes">Les comptes</h2>
+      <div class="defilement">
+        <table>
+        <thead>
+          <tr><th scope="col">Email</th><th scope="col">Rôle</th><th scope="col">Changer le rôle</th><th scope="col">Supprimer</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>admin@exemple.fr</td>
+            <td>administrateur</td>
+            <td><form class="dans-le-tableau"><select aria-label="Nouveau rôle de admin@exemple.fr"><option>utilisateur</option><option selected>administrateur</option></select><button type="button">Changer</button></form></td>
+            <td>Votre compte</td>
+          </tr>
+          <tr>
+            <td>camille.martin@exemple.fr</td>
+            <td>utilisateur</td>
+            <td><form class="dans-le-tableau"><select aria-label="Nouveau rôle de camille.martin@exemple.fr"><option selected>utilisateur</option><option>administrateur</option></select><button type="button">Changer</button></form></td>
+            <td><form class="dans-le-tableau"><button type="button" class="supprimer">Supprimer</button></form></td>
+          </tr>
+        </tbody>
+      </table>
+        </div>
+      <p class="aide">Supprimer un compte efface aussi son historique, sans retour possible.</p>
+    </section>
+
+    <section class="suite" aria-labelledby="titre-creer">
+      <h2 id="titre-creer">Créer un compte</h2>
+      <form class="panneau etroit">
+        <label for="email">Email</label>
+        <input id="email" type="email">
+        <label for="mot_de_passe">Mot de passe</label>
+        <input id="mot_de_passe" type="password" aria-describedby="aide-mot-de-passe">
+        <p id="aide-mot-de-passe" class="aide">12 caractères au moins, 72 octets au plus.</p>
+        <label for="role">Rôle</label>
+        <select id="role"><option>utilisateur</option><option>administrateur</option></select>
+        <button type="button">Créer le compte</button>
+      </form>
+    </section>
+  </main>
+    <footer class="pied">
+      <p>Données du Sénat, publiées sous Licence Ouverte.</p>
+      <p>Maquette du 11&nbsp;décembre&nbsp;2026. Les adresses sont inventées.</p>
+    </footer>
+  </div>
+</div>
+</body>
+</html>
