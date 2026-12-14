@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Adresser une question, première visite · ParlIA (maquette)</title>
+  <link rel="stylesheet" href="../../bloc3_application/static/style.css">
+</head>
+<body>
+<a class="lien-evitement" href="#contenu">Aller au contenu</a>
+<div class="page">
+  <header class="bandeau">
+    <p class="marque">ParlIA</p>
+    <p class="devise">Les questions écrites du Sénat au Gouvernement</p>
+    <nav class="menu" aria-label="Menu principal">
+      <a href="adresser.html" aria-current="page">Adresser une question</a>
+    </nav>
+    <div class="compte">
+      <p>camille.martin@exemple.fr</p>
+      <form><button type="button">Se déconnecter</button></form>
+    </div>
+  </header>
+  <div class="contenu">
+  <main id="contenu">
+    <h1>À quel ministère adresser la question ?</h1>
+    <p class="chapo">Collez le titre de votre question écrite. ParlIA propose trois ministères, à partir
+      des questions du Sénat qui ont reçu une réponse depuis 2017.</p>
+
+    <div class="deux-colonnes">
+
+      <form class="panneau zone-saisie">
+        <label for="titre">Titre de la question écrite</label>
+        <textarea id="titre" rows="2" aria-describedby="aide-titre"></textarea>
+        <p id="aide-titre" class="aide">Entre 5 et 500 caractères.</p>
+        <label for="texte">Texte de la question (facultatif)</label>
+        <textarea id="texte" rows="7" aria-describedby="aide-texte"></textarea>
+        <p id="aide-texte" class="aide">Avec le texte, la proposition est plus sûre. 10 000 caractères au plus.</p>
+        <button type="button">Proposer trois ministères</button>
+      </form>
+
+      <div class="zone-resultat">
+        <section class="panneau" aria-labelledby="titre-essayer">
+          <h2 id="titre-essayer">Pour essayer</h2>
+          <p>Un clic sur un de ces titres pose la question.</p>
+          <ul class="exemples">
+            <li><button type="button" class="comme-un-lien">Lutte contre la prolifération du frelon asiatique</button></li>
+            <li><button type="button" class="comme-un-lien">Désertification médicale dans les territoires ruraux</button></li>
+            <li><button type="button" class="comme-un-lien">Fermeture de classes dans les écoles rurales</button></li>
+          </ul>
+        </section>
+        <section class="panneau" aria-labelledby="titre-resultat">
+          <h2 id="titre-resultat">Ce que vous obtenez</h2>
+          <ul class="points">
+            <li>Trois ministères, du plus probable au moins probable.</li>
+            <li>Pour chacun, un pourcentage : à quel point le modèle est sûr de lui.</li>
+            <li>Un avis, pas une décision : le modèle propose, vous décidez.</li>
+          </ul>
+        </section>
+      </div>
+
+      <section class="zone-historique" aria-labelledby="titre-historique">
+        <h2 id="titre-historique">Mes dernières questions</h2>
+        <p>Aucune question pour l'instant.</p>
+      </section>
+
+    </div>
+  </main>
+    <footer class="pied">
+      <p>Données du Sénat, publiées sous Licence Ouverte.</p>
+      <p>Maquette du 11&nbsp;décembre&nbsp;2026. L'accueil à la première visite, avant toute question.</p>
+    </footer>
+  </div>
+</div>
+</body>
+</html>

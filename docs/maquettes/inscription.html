@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Créer un compte · ParlIA (maquette)</title>
+  <link rel="stylesheet" href="../../bloc3_application/static/style.css">
+</head>
+<body>
+<a class="lien-evitement" href="#contenu">Aller au contenu</a>
+<div class="entree">
+  <header class="presentation">
+    <p class="marque">ParlIA</p>
+    <p class="accroche">Adresser une question écrite au bon ministère.</p>
+    <p class="appui">ParlIA propose trois ministères pour une question écrite. Il a appris sur les
+      questions du Sénat qui ont reçu une réponse depuis 2017.</p>
+  </header>
+  <main class="porte" id="contenu">
+    <h1>Créer un compte</h1>
+    <form>
+      <label for="email">Email</label>
+      <input id="email" type="email" autocomplete="username">
+      <label for="mot_de_passe">Mot de passe</label>
+      <input id="mot_de_passe" type="password" autocomplete="new-password" aria-describedby="aide-mot-de-passe">
+      <p id="aide-mot-de-passe" class="aide">12 caractères au moins, 72 octets au plus.</p>
+      <label for="confirmation">Confirmation du mot de passe</label>
+      <input id="confirmation" type="password" autocomplete="new-password" aria-describedby="aide-confirmation">
+      <p id="aide-confirmation" class="aide">Le même mot de passe, une seconde fois.</p>
+      <button type="button">Créer mon compte</button>
+    </form>
+    <p class="aide">L'application garde votre email, une empreinte de votre mot de passe (jamais le
+      mot de passe lui-même) et le titre des questions que vous posez (environ 12 mois). Un
+      administrateur peut supprimer votre compte, et son historique avec lui.</p>
+    <p><a href="connexion.html">J'ai déjà un compte</a></p>
+    <footer class="pied">
+      <p>Maquette du 11&nbsp;décembre&nbsp;2026.</p>
+    </footer>
+  </main>
+</div>
+</body>
+</html>

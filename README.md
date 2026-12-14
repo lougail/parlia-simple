@@ -73,6 +73,7 @@ sont dans `docs/executions/`, datées.
 |---|---|
 | [La surveillance](docs/surveillance.md) | Les mesures, leurs seuils, les alertes, les journaux, l'installation |
 | [L'intégration et la livraison continues](docs/ci-cd.md) | La chaîne qui vérifie chaque changement et publie l'image |
+| [Les maquettes des écrans](docs/maquettes/) | Les six écrans dessinés, les couleurs, les polices et les tailles |
 | [L'écoconception](docs/ecoconception.md) | Le poids des pages mesuré, les choix sobres, ce qui pourrait être mieux |
 | [L'incident du remaniement](docs/incidents/2026-12-remaniement.md) | Un incident reproduit, diagnostiqué et corrigé (ticket #4) |
 
