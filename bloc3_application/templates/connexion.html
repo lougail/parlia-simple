@@ -1,4 +1,4 @@
-{% extends "base.html" %}
+{% extends "base_entree.html" %}
 {% block titre %}Connexion{% endblock %}
 {% block contenu %}
 <h1>Connexion</h1>
@@ -11,5 +11,5 @@
   <input id="mot_de_passe" name="mot_de_passe" type="password" autocomplete="current-password" required>
   <button type="submit">Se connecter</button>
 </form>
-<p><a href="/inscription">Créer un compte</a></p>
+<p>Pas encore de compte ? <a href="/inscription">Créer un compte</a></p>
 {% endblock %}

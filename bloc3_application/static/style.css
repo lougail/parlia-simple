@@ -1,93 +1,324 @@
 /* Le style de l'application : simple, lisible, accessible.
-   Les couleurs gardent un contraste d'au moins 4,5 pour 1 avec le fond (RGAA, référentiel d'accessibilité). */
+   Trois règles : aucune police téléchargée (les titres et le texte prennent des polices
+   déjà installées), aucun JavaScript, et un contraste d'au moins 4,5 pour 1 entre un
+   texte et son fond (RGAA, référentiel d'accessibilité). */
+
+:root {
+  --velours: #7a1733;        /* le rouge des fauteuils du Sénat : le bandeau et les boutons */
+  --velours-fonce: #5c0f25;  /* le même, au survol */
+  --rose-pale: #f3dfe5;      /* le texte secondaire, sur le bandeau */
+  --encre: #1c2536;          /* le texte */
+  --gris: #4a5568;           /* le texte secondaire */
+  --trait: #d5dae3;          /* les bordures */
+  --brume: #f2f4f7;          /* le fond de la page */
+  --blanc: #ffffff;
+  --bordure-champ: #6b7280;  /* le tour des champs de saisie */
+  --alerte: #991b1b;         /* un message d'erreur, le bouton « Supprimer » */
+  --alerte-fonce: #7f1d1d;   /* le même, au survol */
+  --fond-alerte: #fee2e2;
+  --succes: #166534;         /* un message qui confirme */
+  --fond-succes: #dcfce7;
+  --bleu-clavier: #1d4ed8;   /* le contour de l'élément atteint au clavier */
+  --titres: Charter, Cambria, Georgia, serif;
+  --texte: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+* { box-sizing: border-box; }
 
 body {
   margin: 0;
-  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
-  font-size: 1.05rem;
+  font-family: var(--texte);
+  font-size: 1.0625rem;
   line-height: 1.5;
-  color: #1f2937;
-  background: #f6f7f9;
+  color: var(--encre);
+  background: var(--brume);
 }
 
-header {
+/* ---------- Une fois connecté : un bandeau à gauche, le contenu à droite ---------- */
+
+/* minmax(0, 1fr) : la colonne prend la place qui reste, et rétrécit même si son contenu est large. */
+.page {
+  display: grid;
+  grid-template-columns: 17.5rem minmax(0, 1fr);
+  min-height: 100vh;
+}
+
+.bandeau {
   display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 0.8rem 1.5rem;
-  background: #be185d;
-  color: #ffffff;
+  flex-direction: column;
+  padding: 2rem 1.5rem 1.5rem;
+  background: var(--velours);
+  color: var(--blanc);
 }
 
-header nav { display: flex; align-items: center; gap: 1rem; }
-header a { color: #ffffff; font-weight: bold; }
-.deconnexion button { margin: 0; background: #ffffff; color: #be185d; }
-.marque { margin: 0; font-weight: bold; font-size: 1.3rem; }
-
-main {
-  max-width: 46rem;
-  margin: 2rem auto;
-  padding: 0 1.5rem;
+.marque {
+  margin: 0;
+  font-family: var(--titres);
+  font-size: 2rem;
+  font-weight: 700;
+  line-height: 1.1;
 }
 
-label { display: block; font-weight: bold; margin-top: 1rem; }
+.devise { margin: 0.4rem 0 2.5rem; font-size: 0.95rem; color: var(--rose-pale); }
+
+.menu { display: flex; flex-direction: column; gap: 0.25rem; }
+
+.menu a {
+  display: block;
+  padding: 0.65rem 0.9rem;
+  border-left: 4px solid transparent;
+  border-radius: 0 6px 6px 0;
+  color: var(--blanc);
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.menu a:hover { background: var(--velours-fonce); }
+
+/* La page où l'on se trouve. */
+.menu a[aria-current="page"] {
+  border-left-color: var(--blanc);
+  background: var(--velours-fonce);
+}
+
+.compte { margin-top: auto; padding-top: 2rem; font-size: 0.95rem; }
+.compte p { margin: 0 0 0.6rem; overflow-wrap: anywhere; color: var(--rose-pale); }
+
+.compte button {
+  width: 100%;
+  margin: 0;
+  background: transparent;
+  color: var(--blanc);
+  border: 1px solid var(--blanc);
+}
+
+.compte button:hover { background: var(--velours-fonce); }
+
+.contenu { padding: 2.5rem 3rem 3rem; max-width: 78rem; }
+
+/* ---------- Avant la connexion : la présentation à gauche, le formulaire à droite ---------- */
+
+.entree {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  min-height: 100vh;
+}
+
+.presentation {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 3rem 3.5rem;
+  background: var(--velours);
+  color: var(--blanc);
+}
+
+.presentation .marque { font-size: 3.5rem; }
+.accroche { margin: 1.25rem 0 0; font-family: var(--titres); font-size: 1.6rem; line-height: 1.3; }
+.appui { margin: 1.5rem 0 0; max-width: 30rem; color: var(--rose-pale); }
+
+.porte { display: flex; flex-direction: column; justify-content: center; padding: 3rem 3.5rem; }
+.porte form, .porte > p { max-width: 26rem; }
+.porte form { margin-top: 1.5rem; }
+.porte form + p { margin-top: 1.25rem; }
+
+/* ---------- Les textes ---------- */
+
+h1 {
+  margin: 0;
+  font-family: var(--titres);
+  font-size: 2.25rem;
+  line-height: 1.15;
+}
+
+h2 {
+  margin: 0 0 1rem;
+  font-family: var(--titres);
+  font-size: 1.4rem;
+  line-height: 1.25;
+}
+
+.chapo { max-width: 44rem; margin: 0.75rem 0 2.25rem; font-size: 1.15rem; color: var(--gris); }
+.aide { margin: 0.35rem 0 0; font-size: 0.95rem; color: var(--gris); }
+
+a { color: var(--velours); text-underline-offset: 0.15em; }
+a:hover { color: var(--velours-fonce); }
+
+.erreur, .message { margin: 1rem 0; padding: 0.7rem 0.9rem; border-radius: 6px; }
+.erreur { color: var(--alerte); background: var(--fond-alerte); }
+.message { color: var(--succes); background: var(--fond-succes); }
+
+/* ---------- L'accueil : la saisie à gauche, le résultat à droite, l'historique dessous ---------- */
+
+.deux-colonnes {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  grid-template-areas:
+    "saisie     resultat"
+    "historique historique";
+  gap: 2.25rem 3rem;
+  align-items: start;
+}
+
+.zone-saisie { grid-area: saisie; }
+.zone-resultat { grid-area: resultat; }
+.zone-historique { grid-area: historique; }
+
+.panneau {
+  padding: 1.75rem;
+  background: var(--blanc);
+  border: 1px solid var(--trait);
+  border-radius: 10px;
+}
+
+.panneau + .panneau { margin-top: 1.5rem; }
+.etroit { max-width: 32rem; }
+.suite { margin-top: 2.25rem; }
+
+/* ---------- Les formulaires ---------- */
+
+label { display: block; margin-top: 1.25rem; font-weight: 600; }
+label:first-child { margin-top: 0; }
 
 input, textarea, select {
+  display: block;
   width: 100%;
-  box-sizing: border-box;
-  padding: 0.6rem;
+  margin-top: 0.35rem;
+  padding: 0.65rem 0.75rem;
   font: inherit;
-  border: 1px solid #6b7280;
+  color: var(--encre);
+  background: var(--blanc);
+  border: 1px solid var(--bordure-champ);
   border-radius: 6px;
 }
 
+textarea { resize: vertical; }
+
 button {
-  margin-top: 1rem;
-  padding: 0.6rem 1.2rem;
+  margin-top: 1.25rem;
+  padding: 0.7rem 1.3rem;
   font: inherit;
-  font-weight: bold;
-  color: #ffffff;
-  background: #be185d;
-  border: none;
+  font-weight: 600;
+  color: var(--blanc);
+  background: var(--velours);
+  border: 1px solid var(--velours);
   border-radius: 6px;
   cursor: pointer;
 }
 
+button:hover { background: var(--velours-fonce); }
+
+/* Un bouton qui a l'air d'un lien : il envoie un petit formulaire, sans rien mettre dans l'adresse. */
+.comme-un-lien {
+  margin: 0;
+  padding: 0;
+  font-weight: 400;
+  text-align: left;
+  color: var(--velours);
+  background: none;
+  border: none;
+  border-radius: 2px;
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
+.comme-un-lien:hover { color: var(--velours-fonce); background: none; }
+
 /* Le contour visible quand on navigue au clavier. */
-a:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible,
-button:focus-visible {
-  outline: 3px solid #1d4ed8;
+a:focus-visible, button:focus-visible, input:focus-visible,
+textarea:focus-visible, select:focus-visible {
+  outline: 3px solid var(--bleu-clavier);
   outline-offset: 2px;
 }
 
-.aide { color: #4b5563; font-size: 0.95rem; margin: 0.3rem 0 0; }
-.erreur { color: #991b1b; background: #fee2e2; padding: 0.6rem; border-radius: 6px; }
-.message { color: #166534; background: #dcfce7; padding: 0.6rem; border-radius: 6px; }
+/* Sur le bandeau rouge, un contour bleu ne se verrait pas. */
+.bandeau a:focus-visible, .bandeau button:focus-visible { outline-color: var(--blanc); }
 
+/* ---------- Les trois ministères proposés ---------- */
+
+.propositions { margin: 0 0 1rem; padding: 0; list-style: none; }
+
+/* Trois colonnes : le rang, le nom du ministère, le score. */
 .propositions li {
-  display: flex;
-  justify-content: space-between;
-  padding: 0.6rem 0.8rem;
-  margin-bottom: 0.4rem;
-  background: #ffffff;
-  border: 1px solid #e5e7eb;
-  border-radius: 6px;
+  display: grid;
+  grid-template-columns: 2rem minmax(0, 1fr) auto;
+  column-gap: 0.75rem;
+  align-items: baseline;
+  padding: 1rem 0;
+  border-top: 1px solid var(--trait);
 }
 
-.perimetre { font-weight: bold; }
+.propositions li:first-child { padding-top: 0; border-top: none; }
 
-table { width: 100%; border-collapse: collapse; background: #ffffff; }
-th, td { text-align: left; padding: 0.5rem; border-bottom: 1px solid #e5e7eb; }
+.rang { font-family: var(--titres); font-size: 1.1rem; color: var(--gris); }
+.perimetre, .score { font-weight: 600; }
 
-/* Le lien « Aller au contenu » n'apparaît qu'au clavier. */
-.lien-evitement { position: absolute; left: -999px; }
-.lien-evitement:focus { left: 1rem; top: 1rem; background: #ffffff; color: #1f2937; padding: 0.5rem; }
+/* La barre du score prend toute la largeur, sous le nom du ministère. */
+.propositions meter {
+  grid-column: 2 / 4;
+  width: 100%;
+  height: 0.55rem;
+  margin-top: 0.5rem;
+}
+
+/* Le premier ministère ressort : plus grand, en rouge. */
+.propositions li:first-child .perimetre {
+  font-family: var(--titres);
+  font-size: 1.75rem;
+  line-height: 1.2;
+}
+
+.propositions li:first-child .score { font-size: 1.75rem; color: var(--velours); }
+.propositions li:first-child .rang { font-size: 1.75rem; color: var(--velours); }
+.propositions li:first-child meter { height: 0.9rem; }
+
+/* La balise <meter> dessine la barre. Chaque navigateur a ses propres noms pour la colorer. */
+meter {
+  appearance: none;
+  background: var(--brume);
+  border: none;
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+meter::-webkit-meter-bar { background: var(--brume); border: none; border-radius: 999px; height: 100%; }
+meter::-webkit-meter-optimum-value { background: var(--velours); border-radius: 999px; }
+meter::-moz-meter-bar { background: var(--velours); border-radius: 999px; }
+
+/* ---------- Les listes d'explication ---------- */
+
+.exemples { margin: 0; padding: 0; list-style: none; }
+.exemples li + li { margin-top: 0.6rem; }
+.exemples button { font-weight: 600; }
+.points { margin: 0; padding-left: 1.2rem; }
+.points li + li { margin-top: 0.5rem; }
+
+/* ---------- Les tableaux ---------- */
+
+/* Le cadre d'un tableau : sur un petit écran, c'est lui qui défile de gauche à droite, pas la page.
+   position: relative garde dans ce cadre les textes cachés des boutons du tableau. */
+.defilement { position: relative; overflow-x: auto; }
+
+table { width: 100%; border-collapse: collapse; background: var(--blanc); border: 1px solid var(--trait); }
+th, td { padding: 0.75rem 1rem; text-align: left; border-bottom: 1px solid var(--trait); }
+th { font-size: 0.95rem; color: var(--gris); }
+.nombre { text-align: right; }
 
 /* La page d'administration : un formulaire par ligne du tableau. */
 .dans-le-tableau { display: flex; gap: 0.5rem; align-items: center; }
-.dans-le-tableau select { width: auto; }
-.dans-le-tableau button { margin: 0; }
-.supprimer { background: #991b1b; }
+.dans-le-tableau select { width: auto; margin: 0; }
+.dans-le-tableau button { margin: 0; padding: 0.45rem 0.9rem; }
+.supprimer { background: var(--alerte); border-color: var(--alerte); }
+.supprimer:hover { background: var(--alerte-fonce); }
+
+/* ---------- Le pied de page ---------- */
+
+.pied { margin-top: 3rem; padding-top: 1rem; border-top: 1px solid var(--trait); font-size: 0.9rem; color: var(--gris); }
+.pied p { margin: 0; }
+
+/* Le lien « Aller au contenu » n'apparaît qu'au clavier. */
+.lien-evitement { position: absolute; left: -999px; }
+.lien-evitement:focus { left: 1rem; top: 1rem; z-index: 1; padding: 0.5rem 0.8rem; background: var(--blanc); color: var(--encre); }
 
 /* Un texte lu par les lecteurs d'écran, mais pas affiché. */
 .visuellement-cache {
@@ -97,4 +328,21 @@ th, td { text-align: left; padding: 0.5rem; border-bottom: 1px solid #e5e7eb; }
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+/* ---------- Sur un petit écran : tout en une colonne ---------- */
+
+@media (max-width: 60rem) {
+  .page, .entree, .deux-colonnes { grid-template-columns: minmax(0, 1fr); }
+  .deux-colonnes { grid-template-areas: "saisie" "resultat" "historique"; gap: 1.5rem; }
+  .page, .entree { min-height: 0; }
+  .bandeau { padding: 1rem 1.25rem; }
+  .devise { margin-bottom: 1rem; }
+  .menu { flex-direction: row; flex-wrap: wrap; }
+  .compte { margin-top: 1rem; padding-top: 0; }
+  .compte button { width: auto; }
+  .contenu, .presentation, .porte { padding: 1.5rem 1.25rem 2rem; }
+  .presentation .marque { font-size: 2.5rem; }
+  h1 { font-size: 1.8rem; }
+  th, td { padding: 0.6rem; }
 }

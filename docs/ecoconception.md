@@ -3,7 +3,8 @@
 L'écoconception, c'est rendre le même service avec moins de ressources : moins
 d'octets envoyés, moins de calculs, moins de machines. Cette page donne ce qui
 a été mesuré pour de vrai, les choix sobres du projet, et ce qui pourrait être
-mieux. Les mesures sont dans `docs/executions/2026-12-08-poids-des-pages.md`.
+mieux. Les mesures sont dans `docs/executions/2026-12-11-nouveau-visuel.md`
+et, pour la première, dans `docs/executions/2026-12-08-poids-des-pages.md`.
 
 Le repère suivi : les bonnes pratiques d'écoconception web du collectif
 Green IT (le numérique responsable), et les trois mesures de l'EcoIndex.
@@ -27,31 +28,36 @@ Green IT (le numérique responsable), et les trois mesures de l'EcoIndex.
 
 ## Ce qui a été mesuré
 
-Le 8 décembre 2026, sur l'application lancée en local, avec `curl` et dans
-un navigateur Chromium. Les pages des comptes, ajoutées le 10 décembre
-(création de compte, administration, accès refusé), ne sont pas mesurées.
-Avec elles, `style.css` est passé de 2 097 à 2 758 octets.
+Le 11 décembre 2026, après le nouveau style des pages, sur l'application
+lancée en local, avec `curl` et dans un navigateur Chromium
+(`docs/executions/2026-12-11-nouveau-visuel.md`). La première mesure, du
+8 décembre, est gardée dans `docs/executions/2026-12-08-poids-des-pages.md`.
 
 | Page | Poids du HTML | Éléments HTML | JavaScript | Fichiers demandés en plus |
 |---|---:|---:|---:|---|
-| Connexion, `GET /connexion` | 823 octets | 18 | aucun | `style.css` |
-| Accueil connecté, `GET /` | 2 089 octets | 45 | aucun | `style.css` |
-| Résultat, `POST /` (trois propositions) | 2 826 octets | 62 | aucun | `style.css` |
-| La feuille de style, `style.css` | 2 097 octets | — | — | — |
+| Connexion, `GET /connexion` | 1 227 octets | 23 | aucun | `style.css` |
+| Créer un compte, `GET /inscription` | 1 979 octets | 28 | aucun | `style.css` |
+| Accueil connecté, `GET /` (deux questions dans l'historique) | 5 096 octets | 81 | aucun | `style.css` |
+| Résultat, `POST /` (trois propositions) | 5 125 octets | 85 | aucun | `style.css` |
+| Administration, deux comptes | 4 442 octets | 77 | aucun | `style.css` |
+| Accès refusé (403) | 1 221 octets | 26 | aucun | `style.css` |
+| La feuille de style, `style.css` | 10 828 octets | — | — | — |
 
 **Ce qu'on en lit.**
 
-- **Une page entière pesait moins de 5 Ko.** La page de résultat, la plus
-  lourde, faisait 2,8 Ko de HTML plus 2,1 Ko de CSS. Dans le navigateur, la page
-  de connexion a transféré 3,5 Ko en tout, en-têtes compris : 1 123 octets
-  pour la page, 2 397 pour le CSS. Elle s'est chargée en un dixième de
-  seconde.
+- **Une page entière pèse environ 16 Ko.** La page de résultat, la plus
+  lourde, fait 5,1 Ko de HTML plus 10,8 Ko de CSS. Le 8 décembre, avec
+  l'ancien style, elle en faisait 5. Le nouveau style a coûté 8 Ko de CSS,
+  et rien d'autre : ni image, ni police, ni JavaScript.
 - **Deux requêtes par page** : le HTML et le CSS. Le navigateur en ajoute une
   troisième, `/favicon.ico` (l'icône de l'onglet), qui répond 404.
 - **Le CSS ne se retélécharge pas.** À la deuxième visite, le navigateur
   demande s'il a changé (en-tête `If-None-Match`). Le serveur répond 304,
   avec 0 octet.
-- **Moins de 70 éléments HTML** par page.
+- **85 éléments HTML au plus** par page.
+- **Aucune police chargée** : le navigateur en compte zéro sur la page de
+  connexion. Elle transfère 12,7 Ko en tout, en-têtes compris (1 527 octets
+  pour la page, 11 128 pour le CSS), et s'affiche en 15 millisecondes.
 
 **La limite de la mesure.** L'EcoIndex en ligne ne peut pas analyser une page
 lancée sur un poste (`localhost`). Sa note n'est donc pas calculée. Ses trois
@@ -64,8 +70,12 @@ mesures, elles, le sont.
 - **Pas de JavaScript.** Les pages sont écrites côté serveur, avec Jinja2.
   Les formulaires sont de simples formulaires HTML. Il n'y a rien à
   télécharger ni à exécuter dans le navigateur.
-- **Un seul fichier CSS, de moins de 3 Ko** (`bloc3_application/static/style.css`).
-- **Pas de police à télécharger** : `system-ui`, la police du système.
+- **Un seul fichier CSS, de 11 Ko** (`bloc3_application/static/style.css`).
+- **Pas de police à télécharger.** Le texte prend la police du système
+  (`system-ui`). Les titres prennent une police à empattements déjà
+  installée : Charter sur un Mac, Cambria sous Windows, ou à défaut Georgia.
+- **La barre de score est une balise HTML**, `<meter>` : le navigateur la
+  dessine, sans image ni JavaScript.
 - **Pas d'image, pas de bibliothèque d'interface, pas de traceur.**
 - **Trois pages pour un utilisateur** : « Créer un compte », qui ne sert
   qu'une fois, la connexion, et l'accueil. Un administrateur en a une
@@ -122,16 +132,19 @@ L'installation de la préproduction est dans
 ## Ce qui pourrait être mieux
 
 - **L'icône de l'onglet.** Une ligne `<link rel="icon" href="data:,">` dans
-  `templates/base.html` supprimerait la requête `/favicon.ico` en 404, soit
-  une requête sur trois.
+  les deux gabarits de base (`templates/base.html` et
+  `templates/base_entree.html`) supprimerait la requête `/favicon.ico` en
+  404, soit une requête sur trois.
 - **L'image Docker pèse 750 Mo**, dont 556 Mo de dépendances Python.
   Streamlit, qui ne sert qu'au prototype, apporte pyarrow (151 Mo) aux quatre
   services. Une image à part pour le prototype allégerait les trois autres
   d'environ 185 Mo.
 - **Le CSS est revérifié à chaque visite** (réponse 304). Un en-tête
   `Cache-Control` avec une durée éviterait même cette requête.
-- **Pas de compression.** Les réponses ne sont pas compressées (gzip). Pour
-  des pages de 2 à 3 Ko, le gain serait faible.
+- **Pas de compression.** Les réponses ne sont pas compressées (gzip).
+  Depuis le nouveau style, le gain ne serait plus négligeable : compressée,
+  la feuille de style passerait de 10,8 Ko à 3,4 Ko. C'est la première
+  amélioration à faire.
 - **La chaîne du modèle réentraîne chaque lundi**, même si les données n'ont
   pas changé.
 

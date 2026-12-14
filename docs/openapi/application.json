@@ -209,7 +209,7 @@
     "/": {
       "get": {
         "summary": "Accueil",
-        "description": "La page principale : le formulaire et l'historique.",
+        "description": "La page principale : le formulaire, trois titres à essayer et l'historique.",
         "operationId": "accueil__get",
         "responses": {
           "200": {

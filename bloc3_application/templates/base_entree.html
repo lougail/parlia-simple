@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="fr">
+{# La base des pages d'avant la connexion : ce que fait ParlIA à gauche, le formulaire à droite. #}
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block titre %}ParlIA{% endblock %} · ParlIA</title>
+  <link rel="stylesheet" href="{{ url_for('static', path='style.css') }}">
+</head>
+<body>
+  <a class="lien-evitement" href="#contenu">Aller au contenu</a>
+  <div class="entree">
+    <header class="presentation">
+      <p class="marque">ParlIA</p>
+      <p class="accroche">Adresser une question écrite au bon ministère.</p>
+      <p class="appui">ParlIA propose trois ministères pour une question écrite. Il a appris sur les
+        questions du Sénat qui ont reçu une réponse depuis 2017.</p>
+    </header>
+    <main class="porte" id="contenu">
+      {% block contenu %}{% endblock %}
+    </main>
+  </div>
+</body>
+</html>
