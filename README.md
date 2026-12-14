@@ -449,7 +449,7 @@ mettent donc pas à jour au même rythme.
 | La base complète du Sénat (`bloc1_donnees.mettre_a_jour_base_senat`), puis le fichier CSV | Une fois par mois, et avant une démonstration | 285 Mo, une dizaine de minutes : elle apporte le texte des questions récentes, et les réponses arrivées sur les années passées |
 | Le vrai modèle (`bloc2_modele.entrainer`, puis `docker compose restart api-modele`) | Juste après chaque base complète, et quand une alerte de la surveillance sonne (`ConfianceDuModeleBasse`, ou `MinistereSansPerimetre` une fois `perimetres.csv` complété) | Il apprend sur le titre et le texte : refait après le fichier seul, il ne gagnerait que des titres |
 
-La chaîne GitHub du modèle tourne chaque lundi sur le fichier CSV seul
+La chaîne GitHub du modèle est programmée chaque lundi sur le fichier CSV seul
 (voir « La chaîne du modèle », plus bas). Elle vérifie le chemin, elle ne
 remplace pas le vrai modèle.
 
@@ -528,8 +528,9 @@ modèle sur une machine neuve :
    (`bloc2_modele/valider_le_modele.py`) ;
 5. le modèle et ses scores, gardés 30 jours.
 
-Elle tourne à la main, chaque lundi, et quand le code du modèle ou
-`perimetres.csv` change. Le détail : `docs/chaine-du-modele.md`.
+Elle se lance à la main, par un calendrier réglé sur chaque lundi, et quand
+le code du modèle ou `perimetres.csv` change. Le détail :
+`docs/chaine-du-modele.md`.
 
 ## Les limites connues
 
