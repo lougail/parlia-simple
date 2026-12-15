@@ -97,6 +97,8 @@ flowchart LR
     MINISTERE["<b>MINISTERE</b><br><u>id</u><br>nom<br>perimetre"]
     DEPOSER(["DÉPOSER"])
     REPONDRE(["RÉPONDRE"])
+    REPONSE["<b>REPONSE</b><br><u>reference</u><br>date_publication<br>texte"]
+    RECEVOIR(["RECEVOIR"])
     PROPOSITION["<b>PROPOSITION_SERVICE_IA</b><br><u>id</u><br>perimetre<br>modele<br>version_consigne<br>propose_le<br>statut<br>decide_le"]
     CONCERNER(["CONCERNER"])
     UTILISATEUR["<b>UTILISATEUR</b><br><u>id</u><br>email<br>mot_de_passe_hache<br>role"]
@@ -107,6 +109,8 @@ flowchart LR
     DEPOSER ---|"0,n"| MINISTERE
     QUESTION ---|"0,1"| REPONDRE
     REPONDRE ---|"0,n"| MINISTERE
+    REPONSE ---|"1,1"| RECEVOIR
+    RECEVOIR ---|"0,1"| QUESTION
     PROPOSITION ---|"1,1"| CONCERNER
     CONCERNER ---|"0,1"| QUESTION
     PREDICTION ---|"1,1"| POSER
@@ -119,6 +123,8 @@ associations.
 
 - QUESTION est reliée deux fois à MINISTERE, par DÉPOSER et par RÉPONDRE,
   avec « 0,1 » côté QUESTION et « 0,n » côté MINISTERE.
+- REPONSE est reliée à QUESTION par RECEVOIR, avec « 1,1 » côté REPONSE et
+  « 0,1 » côté QUESTION.
 - PROPOSITION_SERVICE_IA est reliée à QUESTION par CONCERNER, avec « 1,1 »
   côté PROPOSITION_SERVICE_IA et « 0,1 » côté QUESTION.
 - PREDICTION est reliée à UTILISATEUR par POSER, avec « 1,1 » côté

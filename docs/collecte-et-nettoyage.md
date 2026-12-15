@@ -399,3 +399,14 @@ Les sorties et les commandes sont dans
 Le 8 décembre, sur la copie de septembre et avec les questions de rappel, il
 y en avait 54 603, dont 52 462 avec texte, et 35 987 exemples
 (`docs/executions/2026-12-08-base-senat-et-modele.md`).
+
+## Accessibilité du document
+
+Ce document comporte un seul titre de premier niveau et une hiérarchie de
+titres sans saut de niveau. Il n'a pas de figure : les commandes et les
+sorties sont en texte. Les tableaux ont une ligne d'en-tête et aucune
+cellule fusionnée. Aucune information n'est portée par la couleur seule.
+Pour être remis, il s'exporte en PDF balisé (PDF/UA), langue déclarée en
+français et titre renseigné. Recommandations suivies : Atalan, guides
+AcceDe pour les documents bureautiques et PDF accessibles ; association
+Valentin Haüy, recommandations pour la rédaction de documents accessibles.

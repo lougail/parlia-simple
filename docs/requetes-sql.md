@@ -420,3 +420,14 @@ ses dix dernières questions.
 | `reponse_pkey` | `reponse` | La clé primaire | `ON CONFLICT (reference)` à la collecte, et la jointure avec `question` |
 | `ministere_nom_key` | `ministere` | `UNIQUE` sur `nom` | `ON CONFLICT (nom)` à la collecte |
 | `utilisateur_email_key` | `utilisateur` | `UNIQUE` sur `email` | La connexion et l'historique |
+
+## Accessibilité du document
+
+Ce document comporte un seul titre de premier niveau et une hiérarchie de
+titres sans saut de niveau. Il n'a pas de figure : les commandes et les
+sorties sont en texte. Les tableaux ont une ligne d'en-tête et aucune
+cellule fusionnée. Aucune information n'est portée par la couleur seule.
+Pour être remis, il s'exporte en PDF balisé (PDF/UA), langue déclarée en
+français et titre renseigné. Recommandations suivies : Atalan, guides
+AcceDe pour les documents bureautiques et PDF accessibles ; association
+Valentin Haüy, recommandations pour la rédaction de documents accessibles.

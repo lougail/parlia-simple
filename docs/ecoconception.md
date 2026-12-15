@@ -129,6 +129,40 @@ extérieurs sont peu nombreux, et choisis parce qu'ils sont déjà là.
 L'installation de la préproduction est dans
 `docs/executions/2026-12-11-preproduction-azure.md`.
 
+## Les prestataires
+
+Le projet s'appuie sur trois prestataires. Pour chacun, voici ce qu'il publie
+sur sa démarche écoresponsable, lu le 14 décembre 2026 sur sa propre page.
+Aucun ne donne de chiffre pour mon usage précis : ce sont des moyennes ou des
+engagements, que je ne peux pas vérifier moi-même.
+
+| Prestataire | Ce qu'il fait pour le projet | Où ça tourne | Ce qu'il publie |
+|---|---|---|---|
+| GitHub | Le dépôt, la chaîne de tests et de publication, le registre de l'image | Je ne choisis pas la région. Les machines Linux de la chaîne tournent chez Microsoft Azure ou chez Amazon Web Services | Neutre en carbone depuis juillet 2019. Deux objectifs annoncés en 2021 : toute l'énergie d'origine renouvelable en 2025, et plus de carbone retiré qu'émis en 2030 |
+| Microsoft Azure | La machine de préproduction | Région France Central, à Paris, que j'ai choisie | Sur l'exercice 2025, Microsoft dit avoir couvert toute sa consommation d'électricité de l'année par des achats d'énergie renouvelable. Ses centres d'Europe, du Moyen-Orient et d'Afrique ont une efficacité énergétique (PUE) de 1,16 et consomment 0,03 litre d'eau par kWh. Je n'ai pas trouvé de chiffre pour la région France Central seule |
+| Mistral AI | Le service d'IA : les vecteurs et les réponses de la commande `repondre` | Le point d'accès européen, `api.eu.mistral.ai` | Une analyse de cycle de vie de son modèle Mistral Large 2, menée avec Carbone 4 et l'ADEME et publiée le 22 juillet 2025 : 1,14 g de CO2 équivalent et 45 mL d'eau pour une réponse de 400 jetons. Rien n'est publié pour Mistral Small 4 ni pour le modèle des vecteurs. L'étude dit que l'impact suit à peu près la taille du modèle |
+
+Les pages lues :
+
+- GitHub : `github.blog/news-insights/company-news/environmental-sustainability-github/`
+  (22 avril 2021), et `docs.github.com/en/actions/concepts/runners/github-hosted-runners`
+  pour l'hébergement des machines de la chaîne ;
+- Microsoft : `datacenters.microsoft.com/sustainability/efficiency/` pour le
+  PUE et l'eau, et son rapport environnemental 2026, qui porte sur l'exercice
+  2025 ;
+- Mistral AI : `mistral.ai/news/our-contribution-to-a-global-environmental-standard-for-ai/`.
+
+Ce que le projet fait de son côté pour moins solliciter ces prestataires :
+
+- la machine de préproduction est éteinte entre deux usages, et un arrêt
+  automatique la coupe chaque soir à 23 h
+  (`docs/executions/2026-12-11-preproduction-azure.md`) ;
+- le service d'IA est le petit modèle de Mistral, pas le plus grand ;
+- le vecteur d'une question se calcule une seule fois : après une collecte,
+  la commande ne calcule que les questions nouvelles ;
+- hors sujet, `repondre` s'arrête après la recherche et ne demande pas de
+  réponse à Mistral.
+
 ## Ce qui pourrait être mieux
 
 - **L'icône de l'onglet.** Une ligne `<link rel="icon" href="data:,">` dans
