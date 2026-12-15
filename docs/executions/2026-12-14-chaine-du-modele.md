@@ -1,8 +1,9 @@
-# Sorties du 14 décembre 2026 · La chaîne du modèle lancée à la main
+# Sorties du 14 et du 15 décembre 2026 · La chaîne du modèle, à la main puis par le calendrier
 
 Ce que cette page montre : la chaîne du modèle se lance à la main, sur `main`,
-et ses huit étapes passent ; elle passe de peu ; au 14 décembre, elle n'a
-encore jamais tourné par son calendrier du lundi. La chaîne est décrite dans
+et ses huit étapes passent ; elle passe de peu ; son calendrier du lundi
+l'a lancée pour la première fois dans la nuit du 14 au 15 décembre, avec
+près de 19 heures de retard. La chaîne est décrite dans
 `docs/chaine-du-modele.md`, et ses premiers lancements dans
 `docs/executions/2026-12-08-chaine-du-modele.md`.
 
@@ -61,7 +62,7 @@ Ce que j'y lis :
 
 ## 2. Tous les lancements de la chaîne
 
-La commande, lancée le 14 décembre à 13 h 08 (UTC) :
+La commande, lancée le 15 décembre :
 
 ```bash
 gh run list --workflow modele.yml --limit 30 --json databaseId,createdAt,event,headBranch,conclusion
@@ -69,6 +70,7 @@ gh run list --workflow modele.yml --limit 30 --json databaseId,createdAt,event,h
 
 | Lancement | Date (UTC) | Déclencheur | Branche | Résultat |
 |---|---|---|---|---|
+| 49432702036 | 2026-12-15 00:49 | calendrier | main | réussi |
 | 49293096959 | 2026-12-14 13:06 | à la main | main | réussi |
 | 48541672528 | 2026-12-10 12:03 | envoi de code | main | réussi |
 | 48535499862 | 2026-12-10 11:27 | envoi de code | docs-accordees-au-code | réussi |
@@ -87,13 +89,36 @@ gh run list --workflow modele.yml --limit 30 --json databaseId,createdAt,event,h
 | 48025653190 | 2026-12-08 09:04 | envoi de code | essai-chaine-rouge | refusé, à dessein |
 | 48025592902 | 2026-12-08 09:04 | envoi de code | chaine-du-modele | réussi |
 
-Dix-sept lancements : seize sur un envoi de code, du 8 au 10 décembre, et un
-à la main.
+Dix-huit lancements : seize sur un envoi de code, du 8 au 10 décembre, un à
+la main, et un par le calendrier.
+
+## 3. Le lancement par le calendrier
+
+La chaîne est programmée chaque lundi à 6 h (UTC). Le lundi 14 décembre, rien
+n'est parti à cette heure. Le lancement 49432702036 est parti le 15 décembre
+à 0 h 49 (UTC), soit 18 heures 49 après l'heure prévue. GitHub l'attribue
+bien au calendrier (`gh run view 49432702036 --json event` répond
+`schedule`). GitHub prévient que ses lancements programmés peuvent partir en
+retard quand ses machines sont très demandées.
+
+Il tourne sur le commit `eb62459` de `main`, dure 42 secondes, et ses huit
+étapes passent. Les lignes du journal (`gh run view 49432702036 --log`) :
+
+```text
+INFO collecte 4756 questions après nettoyage
+INFO collecte 4756 questions rangées dans la base
+INFO verifier_les_donnees 1675 exemples, 24 périmètres, dont 21 avec au moins 10 exemples
+INFO verifier_les_donnees Données valides : les quatre contrôles sont passés
+INFO entrainer 1663 exemples, 21 périmètres
+INFO valider_le_modele Modèle accepté, bon ministère dans les trois : 0.664 (seuil : 0.65)
+```
+
+Ce sont les mêmes nombres que le lancement à la main de la veille : le
+fichier du Sénat n'avait pas changé entre les deux.
 
 ## Ce qui n'est pas montré ici
 
-- Aucun lancement par le calendrier. La chaîne est programmée chaque lundi à
-  6 h (UTC), et le lundi 14 décembre aucun lancement n'est parti à cette
-  heure. Je ne sais pas pourquoi. Le prochain est attendu le lundi 21 décembre.
+- Un seul lancement par le calendrier, et en retard. L'heure écrite dans le
+  fichier de la chaîne est une heure au plus tôt, pas une heure garantie.
 - Le modèle produit par ce lancement n'est pas mis en service : il reste
   30 jours sur GitHub.
