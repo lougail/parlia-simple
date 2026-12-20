@@ -115,8 +115,10 @@ Il n'y a rien à installer sur un serveur. GitHub lit tout fichier
 `.github/workflows/*.yml` du dépôt.
 
 1. Vérifier que GitHub Actions est activé : onglet « Settings », puis
-   « Actions », puis « General ». Le dépôt est privé, donc chaque passage
-   consomme des minutes du quota gratuit du compte GitHub.
+   « Actions », puis « General ». Le dépôt est public depuis le
+   15 décembre 2026 : GitHub n'y décompte pas les minutes de ses machines
+   standard. Tant qu'il était privé, chaque passage consommait le quota
+   gratuit du compte.
 2. Le premier envoi sur `main` crée le paquet `parlia-simple` dans le
    registre. Un nouveau paquet est privé par défaut. Le `Dockerfile` porte
    l'étiquette `org.opencontainers.image.source`, qui relie l'image au dépôt.
@@ -227,8 +229,10 @@ docker pull ghcr.io/lougail/parlia-simple:<numéro-du-commit>
   mise en forme a arrêté le premier job, et les deux suivants n'ont pas été
   lancés. Les sorties sont dans `docs/executions/2026-12-14-chaine-github.md`,
   avec le dernier passage des tests et la liste des images publiées.
-- Rien n'interdit de fusionner une pull request rouge : GitHub ne propose pas
-  la protection de branche sur un dépôt privé d'un compte gratuit.
+- Rien n'interdit encore de fusionner une pull request rouge. Tant que le
+  dépôt était privé, GitHub n'y proposait pas la protection de branche sur
+  un compte gratuit. Il est public depuis le 15 décembre 2026 : la règle
+  devient possible, et elle reste à activer.
 - La chaîne livre une image. Elle ne la déploie sur aucun serveur.
 
 ## Accessibilité du document

@@ -8,8 +8,8 @@ près de 19 heures de retard. La chaîne est décrite dans
 `docs/executions/2026-12-08-chaine-du-modele.md`.
 
 Les sorties viennent de GitHub Actions, lues avec l'outil `gh`. Je n'ai gardé
-que les lignes utiles, sans l'horodatage de GitHub. Le dépôt est privé : ces
-journaux ne se lisent qu'avec un accès.
+que les lignes utiles, sans l'horodatage de GitHub. Le dépôt est public depuis
+le 15 décembre 2026 : ces lancements se voient dans son onglet « Actions ».
 
 ## 1. Le lancement à la main
 
