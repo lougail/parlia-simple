@@ -106,7 +106,8 @@ le problème, c'est le silence.
    l'alerte s'éteint. Pendant l'essai, c'est le script de reproduction qui a
    rangé la question une seconde fois, avec la même fonction de rangement.
 4. Relancer l'entraînement : les questions du nouveau ministère reviennent
-   dans les exemples.
+   dans les exemples. Mesuré le 21 décembre 2026 :
+   `docs/executions/2026-12-21-incident-apres-rattachement.md`.
 
 ## Ce qu'on en retient
 
