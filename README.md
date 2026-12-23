@@ -34,7 +34,7 @@ depuis 2017, sous Licence Ouverte. Le modèle apprend sur les questions écrites
 | Bloc | Dossier | Ce qu'il fait | Fichiers à lire |
 |---|---|---|---|
 | 1 · Les données | `bloc1_donnees/` | Collecte des trois sources, base PostgreSQL, API de données | `collecte.py`, `collecte_base_senat.py`, `schema.sql`, `api_donnees.py` |
-| 2 · Le modèle d'IA | `bloc2_modele/`, `bloc2_service_ia/` | Préparation du texte, entraînement, API du modèle, prototype Streamlit, service d'IA du marché | `preparer_texte.py`, `entrainer.py`, `api_modele.py`, `prototype_streamlit.py`, `client_mistral.py` |
+| 2 · Le modèle d'IA | `bloc2_modele/`, `bloc2_service_ia/` | Préparation du texte, entraînement, API du modèle, prototype Streamlit, service d'IA du marché | `preparer_texte.py`, `entrainer.py`, `api_modele.py`, `prototype_streamlit.py`, `repondre.py`, `client_mistral.py` |
 | 3 · L'application | `bloc3_application/`, `monitoring/` | Application web, comptes, Prometheus, Grafana | `app.py`, `comptes.py`, `monitoring/alertes.yml` |
 | Partagé | `commun/` | La connexion à la base, la sécurité JWT, le blocage des connexions, la limite de questions, l'appel à l'API du modèle | `securite.py`, `blocage.py`, `limite_de_questions.py` |
 
@@ -232,11 +232,11 @@ moins de 0,10 n'est pas rendu. Elle demande un jeton.
 écrite en Python avec Streamlit, sans HTML. Il appelle l'API du modèle.
 
 **Le service d'IA du marché** (`bloc2_service_ia/`) : Mistral Small 4. Il
-propose un périmètre pour les questions sans réponse, et une personne valide
-chaque proposition. Il sait aussi répondre à une question à partir des
-réponses déjà publiées par les ministres, en citant ses sources. Il faut
-d'abord calculer le vecteur de chaque question qui a une réponse, puis on
-pose la question :
+répond à une question à partir des réponses déjà publiées par les ministres,
+en citant ses sources (`repondre.py`). On pose sa question dans
+l'application, sur la page « Interroger les réponses ». Il faut d'abord
+calculer le vecteur de chaque question qui a une réponse. La seconde commande
+pose une question sans l'application, depuis un terminal :
 
 ```bash
 uv run --env-file .env python -m bloc2_service_ia.calculer_les_embeddings
@@ -247,8 +247,9 @@ Après chaque nouvelle collecte, la première commande se relance : elle ne
 calcule que les questions qui n'ont pas encore de vecteur. Rien ne le fait
 tout seul. Sans cela, `repondre` ne voit pas les réponses arrivées depuis.
 
-La même réponse s'obtient dans l'application, sur la page « Interroger les
-réponses ».
+Le service sait aussi proposer un périmètre pour les questions sans réponse,
+qu'une personne valide ensuite. Ces commandes (`etiqueter`, `valider` et
+`mesurer`) n'ont tourné que contre un faux service.
 
 Sa clé est `MISTRAL_API_KEY`. Tout est dans `docs/service-ia.md`.
 
