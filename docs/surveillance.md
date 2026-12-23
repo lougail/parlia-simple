@@ -128,7 +128,7 @@ message.
 |---|---|---|
 | API de données | `api_donnees` | le démarrage ; une base injoignable (la route reçoit 503) ; une base injoignable quand Prometheus lit `/metrics` (nombre de ministères sans périmètre inconnu) |
 | API du modèle | `api_modele` | le modèle chargé ou absent ; chaque prédiction (ministère et score) ; une prédiction impossible |
-| Application | `application` | le démarrage ; une base injoignable (503) ; une API du modèle en erreur ; un service d'IA en erreur, sans clé ou sans vecteurs ; une connexion refusée (mot de passe faux, ou email bloqué) ; une inscription réussie ou refusée ; un accès refusé à la page d'administration |
+| Application | `application` | le démarrage ; une base injoignable (503) ; une API du modèle en erreur ; un service d'IA en erreur, sans clé ou sans vecteurs ; une question refusée après 20 dans l'heure ; une connexion refusée (mot de passe faux, ou email bloqué) ; une inscription réussie ou refusée ; un accès refusé à la page d'administration |
 | Service d'IA, dans l'application et dans les commandes | `service_ia`, `repondre` | chaque appel à Mistral (statut, durée, jetons, coût) ; la référence et la similarité de chaque source trouvée |
 | Sécurité, dans les deux API | `securite` | une demande de jeton refusée (mot de passe faux, ou nom bloqué) |
 | Blocage, dans les trois services | `blocage` | le début d'un blocage de 15 minutes, au cinquième échec d'affilée |

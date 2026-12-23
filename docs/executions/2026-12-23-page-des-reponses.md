@@ -2,7 +2,8 @@
 
 L'application a une page de plus, `/reponses`. Une personne connectée y tape une
 question. La page affiche une réponse tirée des réponses publiées des ministres,
-puis ses sources, ou dit qu'elle ne sait pas.
+puis ses sources, ou dit qu'elle ne sait pas. Un compte y pose 20 questions par
+heure au plus.
 
 **Mistral est simulé ici.** Cet essai montre la page, pas le service d'IA. La
 fonction `repondre()` est remplacée par une fausse, qui rend la réponse et les
@@ -23,12 +24,13 @@ $ PYTHONPATH=. uv run python docs/executions/2026-12-23-page-des-reponses.py
 
 ```
 === GET /reponses
-HTTP 200, 3370 octets, 49 éléments, 0 script
+HTTP 200, 3408 octets, 49 éléments, 0 script
 Interroger les réponses des ministres
 Posez une question. ParlIA répond seulement à partir des réponses déjà publiées
 des ministres aux questions écrites du Sénat, et montre ses sources.
 Votre question
 Entre 5 et 1500 caractères. La réponse prend quelques secondes.
+20 questions par heure au plus.
 Votre question est envoyée à Mistral AI, qui la traite dans l'Union
 européenne et l'AELE (Association européenne de libre-échange) : n'y écrivez aucune donnée personnelle.
 Chercher une réponse
@@ -43,13 +45,14 @@ Que fait l'éducation nationale contre le harcèlement scolaire ?
 
 ```
 === POST /reponses · Fermeture des maternités en zone rurale
-HTTP 200, 5234 octets, 56 éléments, 0 script
+HTTP 200, 5327 octets, 56 éléments, 0 script
 Interroger les réponses des ministres
 Posez une question. ParlIA répond seulement à partir des réponses déjà publiées
 des ministres aux questions écrites du Sénat, et montre ses sources.
 Votre question
 Fermeture des maternités en zone rurale
 Entre 5 et 1500 caractères. La réponse prend quelques secondes.
+20 questions par heure au plus.
 Votre question est envoyée à Mistral AI, qui la traite dans l'Union
 européenne et l'AELE (Association européenne de libre-échange) : n'y écrivez aucune donnée personnelle.
 Chercher une réponse
@@ -94,13 +97,14 @@ site du Sénat » (`tests/test_reponses.py`,
 
 ```
 === POST /reponses · Quelle est la recette de la tarte aux pommes ?
-HTTP 200, 2474 octets, 36 éléments, 0 script
+HTTP 200, 2512 octets, 36 éléments, 0 script
 Interroger les réponses des ministres
 Posez une question. ParlIA répond seulement à partir des réponses déjà publiées
 des ministres aux questions écrites du Sénat, et montre ses sources.
 Votre question
 Quelle est la recette de la tarte aux pommes ?
 Entre 5 et 1500 caractères. La réponse prend quelques secondes.
+20 questions par heure au plus.
 Votre question est envoyée à Mistral AI, qui la traite dans l'Union
 européenne et l'AELE (Association européenne de libre-échange) : n'y écrivez aucune donnée personnelle.
 Chercher une réponse
@@ -114,7 +118,7 @@ Il n'y a pas de liste de sources.
 
 ```
 === POST /reponses · Mistral en panne
-HTTP 503, 3510 octets, 50 éléments, 0 script
+HTTP 503, 3548 octets, 50 éléments, 0 script
 Interroger les réponses des ministres
 Posez une question. ParlIA répond seulement à partir des réponses déjà publiées
 des ministres aux questions écrites du Sénat, et montre ses sources.
@@ -122,6 +126,7 @@ Le service d'IA est indisponible. Réessayez dans un instant.
 Votre question
 Fermeture des maternités en zone rurale
 Entre 5 et 1500 caractères. La réponse prend quelques secondes.
+20 questions par heure au plus.
 Votre question est envoyée à Mistral AI, qui la traite dans l'Union
 européenne et l'AELE (Association européenne de libre-échange) : n'y écrivez aucune donnée personnelle.
 Chercher une réponse
@@ -135,7 +140,42 @@ Que fait l'éducation nationale contre le harcèlement scolaire ?
 La page reste debout, la question reste dans le champ, et le code 503 est compté
 par la surveillance.
 
-## 5. Le poids
+## 5. La vingt et unième question en une heure
+
+Un compte pose 20 questions par heure au plus (`commun/limite_de_questions.py`).
+Les parties 2, 3 et 4 en ont déjà posé trois, avec le même compte. Le script en
+pose dix-sept de plus, puis une vingt et unième :
+
+```
+Les 17 questions suivantes : 17 fois HTTP 200
+
+=== POST /reponses · la 21e question
+HTTP 429, 3547 octets, 50 éléments, 0 script
+Interroger les réponses des ministres
+Posez une question. ParlIA répond seulement à partir des réponses déjà publiées
+des ministres aux questions écrites du Sénat, et montre ses sources.
+Vous avez posé 20 questions en une heure. Réessayez plus tard.
+Votre question
+Fermeture des maternités en zone rurale
+Entre 5 et 1500 caractères. La réponse prend quelques secondes.
+20 questions par heure au plus.
+Votre question est envoyée à Mistral AI, qui la traite dans l'Union
+européenne et l'AELE (Association européenne de libre-échange) : n'y écrivez aucune donnée personnelle.
+Chercher une réponse
+Pour essayer
+Un clic sur une de ces questions l'envoie.
+Fermeture des maternités en zone rurale
+Comment lutter contre les déserts médicaux ?
+Que fait l'éducation nationale contre le harcèlement scolaire ?
+```
+
+Avant cette dernière question, le script remplace `repondre()` par une fonction
+qui l'arrête en erreur. Il va jusqu'au bout : la question refusée n'est donc pas
+partie chez Mistral. Elle reste dans le champ. Le retour après une heure est
+vérifié avec une fausse horloge (`tests/test_reponses.py`,
+`test_apres_une_heure_le_compte_peut_reposer`).
+
+## 6. Le poids
 
 Le poids de chaque page est dans les sorties ci-dessus. La feuille de style, la
 seule autre requête :
@@ -144,23 +184,33 @@ seule autre requête :
 style.css : 11162 octets
 ```
 
-## 6. Le journal
+## 7. Le journal
 
-Le journal de tout l'essai, pour les quatre pages et la feuille de style :
+Le journal de l'essai, d'abord pour les quatre premières pages :
 
 ```
-2026-12-23 11:13:49,632 INFO application Application démarrée
-2026-12-23 11:13:49,661 INFO httpx HTTP Request: GET http://127.0.0.1:8042/reponses "HTTP/1.1 200 OK"
-2026-12-23 11:13:49,663 INFO httpx HTTP Request: POST http://127.0.0.1:8042/reponses "HTTP/1.1 200 OK"
-2026-12-23 11:13:49,665 INFO httpx HTTP Request: POST http://127.0.0.1:8042/reponses "HTTP/1.1 200 OK"
-2026-12-23 11:13:49,666 ERROR application Appel au service d'IA en erreur : Service d'IA injoignable : ConnectTimeout
-2026-12-23 11:13:49,666 INFO httpx HTTP Request: POST http://127.0.0.1:8042/reponses "HTTP/1.1 503 Service Unavailable"
-2026-12-23 11:13:49,672 INFO httpx HTTP Request: GET http://127.0.0.1:8042/static/style.css "HTTP/1.1 200 OK"
+2026-12-23 11:49:12,260 INFO application Application démarrée
+2026-12-23 11:49:12,291 INFO httpx HTTP Request: GET http://127.0.0.1:8042/reponses "HTTP/1.1 200 OK"
+2026-12-23 11:49:12,294 INFO httpx HTTP Request: POST http://127.0.0.1:8042/reponses "HTTP/1.1 200 OK"
+2026-12-23 11:49:12,295 INFO httpx HTTP Request: POST http://127.0.0.1:8042/reponses "HTTP/1.1 200 OK"
+2026-12-23 11:49:12,297 ERROR application Appel au service d'IA en erreur : Service d'IA injoignable : ConnectTimeout
+2026-12-23 11:49:12,297 INFO httpx HTTP Request: POST http://127.0.0.1:8042/reponses "HTTP/1.1 503 Service Unavailable"
 ```
 
-Les lignes `httpx` viennent du client de test. La panne y est, avec le type de l'erreur. Ni la question ni la réponse n'y sont.
+Puis 17 lignes `POST` avec « 200 OK », une par question acceptée, que je ne recopie
+pas. Et la fin, avec la question refusée :
 
-## 7. L'image Docker
+```
+2026-12-23 11:49:12,319 WARNING application Question refusée : un compte a atteint la limite par heure
+2026-12-23 11:49:12,319 INFO httpx HTTP Request: POST http://127.0.0.1:8042/reponses "HTTP/1.1 429 Too Many Requests"
+2026-12-23 11:49:12,326 INFO httpx HTTP Request: GET http://127.0.0.1:8042/static/style.css "HTTP/1.1 200 OK"
+```
+
+Les lignes `httpx` viennent du client de test. La panne y est, avec le type
+de l'erreur, et la question refusée aussi. Ni l'email, ni la question, ni la réponse
+n'y sont.
+
+## 8. L'image Docker
 
 L'image est construite, puis essayée dans des conteneurs jetables, sans clé et sans
 base. Les conteneurs et l'image sont ensuite effacés. D'abord, les droits et les
@@ -214,9 +264,9 @@ Mistral écrit une ligne dans `resultats/appels-service-ia.csv`. Le `Dockerfile`
 crée donc ce dossier et le donne à l'utilisateur `parlia`. Sans cela, chaque
 question se serait terminée par une erreur 500.
 
-## 8. Les tests
+## 9. Les tests
 
-Avec la base jetable de GitHub (postgres:18-alpine), dans le lancement
+Le premier passage, avant la limite de 20 questions. Avec la base jetable de GitHub (postgres:18-alpine), dans le lancement
 51307608435 de la chaîne :
 
 ```
@@ -231,6 +281,22 @@ Sans base, sur mon poste :
 ```
 $ uv run pytest -q
 530 passed, 40 skipped, 2 warnings in 18.59s
+```
+
+Avec la limite de 20 questions, dans le lancement 51313940830 de la chaîne :
+
+```
+$ uv run pytest --cov --cov-fail-under=80
+TOTAL                                          1642     28    98%
+Required test coverage of 80% reached. Total coverage: 98.29%
+======================= 581 passed, 2 warnings in 40.58s =======================
+```
+
+Et sans base, sur mon poste :
+
+```
+$ uv run pytest -q
+541 passed, 40 skipped, 2 warnings in 18.76s
 ```
 
 ## Ce que l'essai ne couvre pas

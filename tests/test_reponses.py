@@ -5,6 +5,7 @@ La fonction repondre() elle-même est testée dans test_repondre.py.
 """
 
 import datetime
+from concurrent.futures import ThreadPoolExecutor
 
 import psycopg
 import pytest
@@ -20,6 +21,8 @@ from bloc2_service_ia.repondre import (
     Source,
 )
 from bloc3_application import app as application
+from commun import limite_de_questions
+from commun.limite_de_questions import QUESTIONS_PAR_HEURE
 from commun.securite import creer_jeton
 
 QUESTION = "Que fait l'État contre le frelon asiatique ?"
@@ -251,7 +254,82 @@ def test_la_base_en_panne_pendant_la_recherche_repond_503(client, monkeypatch):
     assert "connection refused" not in reponse.text
 
 
+# --- La limite de questions par heure ---
+
+
+def poser(client, fois: int) -> list[int]:
+    """Pose la même question plusieurs fois, et rend les codes de réponse."""
+    return [client.post("/reponses", data={"question": QUESTION}).status_code for _ in range(fois)]
+
+
+def test_la_page_dit_la_limite_de_questions(client):
+    assert QUESTIONS_PAR_HEURE == 20
+    assert "20 questions par heure au plus." in client.get("/reponses").text
+
+
+def test_la_vingtieme_question_passe_et_la_suivante_est_refusee(client, questions_recues):
+    assert poser(client, 20) == [200] * 20
+    reponse = client.post("/reponses", data={"question": QUESTION})
+    assert reponse.status_code == 429
+    message = "Vous avez posé 20 questions en une heure. Réessayez plus tard."
+    assert f'<p class="erreur" role="alert">{message}</p>' in reponse.text
+    assert "frelon asiatique ?</textarea>" in reponse.text  # la question reste dans le champ
+    assert len(questions_recues) == 20  # la 21e n'est pas partie chez Mistral
+
+
+def test_un_autre_compte_n_est_pas_gene(client, questions_recues, monkeypatch):
+    assert poser(client, 21)[-1] == 429
+    monkeypatch.setattr(application, "lire_le_role", lambda email: (2, "utilisateur"))
+    assert poser(client, 1) == [200]
+
+
+def test_une_question_hors_limites_de_longueur_ne_compte_pas(client, questions_recues):
+    for question in ["abc", TROP_LONGUE] * 15:
+        assert client.post("/reponses", data={"question": question}).status_code == 400
+    assert poser(client, 21) == [200] * 20 + [429]
+
+
+def test_apres_une_heure_le_compte_peut_reposer(client, questions_recues, horloge):
+    assert poser(client, 20) == [200] * 20
+    horloge.avancer(minutes=59, secondes=59)
+    assert poser(client, 1) == [429]
+    horloge.avancer(secondes=1)
+    # Le refus de tout à l'heure n'a pas compté : les vingt questions sont de nouveau là.
+    assert poser(client, 21) == [200] * 20 + [429]
+
+
+def test_une_question_compte_meme_si_mistral_est_en_panne(client, monkeypatch):
+    echouer(monkeypatch, ErreurServiceIA("erreur 500"))
+    assert poser(client, 21) == [503] * 20 + [429]
+
+
+def test_les_questions_de_plus_d_une_heure_quittent_la_memoire(horloge):
+    for compte in range(100):
+        limite_de_questions.compter_une_question(compte)
+    horloge.avancer(minutes=60)
+    limite_de_questions.compter_une_question(1)
+    assert limite_de_questions.questions == [(1, horloge.heure)]
+
+
+def test_des_questions_envoyees_en_meme_temps_ne_passent_pas_a_plus_de_vingt():
+    with ThreadPoolExecutor(max_workers=50) as fils:
+        acceptees = list(fils.map(limite_de_questions.compter_une_question, [1] * 200))
+    assert sum(acceptees) == 20
+
+
+def test_l_heure_de_la_limite_est_celle_de_l_ordinateur():
+    assert limite_de_questions.maintenant().tzinfo is not None  # une heure avec son fuseau (UTC)
+
+
 # --- Le journal ---
+
+
+def test_le_journal_dit_le_refus_sans_l_email_ni_la_question(client, questions_recues, caplog):
+    poser(client, 20)
+    with caplog.at_level("WARNING", logger="application"):
+        poser(client, 1)
+    assert "Question refusée : un compte a atteint la limite par heure" in caplog.text
+    assert "frelon" not in caplog.text and "louis@exemple.fr" not in caplog.text
 
 
 def test_le_journal_n_ecrit_ni_la_question_ni_la_reponse(client, questions_recues, caplog):

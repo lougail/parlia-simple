@@ -139,4 +139,18 @@ montrer(f"POST /reponses · {QUESTION}", client.post("/reponses", data={"questio
 montrer(f"POST /reponses · {HORS_SUJET}", client.post("/reponses", data={"question": HORS_SUJET}))
 application.repondre = service_en_panne
 montrer("POST /reponses · Mistral en panne", client.post("/reponses", data={"question": QUESTION}))
+
+# La limite : dix-sept questions de plus font vingt. La suivante est refusée.
+application.repondre = fausse_reponse
+codes = [client.post("/reponses", data={"question": QUESTION}).status_code for _ in range(17)]
+print(f"\nLes 17 questions suivantes : {codes.count(200)} fois HTTP 200")
+
+
+def mistral_ne_doit_pas_etre_appele(question: str) -> Resultat:
+    """Remplace repondre() : le script s'arrête en erreur si la question refusée part quand même."""
+    raise AssertionError("repondre() a été appelée")
+
+
+application.repondre = mistral_ne_doit_pas_etre_appele
+montrer("POST /reponses · la 21e question", client.post("/reponses", data={"question": QUESTION}))
 print(f"\nstyle.css : {len(client.get('/static/style.css').content)} octets")

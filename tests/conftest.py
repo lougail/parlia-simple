@@ -8,7 +8,7 @@ from datetime import UTC, datetime, timedelta
 import pandas as pd
 import pytest
 
-from commun import blocage
+from commun import blocage, limite_de_questions
 
 
 @pytest.fixture(autouse=True)
@@ -25,6 +25,12 @@ def aucun_echec_de_connexion():
     blocage.essais.clear()
 
 
+@pytest.fixture(autouse=True)
+def aucune_question_comptee():
+    """Vide le compteur de questions avant chaque test, pour la même raison."""
+    limite_de_questions.questions.clear()
+
+
 class FausseHorloge:
     """Une heure que le test avance à la main, sans attendre."""
 
@@ -37,9 +43,10 @@ class FausseHorloge:
 
 @pytest.fixture
 def horloge(monkeypatch) -> FausseHorloge:
-    """Remplace l'heure du blocage des connexions par une fausse horloge."""
+    """Remplace l'heure des deux compteurs, connexions et questions, par une fausse horloge."""
     fausse = FausseHorloge()
     monkeypatch.setattr(blocage, "maintenant", lambda: fausse.heure)
+    monkeypatch.setattr(limite_de_questions, "maintenant", lambda: fausse.heure)
     return fausse
 
 

@@ -27,7 +27,7 @@ produites par le code (voir la dernière section).
 | En-tête | Une information envoyée avec une requête HTTP, à côté de son contenu |
 | Cookie | Une petite donnée que le navigateur garde et renvoie au site à chaque page |
 | Empreinte bcrypt | Le résultat d'un calcul à sens unique sur le mot de passe. On ne peut pas retrouver le mot de passe à partir d'elle |
-| Code de réponse | Le nombre que rend le service : 200 tout va bien, 303 aller à une autre page, 400 demande refusée, 401 non authentifié, 403 accès interdit, 404 introuvable, 422 paramètre invalide, 429 trop d'essais, 503 service indisponible |
+| Code de réponse | Le nombre que rend le service : 200 tout va bien, 303 aller à une autre page, 400 demande refusée, 401 non authentifié, 403 accès interdit, 404 introuvable, 422 paramètre invalide, 429 trop d'essais ou trop de questions, 503 service indisponible |
 | Prometheus | L'outil de surveillance qui lit les mesures des services |
 
 ## L'architecture
@@ -345,7 +345,7 @@ routes sont décrites dans le même format OpenAPI que les deux API.
 | `GET /` | oui | aucun | 200 le formulaire, trois titres à essayer et les dix dernières questions de la personne ; 303 vers `/connexion` sans cookie valable ; 503 si la base ne répond pas |
 | `POST /` | oui | formulaire `titre` (5 à 500 caractères), `texte` (10 000 au plus, facultatif) | 200 la page avec trois propositions, ou un message d'erreur ; 303 vers `/connexion` sans cookie valable ; 422 si `titre` manque ; 503 si la base ne répond pas |
 | `GET /reponses` | oui | aucun | 200 le formulaire « Interroger les réponses des ministres » et trois questions à essayer ; 303 vers `/connexion` sans cookie valable ; 503 si la base ne répond pas |
-| `POST /reponses` | oui | formulaire `question` (5 à 1 500 caractères) | 200 la page avec la réponse et ses sources, ou « Je ne sais pas » sans source ; 400 la page avec un message si la question est vide, trop courte ou trop longue ; 303 vers `/connexion` sans cookie valable ; 503 la page avec un message si le service d'IA ne répond pas, si sa clé manque ou si les vecteurs ne sont pas calculés ; 503 aussi si la base ne répond pas |
+| `POST /reponses` | oui | formulaire `question` (5 à 1 500 caractères) | 200 la page avec la réponse et ses sources, ou « Je ne sais pas » sans source ; 400 la page avec un message si la question est vide, trop courte ou trop longue ; 429 la même page avec « Vous avez posé 20 questions en une heure. Réessayez plus tard. », quand le compte en a déjà posé 20 dans l'heure ; 303 vers `/connexion` sans cookie valable ; 503 la page avec un message si le service d'IA ne répond pas, si sa clé manque ou si les vecteurs ne sont pas calculés ; 503 aussi si la base ne répond pas |
 | `GET /administration` | oui, d'un administrateur | aucun | 200 la liste des comptes (email, rôle) et le formulaire de création ; 303 vers `/connexion` sans cookie valable ; 403 la page « Accès refusé » pour un compte qui n'est pas administrateur ; 503 si la base ne répond pas |
 | `POST /administration/comptes` | oui, d'un administrateur | formulaire `email`, `mot_de_passe` (12 caractères à 72 octets), `role` (`utilisateur` ou `administrateur`) | 200 la page avec « Compte créé. » ; 400 la page avec le refus (email invalide ou déjà pris, mot de passe trop court ou trop long, rôle inconnu) ; 303 et 403 comme ci-dessus |
 | `POST /administration/comptes/{identifiant}/role` | oui, d'un administrateur | `identifiant` : le numéro du compte ; formulaire `role` | 200 la page avec « Rôle changé. » ; 303 vers `/` si l'administrateur s'est retiré son propre rôle ; 400 pour un rôle inconnu ou le dernier administrateur ; 404 si le compte n'existe pas ; 422 si le numéro n'est pas un nombre ; 303 et 403 comme ci-dessus |
@@ -355,7 +355,9 @@ routes sont décrites dans le même format OpenAPI que les deux API.
 
 **Ce qui est gardé.** Après `POST /`, seul le titre est gardé dans
 l'historique, avec le premier périmètre proposé et son score. Après
-`POST /reponses`, rien n'est gardé.
+`POST /reponses`, ni la question ni la réponse ne sont gardées. Seuls le numéro
+du compte et l'heure de la question restent dans la mémoire du service, pour la
+limite de 20 questions par heure (`commun/limite_de_questions.py`).
 
 **Un champ `role` ajouté à `POST /inscription`.** Il n'est pas lu : la
 route ne déclare que `email`, `mot_de_passe` et `confirmation`, et crée
