@@ -97,8 +97,8 @@ def test_mots_qui_ont_compte_du_plus_au_moins_influent(petit_modele):
     poids = dict(
         zip(petit_modele.named_steps["tfidf"].get_feature_names_out(), produits, strict=True)
     )
-    assert len(mots) == 5  # le document a plus de cinq mots qui comptent
-    assert [poids[mot] for mot in mots] == sorted(poids.values(), reverse=True)[:5]
+    assert len(mots) == 3  # le document a plus de trois mots qui comptent
+    assert [poids[mot] for mot in mots] == sorted(poids.values(), reverse=True)[:3]
 
 
 def test_mots_qui_ont_compte_ecarte_un_mot_qui_fait_baisser(petit_modele):
@@ -119,6 +119,16 @@ def test_predire_rend_les_mots_avec_ou_sans_texte(petit_modele):
     question = {"titre": "Le train", "texte": "La gare."}
     premier = client.post("/predire", json=question, headers=entete()).json()["propositions"][0]
     assert set(premier["mots"]) == {"train", "gare"}  # le texte apporte ses mots
+
+
+def test_predire_rend_trois_mots_au_plus_pour_chaque_proposition(petit_modele):
+    question = {"titre": "fermeture de la ligne de train et du musée, travaux sur la route"}
+    reponse = client.post("/predire", json=question, headers=entete())
+    propositions = reponse.json()["propositions"]
+    assert len(propositions) == 3
+    for proposition in propositions:
+        assert len(proposition["mots"]) <= 3
+        assert all(isinstance(mot, str) for mot in proposition["mots"])
 
 
 def test_predire_sans_aucun_mot_connu_rend_des_listes_vides(petit_modele):

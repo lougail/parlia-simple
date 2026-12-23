@@ -222,7 +222,7 @@ et 14, avec leurs sorties gardées.
 
 **L'API du modèle** (`api_modele.py`) : `POST /predire` reçoit un titre, et un
 texte facultatif. Elle rend trois ministères, avec pour chacun les mots de la
-question qui ont le plus compté, cinq au plus. Elle demande un jeton.
+question qui ont le plus compté, trois au plus. Elle demande un jeton.
 
 **Le prototype** (`prototype_streamlit.py`) : une page pour essayer le modèle,
 écrite en Python avec Streamlit, sans HTML. Il appelle l'API du modèle.

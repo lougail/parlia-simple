@@ -283,7 +283,7 @@ les plus probables, avec les mots de la question qui ont compté pour chacun.
 trois propositions, de la plus probable à la moins probable. Le score est
 une probabilité entre 0 et 1, arrondie à trois chiffres.
 
-**Les mots qui ont compté.** `mots` donne cinq mots au plus, du plus influent
+**Les mots qui ont compté.** `mots` donne trois mots au plus, du plus influent
 au moins influent. Le poids d'un mot pour un périmètre se calcule en
 multipliant deux nombres :
 
@@ -294,7 +294,7 @@ multipliant deux nombres :
 
 Seuls les mots qui font monter le périmètre sont gardés (un produit positif).
 Le modèle lit les mots seuls et les paires de mots : `mots` peut donc contenir
-« de classes ». La liste est vide si aucun mot de la question ne fait monter
+« les écoles ». La liste est vide si aucun mot de la question ne fait monter
 le périmètre, par exemple quand le modèle n'en connaît aucun. Le calcul est
 dans `mots_qui_ont_compte` (`bloc2_modele/api_modele.py`).
 
@@ -314,7 +314,7 @@ curl -s -X POST http://localhost:8001/predire -H "Authorization: Bearer <jeton>"
 ```
 
 ```json
-{"propositions":[{"perimetre":"Éducation nationale","score":0.607,"mots":["classes","écoles","les écoles","de classes","fermeture"]},{"perimetre":"Intérieur","score":0.044,"mots":["écoles","dans les","dans"]},{"perimetre":"Territoires et décentralisation","score":0.039,"mots":["rurales","dans les"]}]}
+{"propositions":[{"perimetre":"Éducation nationale","score":0.607,"mots":["classes","écoles","les écoles"]},{"perimetre":"Intérieur","score":0.044,"mots":["écoles","dans les","dans"]},{"perimetre":"Territoires et décentralisation","score":0.039,"mots":["rurales","dans les"]}]}
 ```
 
 L'essai complet, avec trois autres questions, est dans

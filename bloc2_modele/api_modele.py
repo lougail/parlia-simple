@@ -34,7 +34,7 @@ configurer_le_journal()
 log = logging.getLogger("api_modele")
 
 CHEMIN_MODELE = Path(os.environ.get("CHEMIN_MODELE", "modele/modele.joblib"))
-NOMBRE_DE_MOTS = 5  # au plus, pour chaque ministère proposé
+NOMBRE_DE_MOTS = 3  # au plus, pour chaque ministère proposé
 
 # Le modèle est chargé une fois, au démarrage. S'il n'existe pas encore, l'API
 # démarre quand même, et /predire répond 503. Après un nouvel entraînement, il
@@ -98,7 +98,7 @@ class Reponse(BaseModel):
 
 
 def mots_qui_ont_compte(modele: Pipeline, document: str, position: int) -> list[str]:
-    """Rend les mots du document qui ont le plus fait monter un périmètre, cinq au plus.
+    """Rend les mots du document qui ont le plus fait monter un périmètre, trois au plus.
 
     position : la place du périmètre dans modele.classes_, et sa ligne dans coef_.
     Le poids d'un mot = sa note TF-IDF dans ce document x le coefficient que la
