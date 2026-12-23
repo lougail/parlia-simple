@@ -28,10 +28,11 @@ quel moyen.
 
 ## Le diagramme
 
-Ce diagramme suit une question, de sa source à l'écran. Il ne montre pas le
-service d'IA du marché : l'envoi d'un titre et d'un texte à Mistral, et la
-table `proposition_service_ia`, sont décrits dans `docs/service-ia.md` et au
-traitement 7 de `docs/rgpd.md`.
+Ce diagramme suit une question, de sa source à l'écran. Du service d'IA du
+marché, il montre ce que fait la page « Interroger les réponses ». Il ne montre
+pas les commandes lancées à part : la proposition d'un périmètre, avec sa table
+`proposition_service_ia`, et le calcul des vecteurs. Elles sont décrites dans
+`docs/service-ia.md` et aux traitements 7 et 7 ter de `docs/rgpd.md`.
 
 ```mermaid
 flowchart TB
@@ -44,7 +45,7 @@ flowchart TB
     subgraph bloc1["Bloc 1 · Les données"]
         collecte["collecte.py"]
         collecte_senat["collecte_base_senat.py"]
-        base[("PostgreSQL<br>ministere, question")]
+        base[("PostgreSQL<br>ministere, question,<br>reponse, embedding_question")]
         api_donnees["API de données"]
     end
 
@@ -64,6 +65,7 @@ flowchart TB
 
     personne["Collaborateur du sénateur<br>navigateur"]
     client["Programme client"]
+    mistral["Service d'IA de Mistral<br>point d'accès européen"]
 
     datagouv -->|"1 · adresse du fichier, JSON"| collecte
     csv -->|"2 · questions, CSV"| collecte
@@ -85,6 +87,9 @@ flowchart TB
     api_modele -->|"15 · mesures, /metrics"| prometheus
     appli -->|"15 · mesures, /metrics"| prometheus
     prometheus -->|"16 · séries et alertes, PromQL"| grafana
+    base -->|"17 · vecteurs, questions et réponses, SQL"| appli
+    appli -->|"18 · question tapée et extraits, JSON + clé"| mistral
+    mistral -->|"18 · vecteur, puis réponse, JSON"| appli
 ```
 
 Le diagramme se lit de haut en bas. Les cylindres sont des tables de la base.
@@ -136,7 +141,8 @@ questions. De l'autre, celles de l'application.
     crée son compte, une seule fois, sur la page « Créer un compte » : son
     email et son mot de passe, tapé deux fois. Puis il se connecte avec son
     email et son mot de passe. Puis il écrit le titre
-    d'une question, et son texte s'il l'a. Format : formulaires HTML.
+    d'une question, et son texte s'il l'a. Sur la page « Interroger les
+    réponses », il écrit une question libre. Format : formulaires HTML.
 11. **L'application vers ses tables.** À l'inscription, l'application range
     dans `utilisateur` l'email, l'empreinte bcrypt du mot de passe et le rôle
     `utilisateur`, toujours celui-là. À la connexion, elle vérifie le compte dans
@@ -152,7 +158,8 @@ questions. De l'autre, celles de l'application.
     périmètres avec leur score et les mots de la question qui ont compté.
     Format : JSON.
 13. **L'application vers la personne.** La page affiche les trois
-    propositions et les dix dernières questions de la personne. Format : HTML.
+    propositions et les dix dernières questions de la personne. La page
+    « Interroger les réponses » affiche la réponse et ses sources. Format : HTML.
 14. **Le prototype vers l'API du modèle.** Le prototype Streamlit, pour
     l'équipe, envoie un titre et un texte de la même façon.
 15. **Les trois services vers Prometheus.** Toutes les 15 secondes,
@@ -163,6 +170,15 @@ questions. De l'autre, celles de l'application.
 16. **Prometheus vers Grafana.** Grafana demande les séries à Prometheus, en
     PromQL. Il les affiche dans le tableau de bord « ParlIA · surveillance ».
     Prometheus vérifie aussi les quatre alertes.
+17. **La base vers l'application, pour répondre à une question.** L'application
+    lit le vecteur de chaque question qui a une réponse, dans
+    `embedding_question`. Puis elle lit les cinq questions les plus proches au
+    plus, avec leur réponse, dans `question` et `reponse`.
+18. **L'application et le service d'IA de Mistral.** L'application envoie la
+    question tapée, pour recevoir son vecteur. Si des questions sont assez
+    proches, elle envoie de nouveau la question, avec un extrait de chacune et
+    de sa réponse. Elle reçoit un texte. La clé `MISTRAL_API_KEY` part dans
+    l'en-tête. Rien n'est gardé dans la base. Format : JSON.
 
 ## Les données personnelles dans ces flux
 
@@ -172,6 +188,7 @@ questions. De l'autre, celles de l'application.
 | 3 à 5, 9 | Le nom de l'auteur, au début du texte | Gardé en base tel que publié ; rendu tel quel par l'API de données, avec une question demandée seule ; retiré avant le modèle |
 | 10 et 11 | L'email, le mot de passe, le titre | Email gardé ; mot de passe haché ; titre gardé 12 mois |
 | 12 | Le titre et le texte | Envoyés à l'API du modèle, jamais écrits dans un journal |
+| 18 | La question tapée, si la personne y écrit quelque chose sur elle ; les personnes citées dans les extraits | Envoyés à Mistral, dans l'Union européenne et l'AELE ; ParlIA ne garde ni la question ni la réponse (`docs/rgpd.md`, traitement 7 bis) |
 
 Le registre complet et les procédures de tri sont dans `docs/rgpd.md`.
 

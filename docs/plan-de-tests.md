@@ -71,6 +71,7 @@ si `DATABASE_URL` est donnée. Sans elle, pytest les saute.
 | `tests/test_remaniement.py` | L'incident du remaniement | Un ministère inconnu signalé, la mesure pour Prometheus, l'alerte | Simulé | 8 |
 | `tests/test_embeddings.py` | Les vecteurs du service d'IA | La demande de vecteurs à Mistral, ses erreurs, et la commande qui calcule les vecteurs manquants par lots | Simulé : `requests.post` et la base sont remplacés, la clé est une valeur d'essai | 25 |
 | `tests/test_repondre.py` | La commande `repondre` | La recherche des questions proches, le seuil, la réponse « je ne sais pas », le message envoyé, les sources citées, les erreurs | Simulé : la recherche en base et `requests.post` sont remplacés | 33 |
+| `tests/test_reponses.py` | La page « Interroger les réponses » | Non connecté en GET et en POST (303), les deux rôles, la page vide et ses exemples, la réponse et ses sources (avec et sans adresse, avec et sans dates), « je ne sais pas », les longueurs refusées (400), le service d'IA en panne, sans clé ou sans vecteurs (503), la base en panne, le HTML échappé, le journal sans la question ni la réponse | Simulé : la base et `repondre()` sont remplacées | 26 |
 | `tests/test_repondre_base.py` | Les vecteurs et la recherche sur une vraie base | Un vecteur rangé une seule fois par question, recalculé quand le modèle change, la recherche de la question de même sens, un vecteur abîmé ignoré | Intégration : les vecteurs sont inventés, la base est vraie | 5 |
 | `tests/test_securite.py` | Les jetons JWT | Création, lecture, refus (expiré, abîmé, autre secret, autre audience, champ manquant), `/token` et son blocage après cinq échecs | Unitaire et simulé | 23 |
 | `tests/test_service_ia.py` | Le service d'IA : sa configuration et son client | Les réglages, le message envoyé, la réponse lue, les erreurs du service | Simulé : `requests.post` est remplacé, la clé est une valeur d'essai | 57 |
@@ -280,6 +281,8 @@ un passage plus ancien.
 | `POST /inscription` | dans `test_inscription.py` : compte créé (303 vers `/connexion?compte=cree`), champ `role` forgé, sept refus (400), email déjà pris (400, message général), email gardé et échappé, déjà connecté (303), base en panne (503), le journal, le frein (429) ; sur une vraie base, `test_comptes_base.py` |
 | `GET /` | sans cookie, cookie abîmé, jeton des API, compte supprimé entre-temps : retour à la connexion ; connecté, avec et sans historique ; le lien « Administration » pour un administrateur seulement (`test_administration.py`) |
 | `POST /` | question posée, avec le texte, les mots qui ont compté, titre trop court, texte trop long, retour à la ligne, sans connexion, API du modèle en panne ou en 503 |
+| `GET /reponses` | dans `test_reponses.py` : sans connexion (303), les deux rôles, le formulaire et ses limites, le lien actif du menu, la phrase sur l'envoi à Mistral, les trois exemples |
+| `POST /reponses` | dans `test_reponses.py` : sans connexion (303), réponse et sources, « je ne sais pas », question vide, trop courte, trop longue ou absente (400), service d'IA en panne, sans clé ou sans vecteurs (503), base en panne (503), HTML échappé, le journal |
 | `GET /administration` | dans `test_administration.py` : sans connexion (303), utilisateur (403, et la ligne du journal), administrateur (200, le tableau et les labels), le rôle relu à chaque requête, compte supprimé entre-temps ; base en panne (503), pour cette route et les trois suivantes |
 | `POST /administration/comptes` | sans connexion (303), utilisateur (403), compte créé, email déjà pris, mot de passe trop court, rôle inconnu (400) ; sur une vraie base, `test_comptes_base.py` |
 | `POST /administration/comptes/{identifiant}/role` | sans connexion (303), utilisateur (403), rôle changé, compte introuvable (404), dernier administrateur et rôle inconnu (400), l'administrateur qui se retire son rôle (303 vers `/`) |
@@ -313,6 +316,8 @@ modèle sur la pile lancée, est montré dans `docs/executions/2026-12-08-owasp.
 - la connexion, le cookie et la déconnexion : `test_application.py` ;
 - les deux rôles et la page d'administration : `test_administration.py` ;
 - la page « Créer un compte » et son frein : `test_inscription.py` ;
+- la page « Interroger les réponses », fermée sans connexion :
+  `test_reponses.py` ;
 - les garde-fous des comptes (dernier administrateur, email en double,
   colonne `role` ajoutée sans rien effacer) sur une vraie base :
   `test_comptes_base.py` ;

@@ -6,6 +6,9 @@ Un collaborateur de sénateur écrit le titre d'une question, et son texte s'il
 l'a. L'application propose les trois ministères les plus probables, chacun avec
 un score. La décision reste à la personne.
 
+Une deuxième page répond à une question libre à partir des réponses déjà
+publiées des ministres, et montre ses sources.
+
 Les données sont publiques : ce sont les questions publiées par le Sénat
 depuis 2017, sous Licence Ouverte. Le modèle apprend sur les questions écrites.
 
@@ -73,7 +76,7 @@ sont dans `docs/executions/`, datées.
 |---|---|
 | [La surveillance](docs/surveillance.md) | Les mesures, leurs seuils, les alertes, les journaux, l'installation |
 | [L'intégration et la livraison continues](docs/ci-cd.md) | La chaîne qui vérifie chaque changement et publie l'image |
-| [Les maquettes des écrans](docs/maquettes/) | Les six écrans dessinés, les couleurs, les polices et les tailles |
+| [Les maquettes des écrans](docs/maquettes/) | Les sept écrans dessinés, les couleurs, les polices et les tailles |
 | [L'écoconception](docs/ecoconception.md) | Le poids des pages mesuré, les choix sobres, ce qui pourrait être mieux |
 | [L'incident du remaniement](docs/incidents/2026-12-remaniement.md) | Un incident reproduit, diagnostiqué et corrigé (ticket #4) |
 
@@ -243,6 +246,9 @@ Après chaque nouvelle collecte, la première commande se relance : elle ne
 calcule que les questions qui n'ont pas encore de vecteur. Rien ne le fait
 tout seul. Sans cela, `repondre` ne voit pas les réponses arrivées depuis.
 
+La même réponse s'obtient dans l'application, sur la page « Interroger les
+réponses ».
+
 Sa clé est `MISTRAL_API_KEY`. Tout est dans `docs/service-ia.md`.
 
 ## Bloc 3 · L'application
@@ -253,6 +259,14 @@ barre pour son score et, dessous, les mots de la question qui ont le plus
 compté. On voit aussi son historique, qui ne garde que le
 titre : un clic sur un titre repose la question, sans son texte. Tant
 qu'aucune proposition n'est affichée, la page propose trois titres à essayer.
+
+**Interroger les réponses** (`/reponses`) : le deuxième lien du menu. On tape une
+question, et la page affiche une réponse tirée des réponses publiées des
+ministres, puis ses sources. Si rien d'assez proche n'a été publié, elle dit
+qu'elle ne sait pas. La question part chez Mistral AI, et rien n'est gardé.
+Cette page a besoin de la clé `MISTRAL_API_KEY` et des vecteurs (plus haut,
+« Le service d'IA du marché »). Sans eux, elle affiche un message, et le reste
+de l'application marche.
 
 - Une personne crée elle-même son compte sur la page « Créer un compte »
   (`/inscription`), avec le lien de la page de connexion. Ce compte a
@@ -281,8 +295,8 @@ qu'aucune proposition n'est affichée, la page propose trois titres à essayer.
 - **Grafana** les affiche dans le tableau de bord « ParlIA · surveillance » ;
 - chaque service écrit son **journal** (`logging`, même format partout, défini
   dans `commun/journal.py`). Il note le démarrage, une base injoignable, une
-  prédiction, un jeton ou une connexion refusés, une inscription réussie ou
-  refusée, un identifiant bloqué. Il ne
+  prédiction, un appel au service d'IA, un jeton ou une connexion refusés, une
+  inscription réussie ou refusée, un identifiant bloqué. Il ne
   note jamais le titre d'une question, un e-mail ni un mot de passe.
 
 Chaque mesure, son seuil et son alerte, l'installation et l'usage :
@@ -330,6 +344,11 @@ GRAFANA_MOT_DE_PASSE=change-moi-encore
 COOKIE_SECURISE=0
 MISTRAL_API_KEY=
 ```
+
+`MISTRAL_API_KEY` peut rester vide : seuls la page « Interroger les réponses »
+et les commandes de `bloc2_service_ia/` en ont besoin. Pour créer la clé :
+`docs/service-ia.md`. Après l'avoir ajoutée, relancer l'application avec
+`docker compose up -d application`.
 
 Pour tirer un secret au hasard :
 
@@ -492,7 +511,8 @@ http://localhost:18002 et Grafana sur http://localhost:13000.
 
 La machine s'éteint seule chaque soir à 23 heures. Après un arrêt, les
 services se relancent avec `docker compose up -d`. La préproduction n'a ni clé
-Mistral ni vecteurs : la commande `repondre` n'y tourne pas.
+Mistral ni vecteurs : la commande `repondre` n'y tourne pas, et la page
+« Interroger les réponses » y affiche un message.
 
 L'installation, avec ses sorties :
 `docs/executions/2026-12-11-preproduction-azure.md`.
@@ -554,5 +574,8 @@ le code du modèle ou `perimetres.csv` change. Le détail :
 - L'application n'envoie aucun email. Elle ne vérifie donc pas que la
   personne qui crée un compte possède l'adresse qu'elle tape. Un
   administrateur peut supprimer un compte créé avec l'adresse d'un autre.
+- Rien ne limite le nombre de questions qu'un compte envoie sur la page
+  « Interroger les réponses », donc leur coût chez Mistral. Un plafond de
+  dépense se règle dans la console de Mistral.
 - Après un nouvel entraînement, l'API du modèle doit être redémarrée :
   `docker compose restart api-modele`.

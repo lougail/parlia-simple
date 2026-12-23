@@ -153,7 +153,8 @@ seulement la décision et sa date.
 **La réponse est une table à part, pas une colonne de QUESTION.** Un tiers
 des questions n'a pas encore de réponse, et une réponse a sa propre date. La
 table `question` reste ainsi celle que lisent l'API de données et le modèle,
-et la table `reponse` ne sert qu'à la commande `repondre`.
+et la table `reponse` ne sert qu'à répondre à une question (`repondre.py`),
+depuis la commande ou depuis la page « Interroger les réponses ».
 
 **Le vecteur d'une question n'est pas une entité.** La table
 `embedding_question` est un rangement technique : elle garde, pour chaque
