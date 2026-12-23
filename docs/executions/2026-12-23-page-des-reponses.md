@@ -419,7 +419,7 @@ Sénat :
 Quatre sources sur cinq parlent de maternités, comme à l'essai du 11 décembre. La
 cinquième, « Fermeture de classes dans la ruralité », est hors sujet.
 
-**La même question, une demi-heure plus tôt.** Je l'avais déjà posée avant l'ajout
+**La même question, plus tôt le même jour.** Je l'avais déjà posée avant l'ajout
 des liens. La page avait montré les cinq mêmes sources, mais une réponse rédigée
 autrement. Le texte varie donc d'un appel à l'autre ; les sources, elles, n'ont pas
 changé.
