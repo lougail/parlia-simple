@@ -13,6 +13,7 @@ Deux pages pour toute personne connectée. L'accueil (/) propose trois ministèr
 pour une question écrite. « Interroger les réponses » (/reponses) répond à une
 question à partir des réponses publiées des ministres, avec ses sources : elle
 appelle le service d'IA de Mistral (bloc2_service_ia/repondre.py) et ne garde rien.
+Un compte y pose 20 questions par heure au plus (commun/limite_de_questions.py).
 
 Après cinq mots de passe faux d'affilée pour un même email, depuis une même
 adresse, la connexion est refusée pendant 15 minutes (commun/blocage.py).
@@ -26,9 +27,10 @@ Le rôle est lu dans la base à chaque requête, pas dans le jeton : un rôle
 changé ou un compte supprimé compte dès la requête suivante.
 
 Le journal dit quand l'application démarre, quand une connexion est refusée,
-quand une inscription réussit ou est refusée, quand l'administration est
-refusée à un compte, quand l'API du modèle ou le service d'IA est en erreur, et
-quand la base ne répond pas. Jamais l'email de la personne, ni son texte, ni son mot de passe.
+quand une inscription réussit ou est refusée, quand un compte a posé trop de
+questions, quand l'administration est refusée à un compte, quand l'API du modèle
+ou le service d'IA est en erreur, et quand la base ne répond pas. Jamais l'email
+de la personne, ni son texte, ni son mot de passe.
 """
 
 import logging
@@ -63,6 +65,7 @@ from commun.base_de_donnees import connexion
 from commun.blocage import compter_un_essai, noter_un_echec, noter_un_succes
 from commun.client_api_modele import proposer_des_ministeres
 from commun.journal import configurer_le_journal
+from commun.limite_de_questions import QUESTIONS_PAR_HEURE, compter_une_question
 from commun.securite import creer_jeton, lire_jeton
 
 configurer_le_journal()
@@ -401,6 +404,7 @@ def page_des_reponses(
         "exemples": EXEMPLES_DE_QUESTIONS,
         "longueur_min": LONGUEUR_MIN_DE_LA_QUESTION,
         "longueur_max": LONGUEUR_MAX_DE_LA_QUESTION,
+        "questions_par_heure": QUESTIONS_PAR_HEURE,
     }
     return pages.TemplateResponse(request, "reponses.html", contexte, status_code=status_code)
 
@@ -420,6 +424,7 @@ def reponses(request: Request):
     response_class=HTMLResponse,
     responses={
         400: {"description": "Question vide, trop courte ou trop longue"},
+        429: {"description": "Trop de questions posées par ce compte en une heure"},
         503: {"description": "Service d'IA indisponible, ou vecteurs pas encore calculés"},
     },
 )
@@ -427,12 +432,13 @@ def interroger_les_reponses(request: Request, question: str = Form("")):
     """Cherche une réponse dans les réponses publiées des ministres, et l'affiche avec ses sources.
 
     La question part chez Mistral. Ni elle ni la réponse ne sont gardées, et le
-    journal ne les écrit pas.
+    journal ne les écrit pas. Au-delà de 20 questions en une heure pour un même
+    compte, la réponse est 429 et rien ne part chez Mistral.
     """
     compte = compte_connecte(request)
     if compte is None:
         return RedirectResponse("/connexion", status_code=303)
-    _, email, role = compte
+    identifiant, email, role = compte
 
     # Le navigateur envoie chaque retour à la ligne en deux caractères (\r\n) : on n'en garde qu'un.
     question = question.replace("\r\n", "\n").strip()
@@ -442,6 +448,12 @@ def interroger_les_reponses(request: Request, question: str = Form("")):
         erreur = (
             f"La question doit faire entre {LONGUEUR_MIN_DE_LA_QUESTION} "
             f"et {LONGUEUR_MAX_DE_LA_QUESTION} caractères."
+        )
+    elif not compter_une_question(identifiant):
+        log.warning("Question refusée : un compte a atteint la limite par heure")
+        code = 429
+        erreur = (
+            f"Vous avez posé {QUESTIONS_PAR_HEURE} questions en une heure. Réessayez plus tard."
         )
     else:
         try:

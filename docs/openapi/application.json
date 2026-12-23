@@ -282,7 +282,7 @@
       },
       "post": {
         "summary": "Interroger Les Reponses",
-        "description": "Cherche une réponse dans les réponses publiées des ministres, et l'affiche avec ses sources.\n\nLa question part chez Mistral. Ni elle ni la réponse ne sont gardées, et le\njournal ne les écrit pas.",
+        "description": "Cherche une réponse dans les réponses publiées des ministres, et l'affiche avec ses sources.\n\nLa question part chez Mistral. Ni elle ni la réponse ne sont gardées, et le\njournal ne les écrit pas. Au-delà de 20 questions en une heure pour un même\ncompte, la réponse est 429 et rien ne part chez Mistral.",
         "operationId": "interroger_les_reponses_reponses_post",
         "requestBody": {
           "content": {
@@ -306,6 +306,9 @@
           },
           "400": {
             "description": "Question vide, trop courte ou trop longue"
+          },
+          "429": {
+            "description": "Trop de questions posées par ce compte en une heure"
           },
           "503": {
             "description": "Service d'IA indisponible, ou vecteurs pas encore calculés"

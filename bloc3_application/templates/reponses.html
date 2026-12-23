@@ -14,7 +14,8 @@
     <label for="question">Votre question</label>
     <textarea id="question" name="question" rows="4" minlength="{{ longueur_min }}" maxlength="{{ longueur_max }}" required
               aria-describedby="aide-question aide-envoi">{{ question }}</textarea>
-    <p id="aide-question" class="aide">Entre {{ longueur_min }} et {{ longueur_max }} caractères. La réponse prend quelques secondes.</p>
+    <p id="aide-question" class="aide">Entre {{ longueur_min }} et {{ longueur_max }} caractères. La réponse prend quelques secondes.
+      {{ questions_par_heure }} questions par heure au plus.</p>
     <p id="aide-envoi" class="aide">Votre question est envoyée à Mistral AI, qui la traite dans l'Union
       européenne et l'AELE (Association européenne de libre-échange) : n'y écrivez aucune donnée personnelle.</p>
     <button type="submit">Chercher une réponse</button>
