@@ -130,7 +130,12 @@ def test_chaque_exemple_est_un_formulaire_qui_pose_la_question(client, questions
     assert len(application.EXEMPLES_DE_QUESTIONS) == 3
     for exemple in application.EXEMPLES_DE_QUESTIONS:
         neutralise = exemple.replace("'", "&#39;")
-        assert f'<input type="hidden" name="question" value="{neutralise}">' in page
+        formulaire = (
+            '<form method="post" action="/reponses">\n'
+            f'            <input type="hidden" name="question" value="{neutralise}">\n'
+            f'            <button type="submit" class="comme-un-lien">{neutralise}</button>'
+        )
+        assert formulaire in page
         assert client.post("/reponses", data={"question": exemple}).status_code == 200
     assert questions_recues == list(application.EXEMPLES_DE_QUESTIONS)
 
