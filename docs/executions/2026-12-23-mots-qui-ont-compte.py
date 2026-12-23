@@ -1,4 +1,4 @@
-"""Essai du 23 décembre 2026 : cinq questions au vrai modèle, puis la page de l'application.
+"""Essai du 23 décembre 2026 : six questions au vrai modèle, puis la page de l'application.
 
 Sans serveur ni base : l'application et l'API du modèle tournent dans ce programme.
 Lancement :  PYTHONPATH=. uv run python docs/executions/2026-12-23-mots-qui-ont-compte.py
@@ -36,6 +36,7 @@ QUESTIONS = [
     ("Fermeture de classes dans les écoles rurales", None),
     ("Désertification médicale dans les territoires ruraux", None),
     ("Lutte contre la prolifération du frelon asiatique", FRELON),
+    ("Lutte contre la prolifération du frelon asiatique", None),
     ("Xyzzy qwertz", None),
 ]
 
