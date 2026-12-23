@@ -1,7 +1,7 @@
 # Essai du 23 décembre 2026 · Les mots qui ont le plus compté
 
 Pour chaque ministère proposé, l'API du modèle rend maintenant les mots de la
-question qui ont le plus compté, cinq au plus. L'application les affiche sous
+question qui ont le plus compté, trois au plus. L'application les affiche sous
 le ministère. Le document qui explique le calcul : `docs/api.md`.
 
 ## 1. Cinq essais sur le vrai modèle
@@ -14,24 +14,24 @@ le client de test de FastAPI, sans réseau. Le journal des services est écarté
 ```
 $ PYTHONPATH=. uv run python docs/executions/2026-12-23-mots-qui-ont-compte.py 2>/dev/null
 Fermeture de classes dans les écoles rurales (avec son texte)
-  {"perimetre": "Éducation nationale", "score": 0.852, "mots": ["classes", "élèves", "scolaire", "de classes", "des élèves"]}
-  {"perimetre": "Territoires et décentralisation", "score": 0.018, "mots": ["communes", "maires", "rurales", "les maires", "communes rurales"]}
-  {"perimetre": "Transports", "score": 0.016, "mots": ["transport", "de transport", "fermeture", "la", "temps de"]}
+  {"perimetre": "Éducation nationale", "score": 0.852, "mots": ["classes", "élèves", "scolaire"]}
+  {"perimetre": "Territoires et décentralisation", "score": 0.018, "mots": ["communes", "maires", "rurales"]}
+  {"perimetre": "Transports", "score": 0.016, "mots": ["transport", "de transport", "fermeture"]}
 
 Fermeture de classes dans les écoles rurales (titre seul)
-  {"perimetre": "Éducation nationale", "score": 0.607, "mots": ["classes", "écoles", "les écoles", "de classes", "fermeture"]}
+  {"perimetre": "Éducation nationale", "score": 0.607, "mots": ["classes", "écoles", "les écoles"]}
   {"perimetre": "Intérieur", "score": 0.044, "mots": ["écoles", "dans les", "dans"]}
   {"perimetre": "Territoires et décentralisation", "score": 0.039, "mots": ["rurales", "dans les"]}
 
 Désertification médicale dans les territoires ruraux (titre seul)
-  {"perimetre": "Territoires et décentralisation", "score": 0.284, "mots": ["ruraux", "territoires", "territoires ruraux", "les territoires", "dans les"]}
-  {"perimetre": "Santé, familles et autonomie", "score": 0.124, "mots": ["médicale", "désertification médicale", "désertification", "médicale dans", "dans les"]}
-  {"perimetre": "Intérieur", "score": 0.085, "mots": ["dans les", "ruraux", "territoires ruraux", "médicale dans", "dans"]}
+  {"perimetre": "Territoires et décentralisation", "score": 0.284, "mots": ["ruraux", "territoires", "territoires ruraux"]}
+  {"perimetre": "Santé, familles et autonomie", "score": 0.124, "mots": ["médicale", "désertification médicale", "désertification"]}
+  {"perimetre": "Intérieur", "score": 0.085, "mots": ["dans les", "ruraux", "territoires ruraux"]}
 
 Lutte contre la prolifération du frelon asiatique (avec son texte)
-  {"perimetre": "Transition écologique", "score": 0.507, "mots": ["frelon", "frelon asiatique", "asiatique", "destruction", "prolifération"]}
-  {"perimetre": "Agriculture et alimentation", "score": 0.069, "mots": ["apiculteurs", "aides", "frelon", "les apiculteurs", "asiatique"]}
-  {"perimetre": "Territoires et décentralisation", "score": 0.059, "mots": ["communes", "les communes", "nids", "détruit", "quelles aides"]}
+  {"perimetre": "Transition écologique", "score": 0.507, "mots": ["frelon", "frelon asiatique", "asiatique"]}
+  {"perimetre": "Agriculture et alimentation", "score": 0.069, "mots": ["apiculteurs", "aides", "frelon"]}
+  {"perimetre": "Territoires et décentralisation", "score": 0.059, "mots": ["communes", "les communes", "nids"]}
 
 Xyzzy qwertz (titre seul)
   {"perimetre": "Intérieur", "score": 0.115, "mots": []}
@@ -44,14 +44,13 @@ Xyzzy qwertz (titre seul)
 - Pour la question des écoles, les mots de l'Éducation nationale parlent bien
   d'école : « classes », « élèves », « scolaire ». Ceux des Transports
   viennent de la phrase sur les temps de transport.
-- « de classes » ou « des élèves » sont des paires de mots : le modèle lit les
+- « de transport » ou « les écoles » sont des paires de mots : le modèle lit les
   mots seuls et les paires.
-- Des mots très courants apparaissent parfois, comme « la » ou « dans les »,
-  surtout pour un ministère au score bas. Leur note TF-IDF est faible, mais
-  leur coefficient pour ce ministère est plus fort que celui de la plupart des
-  autres mots de la question. Pour les Transports, « la » a une note de 0,062
-  et un coefficient de 0,60 ; « fermeture de » a une note de 0,215, mais un
-  coefficient de 0,11. Je montre ces mots tels quels.
+- Des mots très courants apparaissent parfois, comme « dans les », pour un
+  ministère au score bas. Avec le titre seul sur les écoles, trois termes
+  seulement font monter l'Intérieur : « écoles », « dans les » et « dans ».
+  Les autres termes connus du modèle le font baisser. Je montre ces mots tels
+  quels.
 - Quand le modèle ne connaît aucun mot, les listes sont vides. Il donne
   quand même trois ministères, avec un score bas.
 
@@ -68,7 +67,7 @@ base, sont remplacés par des valeurs d'essai.
           <span class="perimetre">Éducation nationale</span>
           <span class="score">85 %</span>
           <meter min="0" max="100" value="85" aria-hidden="true"></meter>
-          <p class="aide">Les mots qui ont le plus compté : classes, élèves, scolaire, de classes, des élèves</p>
+          <p class="aide">Les mots qui ont le plus compté : classes, élèves, scolaire</p>
         </li>
 ```
 
@@ -79,20 +78,21 @@ Quand la liste est vide, le paragraphe n'existe pas
 
 ## 3. Les tests
 
-Avec une base jetable postgres:18-alpine, sur le port 5547 :
+Avec la base jetable de GitHub (postgres:18-alpine), dans le lancement
+51304523453 de la chaîne :
 
 ```
-$ DATABASE_URL=postgresql://parlia:parlia@localhost:5547/parlia uv run pytest --cov --cov-fail-under=80 -q
+$ uv run pytest --cov --cov-fail-under=80
 TOTAL                                          1573     28    98%
 Required test coverage of 80% reached. Total coverage: 98.22%
-543 passed, 2 warnings in 30.49s
+======================= 544 passed, 2 warnings in 29.97s =======================
 ```
 
-Sans base :
+Sans base, sur mon poste :
 
 ```
 $ uv run pytest -q
-503 passed, 40 skipped, 2 warnings in 22.84s
+504 passed, 40 skipped, 2 warnings in 19.86s
 ```
 
 ## Ce que l'essai ne couvre pas

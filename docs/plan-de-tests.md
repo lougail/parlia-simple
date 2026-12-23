@@ -5,10 +5,10 @@ ce qu'il vise, ce qu'il couvre et comment il s'y prend. Elle dit ensuite
 comment installer l'environnement de test, lancer les tests, calculer la
 couverture, et lire le résultat d'un passage.
 
-Le dernier passage complet date du 23 décembre 2026 : 543 tests réussis,
+Le dernier passage complet date du 23 décembre 2026 : 544 tests réussis,
 aucun échec, 98 % du code couvert
 (`docs/executions/2026-12-23-mots-qui-ont-compte.md`, partie 3). Sans
-base, 503 tests réussissent et les 40 tests d'intégration sont écartés.
+base, 504 tests réussissent et les 40 tests d'intégration sont écartés.
 
 ## Les mots utilisés dans cette page
 
@@ -65,7 +65,7 @@ si `DATABASE_URL` est donnée. Sans elle, pytest les saute.
 | `tests/test_inscription.py` | La page « Créer un compte » | Le formulaire (labels, `autocomplete`, aides, aucun champ de rôle, les liens), la phrase sur les données gardées ; la création d'un `utilisateur`, même avec un champ `role` forgé ; les refus (formulaire vide ou incomplet, mots de passe différents, trop court, trop long, email invalide, caractère nul, email déjà pris avec un message général) en 400, l'email gardé, jamais le mot de passe ; la personne déjà connectée ; la base en panne (503) ; le journal sans email ; le frein de cinq envois (429), à part du compteur de la connexion | Simulé : la base est remplacée | 30 |
 | `tests/test_mettre_a_jour_base_senat.py` | La mise à jour de la base du Sénat | Téléchargement (réseau en panne, 404), archive sans `questions.sql`, abîmée ou tronquée, restauration ratée, table vide ou absente, ordre des étapes, effacement de la copie et des fichiers même en cas d'erreur, base du projet refusée comme copie, code de sortie 1 | Simulé : le réseau, `docker compose` et les connexions sont remplacés | 34 |
 | `tests/test_journaux.py` | Les journaux des trois services | Ce qu'ils écrivent, et jamais un titre, un email ou un nom essayé ; les connexions refusées et les blocages | Simulé | 9 |
-| `tests/test_modele.py` | Le modèle et son API | Entraînement, scores, `/predire`, les mots qui ont compté, `/token` et son blocage, `/sante`, `/metrics` | Unitaire, sur un petit modèle entraîné dans le test | 23 |
+| `tests/test_modele.py` | Le modèle et son API | Entraînement, scores, `/predire`, les mots qui ont compté, `/token` et son blocage, `/sante`, `/metrics` | Unitaire, sur un petit modèle entraîné dans le test | 24 |
 | `tests/test_openapi.py` | Les schémas OpenAPI de `docs/openapi/` | Égaux à ce que le code produit, pour les trois services | Unitaire | 3 |
 | `tests/test_preparer_texte.py` | La préparation du texte | Le retrait de la formule d'ouverture | Unitaire | 19 |
 | `tests/test_remaniement.py` | L'incident du remaniement | Un ministère inconnu signalé, la mesure pour Prometheus, l'alerte | Simulé | 8 |
@@ -130,10 +130,11 @@ score réel. Le score réel se mesure à part, sur les vraies données
 | `test_predire_rend_trois_propositions_triees` | Prédiction | Trois propositions, la bonne en premier, scores décroissants |
 | `test_predire_avec_le_texte` | Prédiction | Le texte change la proposition |
 | `test_predire_avec_un_texte_vide_ou_absent` | Cas limite | Texte vide ou `None` : le titre seul |
-| `test_mots_qui_ont_compte_du_plus_au_moins_influent` | Mots qui ont compté | Cinq mots, dans l'ordre d'un calcul refait à part |
+| `test_mots_qui_ont_compte_du_plus_au_moins_influent` | Mots qui ont compté | Trois mots, dans l'ordre d'un calcul refait à part |
 | `test_mots_qui_ont_compte_ecarte_un_mot_qui_fait_baisser` | Mots qui ont compté | Un mot au produit négatif n'est pas rendu |
 | `test_mots_qui_ont_compte_sans_aucun_mot_connu` | Cas limite | Mots inconnus du modèle, ou document vide : liste vide |
 | `test_predire_rend_les_mots_avec_ou_sans_texte` | Mots qui ont compté | Titre seul, texte vide ou `None`, puis un texte qui apporte ses mots |
+| `test_predire_rend_trois_mots_au_plus_pour_chaque_proposition` | Mots qui ont compté | Chacune des trois propositions rend trois mots au plus |
 | `test_predire_sans_aucun_mot_connu_rend_des_listes_vides` | Cas limite | L'API répond 200, avec trois listes vides |
 | `test_predire_sans_jeton_renvoie_401` | Accès | Sans jeton, 401 |
 | `test_predire_sans_modele_renvoie_503` | Panne | Sans modèle, 503 |
@@ -264,7 +265,7 @@ un passage plus ancien.
 | API de données | `GET /metrics` | `test_api_donnees.py`, `test_metrics_pour_prometheus` ; `test_remaniement.py` |
 | API du modèle | `GET /sante` | `test_modele.py`, `test_sante_dit_si_le_modele_est_charge` |
 | API du modèle | `POST /token` | `test_modele.py`, `test_token_de_l_api_du_modele`, `test_token_de_l_api_du_modele_bloque_apres_cinq_echecs` |
-| API du modèle | `POST /predire` | `test_modele.py` : 12 cas (200, 401, 422, 503) |
+| API du modèle | `POST /predire` | `test_modele.py` : 13 cas (200, 401, 422, 503) |
 | API du modèle | `GET /metrics` | `test_modele.py`, `test_predire_compte_dans_metrics` |
 
 ### L'application, et son usage de l'API du modèle
@@ -388,9 +389,9 @@ base, après ruff et bandit (`docs/ci-cd.md`).
 ## Lire un passage
 
 Le dernier passage date du 23 décembre 2026
-(`docs/executions/2026-12-23-mots-qui-ont-compte.md`, partie 3) : 543 tests
+(`docs/executions/2026-12-23-mots-qui-ont-compte.md`, partie 3) : 544 tests
 réussis, et 98 % de couverture, soit 28 lignes non couvertes sur 1 573. Sans
-base, 503 réussissent et les 40 tests d'intégration sont écartés.
+base, 504 réussissent et les 40 tests d'intégration sont écartés.
 
 La lecture ci-dessous porte sur un passage plus ancien, celui du 8 décembre
 2026, avec une base jetable (`docs/executions/2026-12-08-tests.md`) :
