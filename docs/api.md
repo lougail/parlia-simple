@@ -298,6 +298,10 @@ Le modèle lit les mots seuls et les paires de mots : `mots` peut donc contenir
 le périmètre, par exemple quand le modèle n'en connaît aucun. Le calcul est
 dans `mots_qui_ont_compte` (`bloc2_modele/api_modele.py`).
 
+La limite : chaque ministère est regardé seul. Un mot peut compter pour deux
+ministères à la fois, et peser plus lourd pour l'autre. La liste dit ce qui
+pousse vers un ministère, pas ce qui le départage des autres.
+
 **La préparation du texte.** Avant d'aller au modèle, le texte perd sa
 formule d'ouverture (« M. X attire l'attention de M. le ministre de Y
 sur… »). C'est la même préparation qu'à l'entraînement
