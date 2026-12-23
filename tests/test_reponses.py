@@ -6,12 +6,15 @@ La fonction repondre() elle-même est testée dans test_repondre.py.
 
 import datetime
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import nullcontext
+from types import SimpleNamespace
 
 import psycopg
 import pytest
 from fastapi.testclient import TestClient
 
 from bloc2_service_ia import configuration
+from bloc2_service_ia import repondre as commande_repondre
 from bloc2_service_ia.client_mistral import ErreurServiceIA, ServiceInutilisable
 from bloc2_service_ia.repondre import (
     REPONSE_SANS_SOURCE,
@@ -173,6 +176,41 @@ def test_une_source_sans_adresse_ni_dates(client, monkeypatch):
     page = client.post("/reponses", data={"question": QUESTION}).text
     assert "javascript:" not in page
     assert "sur le site du Sénat</a>" not in page
+
+
+@pytest.mark.parametrize(
+    ("reference", "url_de_la_base", "adresse"),
+    [
+        (
+            "SEQ190309589",
+            None,
+            "https://www.senat.fr/questions/base/2019/qSEQ190309589.html",
+        ),
+        (
+            "SEQ260207752",
+            "http://www.senat.fr/questions/base/2026/qSEQ260207752.html",
+            "http://www.senat.fr/questions/base/2026/qSEQ260207752.html",
+        ),
+        ("SEQRAG1", None, None),
+    ],
+    ids=["sans adresse en base", "avec adresse en base", "référence d'une autre forme"],
+)
+def test_le_lien_d_une_source_lue_dans_la_base(
+    client, monkeypatch, reference, url_de_la_base, adresse
+):
+    # La base est simulée : elle rend une ligne, que lire_les_sources() transforme en source.
+    ligne = (reference, "Un titre", None, url_de_la_base, "Question.", None, "Réponse.")
+    curseur = SimpleNamespace(fetchall=lambda: [ligne])
+    base = SimpleNamespace(execute=lambda requete, parametres: curseur)
+    monkeypatch.setattr(commande_repondre, "connexion", lambda: nullcontext(base))
+    sources = commande_repondre.lire_les_sources({reference: 0.9})
+    rendre(monkeypatch, Resultat("Une réponse.", sources))
+    page = client.post("/reponses", data={"question": QUESTION}).text
+    assert f"<strong>{reference}</strong>" in page
+    if adresse:
+        assert f'<a href="{adresse}">Lire {reference} sur le site du Sénat</a>' in page
+    else:
+        assert "sur le site du Sénat</a>" not in page
 
 
 def test_chaque_source_est_affichee_dans_l_ordre(client, monkeypatch):

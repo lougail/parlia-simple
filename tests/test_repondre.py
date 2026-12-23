@@ -346,6 +346,39 @@ def test_sans_cle_on_n_appelle_pas(monkeypatch):
     assert appels == []
 
 
+# --- adresse_au_senat ---
+
+ADRESSE_EN_BASE = "http://www.senat.fr/questions/base/2026/qSEQ260207752.html"
+
+
+@pytest.mark.parametrize(
+    ("reference", "url_de_la_base", "attendue"),
+    [
+        # Sans adresse web en base, elle se déduit de la référence, l'année sur deux chiffres.
+        ("SEQ190309589", None, "https://www.senat.fr/questions/base/2019/qSEQ190309589.html"),
+        ("SEQ250504540", "", "https://www.senat.fr/questions/base/2025/qSEQ250504540.html"),
+        (
+            "SEQ230305832",
+            "javascript:alert(1)",
+            "https://www.senat.fr/questions/base/2023/qSEQ230305832.html",
+        ),
+        # L'adresse de la base est gardée telle quelle.
+        ("SEQ260207752", ADRESSE_EN_BASE, ADRESSE_EN_BASE),
+        # Une référence d'une autre forme : pas d'adresse inventée.
+        ("", None, None),
+        ("SEQ", None, None),
+        ("SEQ2", None, None),
+        ("SEQRAG1", None, None),
+        ("190309589", None, None),
+        ("SEQ1903095891", None, None),
+        ("SEQ190309589/../x", None, None),
+        ("SEQ190309589\n", None, None),
+    ],
+)
+def test_adresse_au_senat(reference, url_de_la_base, attendue):
+    assert repondre.adresse_au_senat(reference, url_de_la_base) == attendue
+
+
 # --- mettre_en_forme ---
 
 
