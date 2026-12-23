@@ -78,7 +78,7 @@ flowchart TB
     personne -->|"10 · email, mot de passe, titre, texte, HTML"| appli
     appli -->|"11 · compte, historique, SQL"| comptes
     appli -->|"12 · titre et texte, JSON + jeton"| api_modele
-    api_modele -->|"12 · trois périmètres, JSON"| appli
+    api_modele -->|"12 · trois périmètres et leurs mots, JSON"| appli
     appli -->|"13 · page de résultat, HTML"| personne
     prototype -->|"14 · titre et texte, JSON + jeton"| api_modele
     api_donnees -->|"15 · mesures, /metrics"| prometheus
@@ -149,7 +149,8 @@ questions. De l'autre, celles de l'application.
     comptes : ces changements vont dans `utilisateur`.
 12. **L'application et l'API du modèle.** L'application demande un jeton.
     Puis elle envoie le titre et le texte à `POST /predire`. Elle reçoit trois
-    périmètres avec leur score. Format : JSON.
+    périmètres avec leur score et les mots de la question qui ont compté.
+    Format : JSON.
 13. **L'application vers la personne.** La page affiche les trois
     propositions et les dix dernières questions de la personne. Format : HTML.
 14. **Le prototype vers l'API du modèle.** Le prototype Streamlit, pour

@@ -269,7 +269,7 @@ curl -s "http://localhost:8000/questions?limite=2&perimetre=Int%C3%A9rieur" -H "
 ## L'API du modèle
 
 **Ce qu'elle fait.** Elle reçoit une question et rend les trois périmètres
-les plus probables.
+les plus probables, avec les mots de la question qui ont compté pour chacun.
 
 | Méthode et route | Jeton | Paramètres | Réponses |
 |---|---|---|---|
@@ -279,9 +279,24 @@ les plus probables.
 | `GET /metrics` | non | aucun | 200 les mesures, dont `parlia_confiance` et `parlia_predictions_total` |
 
 **La réponse de `POST /predire`.**
-`{"propositions": [{"perimetre": "...", "score": 0.0}, ...]}`. Elle donne
+`{"propositions": [{"perimetre": "...", "score": 0.0, "mots": ["..."]}, ...]}`. Elle donne
 trois propositions, de la plus probable à la moins probable. Le score est
 une probabilité entre 0 et 1, arrondie à trois chiffres.
+
+**Les mots qui ont compté.** `mots` donne cinq mots au plus, du plus influent
+au moins influent. Le poids d'un mot pour un périmètre se calcule en
+multipliant deux nombres :
+
+- sa note TF-IDF dans cette question : forte si le mot y revient souvent et
+  s'il est rare dans les autres questions ;
+- son coefficient dans la régression logistique : ce que le modèle a appris
+  sur ce mot pour ce périmètre.
+
+Seuls les mots qui font monter le périmètre sont gardés (un produit positif).
+Le modèle lit les mots seuls et les paires de mots : `mots` peut donc contenir
+« de classes ». La liste est vide si aucun mot de la question ne fait monter
+le périmètre, par exemple quand le modèle n'en connaît aucun. Le calcul est
+dans `mots_qui_ont_compte` (`bloc2_modele/api_modele.py`).
 
 **La préparation du texte.** Avant d'aller au modèle, le texte perd sa
 formule d'ouverture (« M. X attire l'attention de M. le ministre de Y
@@ -295,12 +310,11 @@ curl -s -X POST http://localhost:8001/predire -H "Authorization: Bearer <jeton>"
 ```
 
 ```json
-{"propositions":[{"perimetre":"Éducation nationale","score":0.125},{"perimetre":"Intérieur","score":0.063},{"perimetre":"Industrie et énergie","score":0.059}]}
+{"propositions":[{"perimetre":"Éducation nationale","score":0.607,"mots":["classes","écoles","les écoles","de classes","fermeture"]},{"perimetre":"Intérieur","score":0.044,"mots":["écoles","dans les","dans"]},{"perimetre":"Territoires et décentralisation","score":0.039,"mots":["rurales","dans les"]}]}
 ```
 
-Les scores sont bas, car ce modèle d'essai n'avait appris que sur le fichier
-CSV (un an, le titre seul). Le modèle du projet apprend sur la base complète
-du Sénat.
+L'essai complet, avec trois autres questions, est dans
+`docs/executions/2026-12-23-mots-qui-ont-compte.md`.
 
 ## L'application
 

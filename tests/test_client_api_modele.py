@@ -29,12 +29,14 @@ def test_proposer_des_ministeres(monkeypatch):
         if url.endswith("/token"):
             return FausseReponse({"access_token": "jeton-123"})
         assert kwargs["headers"] == {"Authorization": "Bearer jeton-123"}
-        return FausseReponse({"propositions": [{"perimetre": "Culture", "score": 0.9}]})
+        return FausseReponse(
+            {"propositions": [{"perimetre": "Culture", "score": 0.9, "mots": ["musée"]}]}
+        )
 
     monkeypatch.setenv("URL_API_MODELE", "http://api")
     monkeypatch.setattr(client_api_modele.requests, "post", faux_post)
     assert client_api_modele.proposer_des_ministeres("Un titre") == [
-        {"perimetre": "Culture", "score": 0.9}
+        {"perimetre": "Culture", "score": 0.9, "mots": ["musée"]}
     ]
     assert appels == ["http://api/token", "http://api/predire"]
 

@@ -34,7 +34,7 @@ def demander_un_jeton() -> str:
 def proposer_des_ministeres(titre: str, texte: str | None = None) -> list[dict]:
     """Rend les trois ministères proposés pour un titre, et le texte s'il y en a un.
 
-    Par exemple : [{"perimetre": "Intérieur", "score": 0.62}, ...]
+    Par exemple : [{"perimetre": "Intérieur", "score": 0.62, "mots": ["police"]}, ...]
     """
     jeton = demander_un_jeton()
     reponse = requests.post(

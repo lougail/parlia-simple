@@ -3,6 +3,9 @@
 La question, c'est son titre, et si on l'a, son texte. Le texte passe par la
 même préparation qu'à l'entraînement (preparer_texte.py).
 
+Avec chaque ministère, l'API rend les mots de la question qui ont le plus
+compté pour lui (mots_qui_ont_compte).
+
 Lancement :  uv run --env-file .env uvicorn bloc2_modele.api_modele:app --port 8001
 Documentation interactive : http://localhost:8001/docs
 
@@ -21,6 +24,7 @@ from fastapi import Depends, FastAPI, HTTPException
 from prometheus_client import Counter, Histogram
 from prometheus_fastapi_instrumentator import Instrumentator
 from pydantic import BaseModel, Field
+from sklearn.pipeline import Pipeline
 
 from bloc2_modele.preparer_texte import preparer
 from commun.journal import configurer_le_journal
@@ -30,6 +34,7 @@ configurer_le_journal()
 log = logging.getLogger("api_modele")
 
 CHEMIN_MODELE = Path(os.environ.get("CHEMIN_MODELE", "modele/modele.joblib"))
+NOMBRE_DE_MOTS = 5  # au plus, pour chaque ministère proposé
 
 # Le modèle est chargé une fois, au démarrage. S'il n'existe pas encore, l'API
 # démarre quand même, et /predire répond 503. Après un nouvel entraînement, il
@@ -76,16 +81,44 @@ class Question(BaseModel):
 
 
 class Proposition(BaseModel):
-    """Un ministère proposé, avec sa probabilité entre 0 et 1."""
+    """Un ministère proposé, sa probabilité entre 0 et 1, et les mots qui ont le plus compté.
+
+    Les mots vont du plus influent au moins influent. La liste peut être vide.
+    """
 
     perimetre: str
     score: float
+    mots: list[str]
 
 
 class Reponse(BaseModel):
     """Ce que l'API rend : trois propositions, de la plus probable à la moins probable."""
 
     propositions: list[Proposition]
+
+
+def mots_qui_ont_compte(modele: Pipeline, document: str, position: int) -> list[str]:
+    """Rend les mots du document qui ont le plus fait monter un périmètre, cinq au plus.
+
+    position : la place du périmètre dans modele.classes_, et sa ligne dans coef_.
+    Le poids d'un mot = sa note TF-IDF dans ce document x le coefficient que la
+    régression logistique a appris pour ce mot et ce périmètre.
+    """
+    tfidf = modele.named_steps["tfidf"]
+    notes = tfidf.transform([document])  # une ligne, une colonne par mot connu du modèle
+    coefficients = modele.named_steps["classifieur"].coef_[position]
+
+    poids = {}
+    # Le même découpage que TF-IDF : les mots seuls et les paires de mots.
+    # set : chaque mot une fois. sorted : à poids égal, toujours le même ordre.
+    for mot in sorted(set(tfidf.build_analyzer()(document))):
+        colonne = tfidf.vocabulary_.get(mot)
+        if colonne is None:
+            continue  # un mot que le modèle n'a pas appris
+        produit = notes[0, colonne] * coefficients[colonne]
+        if produit > 0:  # un produit négatif fait baisser le périmètre
+            poids[mot] = produit
+    return sorted(poids, key=lambda mot: poids[mot], reverse=True)[:NOMBRE_DE_MOTS]
 
 
 @app.get("/sante")
@@ -96,7 +129,7 @@ def sante() -> dict:
 
 @app.post("/predire")
 def predire(question: Question, utilisateur: str = Depends(verifier_jeton)) -> Reponse:
-    """Rend les trois périmètres les plus probables pour cette question."""
+    """Rend les trois périmètres les plus probables, avec les mots qui ont compté pour chacun."""
     if modele is None:
         log.error("Prédiction impossible : le modèle n'est pas chargé")
         raise HTTPException(status_code=503, detail="Le modèle n'est pas encore entraîné")
@@ -105,7 +138,11 @@ def predire(question: Question, utilisateur: str = Depends(verifier_jeton)) -> R
     probabilites = modele.predict_proba([document])[0]  # une probabilité par périmètre
     trois_meilleurs = probabilites.argsort()[::-1][:3]  # les positions des trois plus grandes
     propositions = [
-        Proposition(perimetre=modele.classes_[i], score=round(float(probabilites[i]), 3))
+        Proposition(
+            perimetre=modele.classes_[i],
+            score=round(float(probabilites[i]), 3),
+            mots=mots_qui_ont_compte(modele, document, i),
+        )
         for i in trois_meilleurs
     ]
 
