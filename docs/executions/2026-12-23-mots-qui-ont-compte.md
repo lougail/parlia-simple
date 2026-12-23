@@ -90,20 +90,20 @@ Quand la liste est vide, le paragraphe n'existe pas
 ## 3. Les tests
 
 Avec la base jetable de GitHub (postgres:18-alpine), dans le lancement
-51304523453 de la chaîne :
+51310702361 de la chaîne :
 
 ```
 $ uv run pytest --cov --cov-fail-under=80
-TOTAL                                          1573     28    98%
-Required test coverage of 80% reached. Total coverage: 98.22%
-======================= 544 passed, 2 warnings in 29.97s =======================
+TOTAL                                          1621     28    98%
+Required test coverage of 80% reached. Total coverage: 98.27%
+======================= 571 passed, 2 warnings in 33.97s =======================
 ```
 
 Sans base, sur mon poste :
 
 ```
 $ uv run pytest -q
-504 passed, 40 skipped, 2 warnings in 19.86s
+531 passed, 40 skipped, 2 warnings in 17.68s
 ```
 
 ## Ce que l'essai ne couvre pas
