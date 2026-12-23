@@ -4,7 +4,7 @@ La question, c'est son titre, et si on l'a, son texte. Le texte passe par la
 même préparation qu'à l'entraînement (preparer_texte.py).
 
 Avec chaque ministère, l'API rend les mots de la question qui ont le plus
-compté pour lui (mots_qui_ont_compte).
+compté pour lui, avec leur poids (mots_qui_ont_compte).
 
 Lancement :  uv run --env-file .env uvicorn bloc2_modele.api_modele:app --port 8001
 Documentation interactive : http://localhost:8001/docs
@@ -35,6 +35,9 @@ log = logging.getLogger("api_modele")
 
 CHEMIN_MODELE = Path(os.environ.get("CHEMIN_MODELE", "modele/modele.joblib"))
 NOMBRE_DE_MOTS = 3  # au plus, pour chaque ministère proposé
+# En dessous, un mot ne pèse presque rien, et il n'est pas rendu. Sur une question
+# d'essai, « dans » pesait 0,01 quand « classes » pesait 1,00.
+POIDS_MINIMAL = 0.10
 
 # Le modèle est chargé une fois, au démarrage. S'il n'existe pas encore, l'API
 # démarre quand même, et /predire répond 503. Après un nouvel entraînement, il
@@ -80,15 +83,22 @@ class Question(BaseModel):
     texte: str | None = Field(default=None, max_length=10_000)
 
 
+class MotEtPoids(BaseModel):
+    """Un mot de la question, ou une paire de mots, et son poids arrondi à deux décimales."""
+
+    mot: str
+    poids: float
+
+
 class Proposition(BaseModel):
     """Un ministère proposé, sa probabilité entre 0 et 1, et les mots qui ont le plus compté.
 
-    Les mots vont du plus influent au moins influent. La liste peut être vide.
+    Les mots vont du plus lourd au plus léger. La liste peut être vide.
     """
 
     perimetre: str
     score: float
-    mots: list[str]
+    mots: list[MotEtPoids]
 
 
 class Reponse(BaseModel):
@@ -97,12 +107,13 @@ class Reponse(BaseModel):
     propositions: list[Proposition]
 
 
-def mots_qui_ont_compte(modele: Pipeline, document: str, position: int) -> list[str]:
+def mots_qui_ont_compte(modele: Pipeline, document: str, position: int) -> list[MotEtPoids]:
     """Rend les mots du document qui ont le plus fait monter un périmètre, trois au plus.
 
     position : la place du périmètre dans modele.classes_, et sa ligne dans coef_.
     Le poids d'un mot = sa note TF-IDF dans ce document x le coefficient que la
-    régression logistique a appris pour ce mot et ce périmètre.
+    régression logistique a appris pour ce mot et ce périmètre. Un mot sous
+    POIDS_MINIMAL est écarté, comme un mot qui fait baisser le périmètre (poids négatif).
     """
     tfidf = modele.named_steps["tfidf"]
     notes = tfidf.transform([document])  # une ligne, une colonne par mot connu du modèle
@@ -116,9 +127,10 @@ def mots_qui_ont_compte(modele: Pipeline, document: str, position: int) -> list[
         if colonne is None:
             continue  # un mot que le modèle n'a pas appris
         produit = notes[0, colonne] * coefficients[colonne]
-        if produit > 0:  # un produit négatif fait baisser le périmètre
+        if produit >= POIDS_MINIMAL:
             poids[mot] = produit
-    return sorted(poids, key=lambda mot: poids[mot], reverse=True)[:NOMBRE_DE_MOTS]
+    plus_lourds = sorted(poids, key=lambda mot: poids[mot], reverse=True)[:NOMBRE_DE_MOTS]
+    return [MotEtPoids(mot=mot, poids=round(float(poids[mot]), 2)) for mot in plus_lourds]
 
 
 @app.get("/sante")

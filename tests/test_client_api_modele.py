@@ -23,6 +23,7 @@ class FausseReponse:
 
 def test_proposer_des_ministeres(monkeypatch):
     appels = []
+    mots = [{"mot": "musée", "poids": 0.8}]
 
     def faux_post(url, **kwargs):
         appels.append(url)
@@ -30,13 +31,13 @@ def test_proposer_des_ministeres(monkeypatch):
             return FausseReponse({"access_token": "jeton-123"})
         assert kwargs["headers"] == {"Authorization": "Bearer jeton-123"}
         return FausseReponse(
-            {"propositions": [{"perimetre": "Culture", "score": 0.9, "mots": ["musée"]}]}
+            {"propositions": [{"perimetre": "Culture", "score": 0.9, "mots": mots}]}
         )
 
     monkeypatch.setenv("URL_API_MODELE", "http://api")
     monkeypatch.setattr(client_api_modele.requests, "post", faux_post)
     assert client_api_modele.proposer_des_ministeres("Un titre") == [
-        {"perimetre": "Culture", "score": 0.9, "mots": ["musée"]}
+        {"perimetre": "Culture", "score": 0.9, "mots": mots}
     ]
     assert appels == ["http://api/token", "http://api/predire"]
 

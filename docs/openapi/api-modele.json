@@ -210,6 +210,25 @@
         "type": "object",
         "title": "HTTPValidationError"
       },
+      "MotEtPoids": {
+        "properties": {
+          "mot": {
+            "type": "string",
+            "title": "Mot"
+          },
+          "poids": {
+            "type": "number",
+            "title": "Poids"
+          }
+        },
+        "type": "object",
+        "required": [
+          "mot",
+          "poids"
+        ],
+        "title": "MotEtPoids",
+        "description": "Un mot de la question, ou une paire de mots, et son poids arrondi à deux décimales."
+      },
       "Proposition": {
         "properties": {
           "perimetre": {
@@ -222,7 +241,7 @@
           },
           "mots": {
             "items": {
-              "type": "string"
+              "$ref": "#/components/schemas/MotEtPoids"
             },
             "type": "array",
             "title": "Mots"
@@ -235,7 +254,7 @@
           "mots"
         ],
         "title": "Proposition",
-        "description": "Un ministère proposé, sa probabilité entre 0 et 1, et les mots qui ont le plus compté.\n\nLes mots vont du plus influent au moins influent. La liste peut être vide."
+        "description": "Un ministère proposé, sa probabilité entre 0 et 1, et les mots qui ont le plus compté.\n\nLes mots vont du plus lourd au plus léger. La liste peut être vide."
       },
       "Question": {
         "properties": {
