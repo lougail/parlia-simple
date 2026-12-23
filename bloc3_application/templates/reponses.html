@@ -40,7 +40,8 @@
           <strong>{{ source.reference }}</strong> · {{ source.titre }}
           <p class="aide">Question : {{ source.date_question.strftime("%d/%m/%Y") if source.date_question else "date inconnue" }}.
             Réponse : {{ source.date_reponse.strftime("%d/%m/%Y") if source.date_reponse else "date inconnue" }}.</p>
-          {% if source.url %}
+          {# L'adresse vient de la base : seule une adresse web devient un lien. #}
+          {% if source.url and source.url.startswith(("https://", "http://")) %}
           <a href="{{ source.url }}">Lire {{ source.reference }} sur le site du Sénat</a>
           {% endif %}
         </li>

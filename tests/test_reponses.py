@@ -165,6 +165,11 @@ def test_une_source_sans_adresse_ni_dates(client, monkeypatch):
     page = client.post("/reponses", data={"question": QUESTION}).text
     assert page.count("date inconnue") == 2
     assert "sur le site du Sénat</a>" not in page
+    # Une adresse qui n'est pas une adresse web ne devient pas un lien non plus.
+    rendre(monkeypatch, Resultat("Une réponse.", [une_source(url="javascript:alert(1)")]))
+    page = client.post("/reponses", data={"question": QUESTION}).text
+    assert "javascript:" not in page
+    assert "sur le site du Sénat</a>" not in page
 
 
 def test_chaque_source_est_affichee_dans_l_ordre(client, monkeypatch):
