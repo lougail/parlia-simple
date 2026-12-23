@@ -6,7 +6,8 @@
 # (la liste des variables est dans le README) : « ${NOM} » prend sa valeur.
 
 # Chaque service ne reçoit que les secrets dont il a besoin (moindre privilège) :
-# seuls l'API de données et l'application ont l'adresse de la base.
+# seuls l'API de données et l'application ont l'adresse de la base, et seule
+# l'application a la clé de Mistral.
 
 services:
   # Bloc 1 : la base de données
@@ -74,7 +75,8 @@ services:
     depends_on:
       - api-modele
 
-  # Bloc 3 : l'application web. Elle lit les comptes dans la base et appelle l'API du modèle.
+  # Bloc 3 : l'application web. Elle lit les comptes dans la base, appelle l'API du modèle,
+  # et le service d'IA de Mistral pour la page « Interroger les réponses ».
   application:
     build: .
     # --no-proxy-headers : l'adresse de l'appelant est celle de la connexion, jamais celle
@@ -87,6 +89,8 @@ services:
       API_UTILISATEUR: ${API_UTILISATEUR}
       API_MOT_DE_PASSE: ${API_MOT_DE_PASSE}
       COOKIE_SECURISE: ${COOKIE_SECURISE:-0}
+      # Vide par défaut : l'application démarre sans clé, et la page dit que le service manque.
+      MISTRAL_API_KEY: ${MISTRAL_API_KEY:-}
     ports:
       - "127.0.0.1:8002:8002"
     depends_on:
