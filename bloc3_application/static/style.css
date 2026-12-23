@@ -261,6 +261,9 @@ textarea:focus-visible, select:focus-visible {
   margin-top: 0.5rem;
 }
 
+/* Les mots qui ont le plus compté, sous la barre. */
+.propositions .aide { grid-column: 2 / 4; }
+
 /* Le premier ministère ressort : plus grand, en rouge. */
 .propositions li:first-child .perimetre {
   font-family: var(--titres);

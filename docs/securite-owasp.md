@@ -168,7 +168,7 @@ texte ; une question demandée seule le rend, tel que le Sénat le publie.
 Aucune colonne des comptes ni de l'historique n'est lue. L'entrée de
 `/predire` est décrite par une classe Pydantic, une description des champs
 attendus, qui n'accepte que `titre` et `texte` (`bloc2_modele/api_modele.py`,
-lignes 67 à 75). Un champ en plus est ignoré.
+lignes 72 à 80). Un champ en plus est ignoré.
 
 **La preuve.** Le 8 décembre, la réponse d'une question avait huit champs,
 sans `texte`, et un appel à `/predire` avec `"role": "admin"` rendait
@@ -185,7 +185,7 @@ trop souvent.
 
 **Ce qui est fait.** `limite` va de 1 à 100 questions (`api_donnees.py`, ligne
 122). Le titre fait de 5 à 500 caractères, le texte 10 000 au plus
-(`api_modele.py`, lignes 74 et 75). L'application vérifie la même chose avant
+(`api_modele.py`, lignes 79 et 80). L'application vérifie la même chose avant
 d'appeler le modèle (`app.py`, lignes 349 à 352). Un appel à l'API du modèle
 abandonne après 10 secondes (`commun/client_api_modele.py`, ligne 12). Une
 connexion à la base abandonne après 3 secondes (`commun/base_de_donnees.py`,
@@ -560,7 +560,7 @@ quelqu'un d'autre, et exécute ce qu'il contient.
 
 **Ce qui est fait.** `joblib.load` peut exécuter du code caché dans un
 fichier. L'API ne charge donc que le modèle écrit par notre `entrainer.py`
-(`api_modele.py`, lignes 38 à 41), prêté en lecture seule au conteneur.
+(`api_modele.py`, lignes 43 à 46), prêté en lecture seule au conteneur.
 L'image Docker est construite par la chaîne GitHub depuis le dépôt. Elle
 n'est publiée que si les tests passent (`docs/ci-cd.md`).
 
@@ -619,7 +619,7 @@ lui fait montrer des détails internes.
 qui ne dit que le type d'erreur. Le message de l'erreur n'est pas écrit, parce
 qu'il pourrait contenir l'adresse de la base (`api_donnees.py`, lignes 87 à
 92, et `app.py`, lignes 82 à 87). Un modèle absent donne 503 (`api_modele.py`,
-lignes 100 à 102). Une API du modèle en panne donne un message à la personne
+lignes 133 à 135). Une API du modèle en panne donne un message à la personne
 (`app.py`, lignes 357 à 360). Une entrée invalide donne 422. Sur la page
 d'administration, un email déjà pris, un mot de passe trop court ou trop
 long (254 caractères au plus pour l'email), un rôle inconnu donnent 400 et

@@ -94,7 +94,7 @@
     "/predire": {
       "post": {
         "summary": "Predire",
-        "description": "Rend les trois périmètres les plus probables pour cette question.",
+        "description": "Rend les trois périmètres les plus probables, avec les mots qui ont compté pour chacun.",
         "operationId": "predire_predire_post",
         "requestBody": {
           "content": {
@@ -219,15 +219,23 @@
           "score": {
             "type": "number",
             "title": "Score"
+          },
+          "mots": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Mots"
           }
         },
         "type": "object",
         "required": [
           "perimetre",
-          "score"
+          "score",
+          "mots"
         ],
         "title": "Proposition",
-        "description": "Un ministère proposé, avec sa probabilité entre 0 et 1."
+        "description": "Un ministère proposé, sa probabilité entre 0 et 1, et les mots qui ont le plus compté.\n\nLes mots vont du plus influent au moins influent. La liste peut être vide."
       },
       "Question": {
         "properties": {

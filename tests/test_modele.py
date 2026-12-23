@@ -87,6 +87,57 @@ def test_predire_avec_un_texte_vide_ou_absent(petit_modele):
         assert reponse.json()["propositions"][0]["perimetre"] == "Transports"
 
 
+def test_mots_qui_ont_compte_du_plus_au_moins_influent(petit_modele):
+    document = "fermeture de la ligne de train à la gare, travaux sur la route"
+    position = list(petit_modele.classes_).index("Transports")
+    mots = api_modele.mots_qui_ont_compte(petit_modele, document, position)
+    # Le même calcul, refait ici sur tous les mots que le modèle connaît.
+    notes = petit_modele.named_steps["tfidf"].transform([document]).toarray()[0]
+    produits = notes * petit_modele.named_steps["classifieur"].coef_[position]
+    poids = dict(
+        zip(petit_modele.named_steps["tfidf"].get_feature_names_out(), produits, strict=True)
+    )
+    assert len(mots) == 3  # le document a plus de trois mots qui comptent
+    assert [poids[mot] for mot in mots] == sorted(poids.values(), reverse=True)[:3]
+
+
+def test_mots_qui_ont_compte_ecarte_un_mot_qui_fait_baisser(petit_modele):
+    position = list(petit_modele.classes_).index("Transports")
+    assert api_modele.mots_qui_ont_compte(petit_modele, "musée et train", position) == ["train"]
+
+
+def test_mots_qui_ont_compte_sans_aucun_mot_connu(petit_modele):
+    for document in ["xylophone zygomatique", ""]:
+        assert api_modele.mots_qui_ont_compte(petit_modele, document, 0) == []
+
+
+def test_predire_rend_les_mots_avec_ou_sans_texte(petit_modele):
+    for texte in ["", None]:
+        question = {"titre": "Le train", "texte": texte}
+        premier = client.post("/predire", json=question, headers=entete()).json()["propositions"][0]
+        assert premier["mots"] == ["train"]
+    question = {"titre": "Le train", "texte": "La gare."}
+    premier = client.post("/predire", json=question, headers=entete()).json()["propositions"][0]
+    assert set(premier["mots"]) == {"train", "gare"}  # le texte apporte ses mots
+
+
+def test_predire_rend_trois_mots_au_plus_pour_chaque_proposition(petit_modele):
+    question = {"titre": "fermeture de la ligne de train et du musée, travaux sur la route"}
+    reponse = client.post("/predire", json=question, headers=entete())
+    propositions = reponse.json()["propositions"]
+    assert len(propositions) == 3
+    for proposition in propositions:
+        assert len(proposition["mots"]) <= 3
+        assert all(isinstance(mot, str) for mot in proposition["mots"])
+
+
+def test_predire_sans_aucun_mot_connu_rend_des_listes_vides(petit_modele):
+    question = {"titre": "xylophone zygomatique"}
+    reponse = client.post("/predire", json=question, headers=entete())
+    assert reponse.status_code == 200
+    assert [p["mots"] for p in reponse.json()["propositions"]] == [[], [], []]
+
+
 def test_predire_un_texte_trop_long_renvoie_422(petit_modele):
     question = {"titre": "Fermeture d'une gare", "texte": "x" * 10_001}
     assert client.post("/predire", json=question, headers=entete()).status_code == 422
