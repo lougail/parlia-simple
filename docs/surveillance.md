@@ -30,7 +30,7 @@ indiquée.
 | Mesure | Publiée par | Ce qu'elle dit | Alerte | Seuil et durée | Pourquoi ce seuil |
 |---|---|---|---|---|---|
 | `up` | Prometheus lui-même | 1 si le service répond, 0 sinon | `ServiceArrete` (critique) | `== 0` pendant 1 minute | Un service arrêté ne rend plus rien. Une minute laisse passer un redémarrage normal. |
-| `http_requests_total{status="5xx"}` | les trois services | le nombre de réponses en erreur serveur | `ErreursServeur` (haute) | plus de 0 par seconde sur 5 minutes, pendant 2 minutes | Une erreur 5xx veut dire qu'un service ne peut pas répondre (plantage, base ou modèle indisponible). Aucune n'est normale. |
+| `http_requests_total{status="5xx"}` | les trois services | le nombre de réponses en erreur serveur | `ErreursServeur` (haute) | plus de 0 par seconde sur 5 minutes, pendant 2 minutes | Une erreur 5xx veut dire qu'un service ne peut pas répondre (plantage, base, modèle ou service d'IA indisponible). Aucune n'est normale. |
 | `parlia_confiance` (histogramme) | l'API du modèle | le score du premier ministère proposé | `ConfianceDuModeleBasse` (moyenne) | score moyen sur 1 heure `< 0,20` pendant 10 minutes | Mesuré sur le jeu de test : 0,438 avec le texte, 0,306 avec le titre seul. L'application accepte un titre seul, donc le seuil reste en dessous (`docs/executions/2026-12-08-base-senat-et-modele.md`). |
 | `parlia_ministeres_sans_perimetre` | l'API de données | le nombre de ministères de la base sans périmètre (`perimetre` vide). Leur nom manquait dans `perimetres.csv` à la dernière collecte | `MinistereSansPerimetre` (moyenne) | `> 0` pendant 1 minute | Un seul ministère sans périmètre suffit à perdre ses questions à l'entraînement. C'est l'incident du remaniement (`docs/incidents/2026-12-remaniement.md`). |
 
@@ -128,16 +128,19 @@ message.
 |---|---|---|
 | API de données | `api_donnees` | le démarrage ; une base injoignable (la route reçoit 503) ; une base injoignable quand Prometheus lit `/metrics` (nombre de ministères sans périmètre inconnu) |
 | API du modèle | `api_modele` | le modèle chargé ou absent ; chaque prédiction (ministère et score) ; une prédiction impossible |
-| Application | `application` | le démarrage ; une base injoignable (503) ; une API du modèle en erreur ; une connexion refusée (mot de passe faux, ou email bloqué) ; une inscription réussie ou refusée ; un accès refusé à la page d'administration |
+| Application | `application` | le démarrage ; une base injoignable (503) ; une API du modèle en erreur ; un service d'IA en erreur, sans clé ou sans vecteurs ; une connexion refusée (mot de passe faux, ou email bloqué) ; une inscription réussie ou refusée ; un accès refusé à la page d'administration |
+| Service d'IA, dans l'application et dans les commandes | `service_ia`, `repondre` | chaque appel à Mistral (statut, durée, jetons, coût) ; la référence et la similarité de chaque source trouvée |
 | Sécurité, dans les deux API | `securite` | une demande de jeton refusée (mot de passe faux, ou nom bloqué) |
 | Blocage, dans les trois services | `blocage` | le début d'un blocage de 15 minutes, au cinquième échec d'affilée |
 | Collecte | `collecte`, `collecte_base_senat`, `mettre_a_jour_base_senat` | chaque étape ; les ministères sans périmètre ; une panne du réseau ou de la base |
 
 **Ce que le journal n'écrit jamais.** Le titre ou le texte d'une question, une
+réponse du service d'IA, une
 adresse e-mail, un nom d'utilisateur, un mot de passe ou un jeton. Quand la
 base ne répond pas, il écrit le type de l'erreur, pas son message. Le message
 de psycopg peut en effet contenir un morceau de l'adresse de la base, donc du
-mot de passe. Des tests le vérifient (`tests/test_journaux.py`).
+mot de passe. Des tests le vérifient (`tests/test_journaux.py`,
+`tests/test_reponses.py`).
 
 Lire le journal d'un service lancé par Docker :
 

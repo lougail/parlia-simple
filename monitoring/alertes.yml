@@ -13,8 +13,8 @@ groups:
         annotations:
           resume: "Le service {{ $labels.job }} ne répond plus depuis 1 minute."
 
-      # Des erreurs 5xx : un service ne peut pas répondre (plantage, base ou
-      # modèle indisponible).
+      # Des erreurs 5xx : un service ne peut pas répondre (plantage, base,
+      # modèle ou service d'IA indisponible).
       - alert: ErreursServeur
         expr: sum by (job) (rate(http_requests_total{status="5xx"}[5m])) > 0
         for: 2m

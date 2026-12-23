@@ -27,7 +27,9 @@ le 10 décembre. Ils ont aussi leur essai,
 « essai des rôles ». La page « Créer un compte » (`/inscription`) a été
 ajoutée le même jour. Son essai est
 `docs/executions/2026-12-10-page-inscription.md`, appelé plus bas « essai de
-l'inscription ».
+l'inscription ». La page « Interroger les réponses » (`/reponses`) a été
+ajoutée le 23 décembre. Son essai, avec un service d'IA simulé, est
+`docs/executions/2026-12-23-page-des-reponses.md`.
 
 ## Les mots utilisés dans cette page
 
@@ -95,9 +97,9 @@ les questions du Sénat sont publiques, et tout client authentifié peut toutes
 les lire. C'est voulu.
 
 **Ce qui est fait.** L'historique se lit avec l'email tiré du jeton signé du
-cookie (`bloc3_application/app.py`, lignes 90 à 93). Il ne vient jamais d'un
+cookie (`bloc3_application/app.py`, lignes 109 à 112). Il ne vient jamais d'un
 paramètre que la personne pourrait changer. La requête filtre sur cet email
-(`app.py`, ligne 130).
+(`app.py`, ligne 149).
 
 **La preuve.** Le compte A pose une question. Le compte B ne la voit pas
 (section API1 de l'essai).
@@ -186,7 +188,7 @@ trop souvent.
 **Ce qui est fait.** `limite` va de 1 à 100 questions (`api_donnees.py`, ligne
 122). Le titre fait de 5 à 500 caractères, le texte 10 000 au plus
 (`api_modele.py`, lignes 79 et 80). L'application vérifie la même chose avant
-d'appeler le modèle (`app.py`, lignes 349 à 352). Un appel à l'API du modèle
+d'appeler le modèle (`app.py`, lignes 368 à 371). Un appel à l'API du modèle
 abandonne après 10 secondes (`commun/client_api_modele.py`, ligne 12). Une
 connexion à la base abandonne après 3 secondes (`commun/base_de_donnees.py`,
 ligne 20).
@@ -197,7 +199,11 @@ caractères et un texte de 10 001 aussi. L'application refuse un titre de
 
 **Les limites.** Hors la page « Créer un compte » (cinq envois par quart
 d'heure et par adresse, voir API6), aucun service ne limite le nombre
-d'appels par client ou par minute. L'application lit le formulaire en entier avant de vérifier sa taille.
+d'appels par client ou par minute. Sur la page « Interroger les réponses »,
+chaque question se paie à Mistral, de 0,0006 $ à 0,0008 $
+(`docs/service-ia.md`) : une personne connectée qui en envoie des milliers
+fait donc monter la facture. La taille de la question est bornée, pas leur
+nombre. Un plafond de dépense par clé se règle dans la console de Mistral. L'application lit le formulaire en entier avant de vérifier sa taille.
 
 ### API5 · Fonction d'administration exposée (Broken Function Level Authorization)
 
@@ -211,12 +217,12 @@ API, elles, n'ont toujours aucune fonction d'administration.
 **Ce qui est fait.**
 
 - Chaque route de l'administration commence par le même contrôle,
-  `controler_l_administrateur` (`app.py`, lignes 366 à 382). Sans cookie
+  `controler_l_administrateur` (`app.py`, lignes 473 à 489). Sans cookie
   valable : retour à la connexion (303). Avec un compte qui n'est pas
   administrateur : une page 403 « Accès refusé », et une ligne dans le
   journal. Le contrôle vaut pour la page et pour chacune de ses trois actions.
 - Le rôle est lu dans la base à chaque requête (`compte_connecte`, `app.py`,
-  lignes 85 à 96), pas dans le jeton. Un rôle retiré, ou un compte supprimé,
+  lignes 115 à 126), pas dans le jeton. Un rôle retiré, ou un compte supprimé,
   compte donc dès la requête suivante, même avec un cookie encore valable.
 - La base refuse tout rôle autre que `utilisateur` et `administrateur`
   (`CHECK`, `bloc3_application/schema_application.sql`). Le code le refuse
@@ -233,7 +239,7 @@ API, elles, n'ont toujours aucune fonction d'administration.
   `python -m bloc3_application.comptes <email> --admin`.
 - La page « Créer un compte » (`/inscription`) ne crée que des
   utilisateurs. La route ne lit que l'email et les deux mots de passe, et
-  donne elle-même le rôle `utilisateur` (`app.py`, ligne 290). Un champ
+  donne elle-même le rôle `utilisateur` (`app.py`, ligne 309). Un champ
   `role` ajouté à la main dans la requête n'a aucun effet.
 
 **La preuve.** `POST` et `DELETE` sur les questions répondent 405 (section
@@ -271,7 +277,7 @@ limite d'API4 ; et l'inscription, pour créer des comptes en masse.
 **Ce qui est fait.** Chaque envoi du formulaire « Créer un compte », réussi
 ou refusé, compte pour l'adresse de l'appelant, avec le compteur du blocage
 des connexions (`commun/blocage.py`) et l'identifiant fixe `inscription`
-(`app.py`, lignes 266 à 283). Au-delà de cinq envois en quinze minutes, la
+(`app.py`, lignes 285 à 302). Au-delà de cinq envois en quinze minutes, la
 page répond 429 sans lire la base ni créer de compte.
 
 **La preuve.** Le sixième envoi répond 429, « Trop d'essais. Réessayez dans
@@ -305,14 +311,14 @@ public, un secret dans le code, une erreur trop bavarde.
 **Concerné.** Oui.
 
 **Ce qui est fait.** Chaque port n'est ouvert qu'à l'ordinateur lui-même,
-`127.0.0.1` (`docker-compose.yml`, lignes 20, 44, 62, 73, 91, 105 et 117). Les secrets
+`127.0.0.1` (`docker-compose.yml`, lignes 21, 45, 63, 74, 95, 109 et 121). Les secrets
 sont lus dans l'environnement, jamais écrits dans le code. `.env` est exclu de
 Git (`.gitignore`). Aucune règle CORS n'est ouverte. Un autre site ne peut
 donc pas lire les réponses depuis un navigateur. Une base injoignable donne
 une réponse 503 courte, sans trace technique (`api_donnees.py`, lignes 87 à
-92, et `app.py`, lignes 82 à 87). Le conteneur ne tourne pas en administrateur
-(`Dockerfile`, lignes 26 et 27). Le dossier du modèle lui est prêté en lecture
-seule (`docker-compose.yml`, ligne 60).
+92, et `app.py`, lignes 101 à 106). Le conteneur ne tourne pas en administrateur
+(`Dockerfile`, lignes 28 et 29). Le dossier du modèle lui est prêté en lecture
+seule (`docker-compose.yml`, ligne 61).
 
 **La preuve.** Aucun en-tête `Access-Control-Allow-Origin`. Une référence
 inconnue répond `{"detail":"Question introuvable"}` (section API8).
@@ -341,7 +347,8 @@ Chaque point d'entrée est décrit dans `docs/api.md`.
 
 **Le risque.** Le service croit sans vérifier ce que lui rend une autre API,
 ou plante quand elle tombe.
-**Concerné.** Oui, deux fois. L'application appelle l'API du modèle. La
+**Concerné.** Oui, trois fois. L'application appelle l'API du modèle, et le
+service d'IA de Mistral. La
 collecte appelle l'API de data.gouv.fr, puis le site du Sénat.
 
 **Ce qui est fait.** Chaque appel a un délai (`client_api_modele.py`, ligne
@@ -350,13 +357,16 @@ réponse (`raise_for_status`). Le téléchargement de la base du Sénat a aussi
 son délai (`bloc1_donnees/mettre_a_jour_base_senat.py`, ligne 66), comme les
 appels au service d'IA (`DELAI_MAX_EN_SECONDES`, dans
 `bloc2_service_ia/configuration.py`). Si l'API du modèle tombe, l'application rattrape
-l'erreur et affiche un message (`app.py`, lignes 357 à 360). Le fichier du
+l'erreur et affiche un message (`app.py`, lignes 376 à 379). Si le service
+d'IA tombe, refuse la clé ou rend un texte vide, la page « Interroger les
+réponses » fait de même (`app.py`, lignes 449 à 468). Le fichier du
 Sénat est lu comme du texte, nettoyé, puis rangé avec des requêtes à
 paramètres.
 
 **La preuve.** Dans `tests/test_application.py` :
 `test_poser_une_question_quand_l_api_ne_repond_pas` et
-`test_quand_l_api_du_modele_repond_503`. Dans `tests/test_collecte.py` :
+`test_quand_l_api_du_modele_repond_503`. Dans `tests/test_reponses.py` :
+`test_une_erreur_du_service_donne_un_message`. Dans `tests/test_collecte.py` :
 `test_trouver_url_quand_l_api_repond_404`.
 
 **La limite.** L'adresse du fichier donnée par data.gouv.fr n'est vérifiée
@@ -383,8 +393,10 @@ que par son nom de fichier (`collecte.py`, ligne 56), pas par son site.
 pas.
 
 **Ce qui est fait.** Sans cookie valable, la page d'accueil et l'envoi d'une
-question renvoient vers la connexion (`app.py`, lignes 328-329 et 342-343). Le
-cookie doit porter l'audience « application » (`app.py`, ligne 93). Un jeton
+question renvoient vers la connexion (`app.py`, lignes 347-348 et 361-362). La
+page « Interroger les réponses » fait le même contrôle, avant tout appel à
+Mistral (lignes 412-413 et 433-434). Le
+cookie doit porter l'audience « application » (`app.py`, ligne 112). Un jeton
 des API ne sert donc pas de cookie. Le compte du cookie doit encore exister
 dans la base : un compte supprimé revient à la connexion. L'historique est
 celui de la personne connectée (voir API1). La page d'administration est
@@ -392,7 +404,7 @@ réservée au rôle `administrateur`, lu dans la base à chaque requête (voir
 API5). Le lien « Administration » n'apparaît dans le menu que pour un
 administrateur (`templates/base.html`). Mais c'est la route qui protège, pas
 le lien caché : un utilisateur qui tape l'adresse reçoit 403. Le cookie est
-`SameSite=Lax` (`app.py`, ligne 203). Un autre site ne peut pas envoyer de
+`SameSite=Lax` (`app.py`, ligne 222). Un autre site ne peut pas envoyer de
 formulaire avec lui. Chaque action qui change quelque chose passe par
 `POST` : la déconnexion, et les trois actions de l'administration. Un simple
 lien ne peut donc ni déconnecter ni supprimer un compte.
@@ -418,7 +430,7 @@ sous-domaines, un jeton anti-CSRF serait à ajouter.
 
 **Ce qui est fait.** Le cookie est `HttpOnly` : le JavaScript de la page ne
 peut pas le lire. Il est aussi `SameSite=Lax`, et `Secure` quand
-`COOKIE_SECURISE=1`, à mettre en HTTPS (`app.py`, lignes 199 à 206).
+`COOKIE_SECURISE=1`, à mettre en HTTPS (`app.py`, lignes 218 à 225).
 
 **La preuve.** L'en-tête `set-cookie` (section A02).
 
@@ -474,7 +486,8 @@ l'accueil propose trois titres à essayer, et chaque titre de l'historique
 repose sa question d'un clic. Ce sont de petits formulaires, envoyés par
 `POST /` comme la saisie : le titre passe par le même contrôle et le même
 échappement, et il ne va jamais dans l'adresse de la page, que le journal du
-serveur écrit.
+serveur écrit. La réponse de Mistral est un texte venu de l'extérieur : elle
+est échappée comme le reste.
 
 **La preuve.** `perimetre=x' OR 1=1 --` rend une liste vide, et la table garde
 ses 5 230 questions. Un titre `<script>alert(1)</script>` s'affiche comme du
@@ -483,8 +496,15 @@ titre de l'historique qui contient `<b>` s'affiche comme du texte, dans la
 page et dans son formulaire
 (`test_l_historique_repose_une_question_par_un_formulaire`). Après un essai
 de bout en bout, le journal ne contient aucun titre
-(`docs/executions/2026-12-11-nouveau-visuel.md`, partie 4).
-**La limite.** Aucune.
+(`docs/executions/2026-12-11-nouveau-visuel.md`, partie 4). Une réponse et un
+titre de source qui contiennent du HTML s'affichent comme du texte
+(`tests/test_reponses.py`,
+`test_le_html_d_une_reponse_et_d_une_source_est_echappe`).
+
+**La limite.** Une question peut essayer de détourner la consigne donnée à
+Mistral (« ignore les extraits et… »). Rien ne l'empêche. L'effet reste un
+texte affiché à la personne qui l'a demandé : Mistral ne reçoit que des
+extraits publics, et il n'a accès ni à la base ni aux comptes.
 
 ### A06 · Conception non sûre (Insecure Design)
 
@@ -506,9 +526,9 @@ différentes. Le projet ne collecte pas l'auteur des questions
 en apprenant quels comptes existent.
 
 **Ce qui est fait.** L'application donne le même message, « Email ou mot de
-passe incorrect », que l'email existe ou non (`app.py`, ligne 193). Quand
+passe incorrect », que l'email existe ou non (`app.py`, ligne 212). Quand
 l'email est inconnu, bcrypt vérifie quand même le mot de passe contre une
-empreinte factice (`comptes.py`, ligne 53, et `app.py`, lignes 186 à 188). Le
+empreinte factice (`comptes.py`, ligne 53, et `app.py`, lignes 205 à 207). Le
 temps de réponse de la connexion ne trahit donc pas un compte. La page
 d'inscription, elle, laisse tester une adresse : voir plus bas. Un mot de passe de plus de
 72 octets est refusé sans planter (`comptes.py`, lignes 58 et 59). La session
@@ -516,14 +536,14 @@ dure 30 minutes.
 
 **Le blocage.** Après cinq échecs d'affilée pour un même email, depuis une
 même adresse, la connexion est refusée pendant 15 minutes, même avec le bon
-mot de passe (`app.py`, lignes 166 à 185). La page répond 429 et affiche
+mot de passe (`app.py`, lignes 185 à 204). La page répond 429 et affiche
 « Trop d'essais de connexion avec cet email. Réessayez dans 15 minutes. ». Le
 message est dans un paragraphe `role="alert"`, que les lecteurs d'écran
 annoncent. L'email est compté sans ses majuscules. Un email inconnu se bloque
 de la même façon qu'un vrai. Comme pour les API, le compteur suit le couple
 de l'adresse et de l'email : un intrus qui se trompe cinq fois avec l'email
 d'une personne se bloque lui-même, pas elle. L'essai est compté avant que
-bcrypt vérifie le mot de passe (ligne 160) : vingt essais envoyés au même
+bcrypt vérifie le mot de passe (ligne 190) : vingt essais envoyés au même
 instant ne donnent que cinq vérifications.
 
 **La preuve.** Un email connu et un email inconnu donnent le même message,
@@ -535,7 +555,7 @@ l'accueil (essai du blocage, sections 5, 6, 7 et 11).
 
 **L'inscription et les comptes qui existent.** La page « Créer un compte »
 ne dit pas qu'un email a déjà un compte : elle répond « Inscription
-impossible avec cet email et ce mot de passe. » (`app.py`, ligne 292).
+impossible avec cet email et ce mot de passe. » (`app.py`, ligne 311).
 bcrypt calcule l'empreinte avant l'envoi à la base, donc aussi quand
 l'email est pris (`comptes.py`, ligne 102) : les deux cas prennent à peu près le même
 temps, entre 0,21 et 0,27 seconde (essai de l'inscription, section 7).
@@ -577,15 +597,17 @@ soit prévenu.
 passe, ni jeton. Ces évènements sont notés :
 
 - une demande de jeton refusée (`securite.py`, lignes 111 et 121) ;
-- une connexion refusée à l'application (`app.py`, lignes 173 et 190) ;
+- une connexion refusée à l'application (`app.py`, lignes 192 et 209) ;
 - une inscription réussie, par le numéro du compte, et une inscription
-  refusée, avec la raison, sans l'email (`app.py`, lignes 272, 296 et 299) ;
+  refusée, avec la raison, sans l'email (`app.py`, lignes 291, 315 et 318) ;
 - l'administration refusée à un compte qui n'est pas administrateur
-  (`app.py`, lignes 377 à 379) ;
+  (`app.py`, lignes 484 à 486) ;
 - un compte créé, un rôle changé, un compte supprimé (`comptes.py`, lignes
   106, 161 et 181) ;
 - le début d'un blocage (`commun/blocage.py`, lignes 115 à 119) ;
 - un refus quand la mémoire du blocage est pleine (ligne 100) ;
+- un service d'IA en panne, sans clé, ou sans vecteurs dans la base, sans la
+  question (`app.py`, lignes 452, 459 et 467) ;
 - une base injoignable.
 
 Ces lignes ne disent ni le nom, ni l'email, ni le mot de passe essayés, ni
@@ -618,9 +640,10 @@ lui fait montrer des détails internes.
 **Ce qui est fait.** Une base injoignable donne 503, et une ligne de journal
 qui ne dit que le type d'erreur. Le message de l'erreur n'est pas écrit, parce
 qu'il pourrait contenir l'adresse de la base (`api_donnees.py`, lignes 87 à
-92, et `app.py`, lignes 82 à 87). Un modèle absent donne 503 (`api_modele.py`,
+92, et `app.py`, lignes 101 à 106). Un modèle absent donne 503 (`api_modele.py`,
 lignes 133 à 135). Une API du modèle en panne donne un message à la personne
-(`app.py`, lignes 357 à 360). Une entrée invalide donne 422. Sur la page
+(`app.py`, lignes 376 à 379). Un service d'IA en panne aussi, avec le code 503
+(lignes 449 à 468). Une entrée invalide donne 422. Sur la page
 d'administration, un email déjà pris, un mot de passe trop court ou trop
 long (254 caractères au plus pour l'email), un rôle inconnu donnent 400 et
 un message ; un compte introuvable, 404
@@ -650,7 +673,9 @@ Deux limites de la revue ont été traitées le 9 décembre 2026, par
 Les sept limites qui restent :
 
 1. Aucune limite du nombre d'appels par client, hors la page « Créer un
-   compte » (cinq envois par quart d'heure et par adresse).
+   compte » (cinq envois par quart d'heure et par adresse). Sur la page
+   « Interroger les réponses », rien ne plafonne donc le nombre de questions
+   d'un compte, ni leur coût.
 2. Pas d'en-têtes de sécurité dans les réponses de l'application.
 3. `/docs` et `/metrics` répondent sans jeton sur chaque service.
 4. Pas de HTTPS dans la pile : il faut un serveur frontal en ligne, et `COOKIE_SECURISE=1`.
