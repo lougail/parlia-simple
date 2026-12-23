@@ -110,6 +110,11 @@ Essai du 8 décembre 2026 : l'alerte `MinistereSansPerimetre` a été
 déclenchée dans un Prometheus jetable. La capture est dans
 `docs/executions/2026-12-08-incident-remaniement.md`.
 
+Essai du 23 décembre 2026 : l'alerte `ErreursServeur` s'est déclenchée après
+deux minutes d'erreurs, l'API du modèle arrêtée. La sortie est dans
+`docs/executions/2026-12-23-pannes-visibles.md`. Une première erreur isolée ne
+la déclenche pas : elle sonne quand les erreurs se répètent.
+
 ## Les journaux
 
 **Ce qui écrit un journal.** Les trois services et les scripts (collectes,
@@ -126,9 +131,9 @@ message.
 
 | Service | Nom dans le journal | Ce qu'il écrit |
 |---|---|---|
-| API de données | `api_donnees` | le démarrage ; une base injoignable (la route reçoit 503) ; une base injoignable quand Prometheus lit `/metrics` (nombre de ministères sans périmètre inconnu) |
+| API de données | `api_donnees` | le démarrage ; une base injoignable (la route reçoit 503) ; une valeur refusée par la base (400) ; une base injoignable quand Prometheus lit `/metrics` (nombre de ministères sans périmètre inconnu) |
 | API du modèle | `api_modele` | le modèle chargé ou absent ; chaque prédiction (ministère et score) ; une prédiction impossible |
-| Application | `application` | le démarrage ; une base injoignable (503) ; une API du modèle en erreur ; un service d'IA en erreur, sans clé ou sans vecteurs ; une question refusée après 20 dans l'heure ; une connexion refusée (mot de passe faux, ou email bloqué) ; une inscription réussie ou refusée ; un accès refusé à la page d'administration |
+| Application | `application` | le démarrage ; une base injoignable (503) ; une valeur refusée par la base (400) ; une API du modèle en erreur (503) ; un service d'IA en erreur, sans clé ou sans vecteurs ; une question refusée après 20 dans l'heure ; une connexion refusée (mot de passe faux, ou email bloqué) ; une inscription réussie ou refusée ; un accès refusé à la page d'administration |
 | Service d'IA, dans l'application et dans les commandes | `service_ia`, `repondre` | chaque appel à Mistral (statut, durée, jetons, coût) ; la référence et la similarité de chaque source trouvée |
 | Sécurité, dans les deux API | `securite` | une demande de jeton refusée (mot de passe faux, ou nom bloqué) |
 | Blocage, dans les trois services | `blocage` | le début d'un blocage de 15 minutes, au cinquième échec d'affilée |

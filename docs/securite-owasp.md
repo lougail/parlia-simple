@@ -364,7 +364,7 @@ réponse (`raise_for_status`). Le téléchargement de la base du Sénat a aussi
 son délai (`bloc1_donnees/mettre_a_jour_base_senat.py`, ligne 66), comme les
 appels au service d'IA (`DELAI_MAX_EN_SECONDES`, dans
 `bloc2_service_ia/configuration.py`). Si l'API du modèle tombe, l'application rattrape
-l'erreur et affiche un message (`app.py`, lignes 379 à 382). Si le service
+l'erreur, affiche un message et répond 503 (`app.py`, lignes 379 à 383). Si le service
 d'IA tombe, refuse la clé ou rend un texte vide, la page « Interroger les
 réponses » fait de même (`app.py`, lignes 461 à 480). Le fichier du
 Sénat est lu comme du texte, nettoyé, puis rangé avec des requêtes à
@@ -650,8 +650,8 @@ lui fait montrer des détails internes.
 qui ne dit que le type d'erreur. Le message de l'erreur n'est pas écrit, parce
 qu'il pourrait contenir l'adresse de la base (`api_donnees.py`, lignes 87 à
 92, et `app.py`, lignes 104 à 109). Un modèle absent donne 503 (`api_modele.py`,
-lignes 145 à 147). Une API du modèle en panne donne un message à la personne
-(`app.py`, lignes 379 à 382). Un service d'IA en panne aussi, avec le code 503
+lignes 145 à 147). Une API du modèle en panne donne 503 et un message à la
+personne (`app.py`, lignes 379 à 383). Un service d'IA en panne aussi
 (lignes 461 à 480). Une entrée invalide donne 422. Sur la page
 d'administration, un email déjà pris, un mot de passe trop court ou trop
 long (254 caractères au plus pour l'email), un rôle inconnu donnent 400 et
@@ -660,13 +660,18 @@ et un message ; jamais une erreur 500 (essai des rôles, sections 6 à 9).
 Sur la page « Créer un compte », un formulaire vide, deux mots de passe
 différents, un mot de passe trop court ou trop long, un email invalide ou
 qui contient le caractère nul donnent 400 et un message, jamais 422 ni 500
-(essai de l'inscription, sections 4 et 5).
+(essai de l'inscription, sections 4 et 5). Ailleurs, une valeur que la base
+refuse, comme le caractère nul, donne 400 et une ligne de journal qui ne la
+répète pas (`valeur_refusee`, dans `app.py` et dans `api_donnees.py`,
+`docs/executions/2026-12-23-pannes-visibles.md`).
 
 **La preuve.** La base est mise en pause. L'API de données répond 503 « La
 base ne répond pas », l'application 503 « Le service est indisponible ». Le
 journal note `ConnectionTimeout`. La base revenue, tout répond 200 (section
 A10).
-**La limite.** Aucune.
+**La limite.** Sur l'API du modèle, un titre qui contient la moitié d'un
+caractère Unicode (`\ud800`) donne encore 500. Il faut un jeton pour
+l'envoyer.
 
 ## Les limites connues, en une liste
 
