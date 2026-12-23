@@ -8,15 +8,18 @@ Lancement :  PYTHONPATH=. uv run python docs/executions/2026-12-23-page-des-repo
 
 import os
 import secrets
+from contextlib import nullcontext
 from datetime import date
 from html.parser import HTMLParser
 from pathlib import Path
+from types import SimpleNamespace
 
 from fastapi.testclient import TestClient
 
 # Un secret tiré au hasard : il ne sert qu'à cet essai.
 os.environ["JWT_SECRET"] = secrets.token_hex(32)
 
+from bloc2_service_ia import repondre as commande_repondre
 from bloc2_service_ia.client_mistral import ErreurServiceIA
 from bloc2_service_ia.repondre import REPONSE_SANS_SOURCE, Resultat, Source
 from bloc3_application import app as application
@@ -97,16 +100,20 @@ def service_en_panne(question: str) -> Resultat:
 
 
 class Lecteur(HTMLParser):
-    """Compte les éléments HTML et relève le texte affiché dans <main>."""
+    """Compte les éléments HTML, relève le texte affiché dans <main> et les liens vers le Sénat."""
 
     def __init__(self) -> None:
         super().__init__()
         self.elements, self.scripts, self.dans_main, self.textes = 0, 0, False, []
+        self.liens_du_senat = []
 
     def handle_starttag(self, tag, attrs):
         self.elements += 1
         self.scripts += tag == "script"
         self.dans_main = self.dans_main or tag == "main"
+        adresse = dict(attrs).get("href") or ""
+        if tag == "a" and adresse.startswith("https://www.senat.fr/"):
+            self.liens_du_senat.append(adresse)
 
     def handle_endtag(self, tag):
         self.dans_main = self.dans_main and tag != "main"
@@ -154,3 +161,21 @@ def mistral_ne_doit_pas_etre_appele(question: str) -> Resultat:
 application.repondre = mistral_ne_doit_pas_etre_appele
 montrer("POST /reponses · la 21e question", client.post("/reponses", data={"question": QUESTION}))
 print(f"\nstyle.css : {len(client.get('/static/style.css').content)} octets")
+
+# Le lien de chaque source (partie 10). La base est simulée : elle rend les cinq questions
+# sans adresse, comme la vraie. lire_les_sources() est la vraie fonction.
+lignes = [(r, t, posee, None, "", repondue, "") for r, t, posee, repondue, _ in SOURCES]
+curseur = SimpleNamespace(fetchall=lambda: lignes)
+base = SimpleNamespace(execute=lambda requete, parametres: curseur)
+commande_repondre.connexion = lambda: nullcontext(base)
+sources = commande_repondre.lire_les_sources({r: s for r, _, _, _, s in SOURCES})
+application.repondre = lambda question: Resultat(REPONSE, sources)
+# Un autre compte : le premier a atteint sa limite.
+application.compte_connecte = lambda request: (2, "alex.petit@exemple.fr", "utilisateur")
+reponse = client.post("/reponses", data={"question": QUESTION})
+lecteur = Lecteur()
+lecteur.feed(reponse.text)
+print("\n=== POST /reponses · le lien des sources")
+print(f"HTTP {reponse.status_code}, {len(reponse.content)} octets, {lecteur.elements} éléments")
+print("\n".join(texte for texte in lecteur.textes if texte.startswith("Lire SEQ")))
+print("\n".join(lecteur.liens_du_senat))
