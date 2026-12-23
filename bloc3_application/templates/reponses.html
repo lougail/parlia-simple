@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block titre %}Interroger les réponses{% endblock %}
+{% block contenu %}
+<h1>Interroger les réponses des ministres</h1>
+<p class="chapo">Posez une question. ParlIA répond seulement à partir des réponses déjà publiées
+  des ministres aux questions écrites du Sénat, et montre ses sources.</p>
+
+{% if erreur %}<p class="erreur" role="alert">{{ erreur }}</p>{% endif %}
+
+{# Deux zones, dans l'ordre où on les lit : la saisie, puis la réponse et ses sources. #}
+<div class="deux-colonnes">
+
+  <form method="post" action="/reponses" class="panneau zone-saisie">
+    <label for="question">Votre question</label>
+    <textarea id="question" name="question" rows="4" minlength="{{ longueur_min }}" maxlength="{{ longueur_max }}" required
+              aria-describedby="aide-question aide-envoi">{{ question }}</textarea>
+    <p id="aide-question" class="aide">Entre {{ longueur_min }} et {{ longueur_max }} caractères. La réponse prend quelques secondes.</p>
+    <p id="aide-envoi" class="aide">Votre question est envoyée à Mistral AI, qui la traite dans l'Union
+      européenne et l'AELE (Association européenne de libre-échange) : n'y écrivez aucune donnée personnelle.</p>
+    <button type="submit">Chercher une réponse</button>
+  </form>
+
+  <div class="zone-resultat">
+    {% if resultat %}
+    <section class="panneau" aria-labelledby="titre-reponse">
+      <h2 id="titre-reponse">La réponse</h2>
+      {# Le texte vient de Mistral : Jinja2 l'échappe, et le style garde ses retours à la ligne. #}
+      <p class="reponse">{{ resultat.texte }}</p>
+      {% if resultat.sources %}
+      <p class="aide">Ce texte est écrit par une IA : vérifiez-le dans les sources.</p>
+      {% endif %}
+    </section>
+    {% if resultat.sources %}
+    <section class="panneau" aria-labelledby="titre-sources">
+      <h2 id="titre-sources">Les sources</h2>
+      <p>Les questions écrites lues pour répondre, de la plus proche à la moins proche.</p>
+      <ul class="points">
+        {% for source in resultat.sources %}
+        <li>
+          <strong>{{ source.reference }}</strong> · {{ source.titre }}
+          <p class="aide">Question : {{ source.date_question.strftime("%d/%m/%Y") if source.date_question else "date inconnue" }}.
+            Réponse : {{ source.date_reponse.strftime("%d/%m/%Y") if source.date_reponse else "date inconnue" }}.</p>
+          {% if source.url %}
+          <a href="{{ source.url }}">Lire {{ source.reference }} sur le site du Sénat</a>
+          {% endif %}
+        </li>
+        {% endfor %}
+      </ul>
+    </section>
+    {% endif %}
+    {% else %}
+    <section class="panneau" aria-labelledby="titre-essayer">
+      <h2 id="titre-essayer">Pour essayer</h2>
+      <p>Un clic sur une de ces questions l'envoie.</p>
+      <ul class="exemples">
+        {% for exemple in exemples %}
+        <li>
+          <form method="post" action="/reponses">
+            <input type="hidden" name="question" value="{{ exemple }}">
+            <button type="submit" class="comme-un-lien">{{ exemple }}</button>
+          </form>
+        </li>
+        {% endfor %}
+      </ul>
+    </section>
+    {% endif %}
+  </div>
+
+</div>
+{% endblock %}

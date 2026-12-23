@@ -9,6 +9,11 @@ compte, base.html pour les pages où l'on est connecté.
 Après la connexion, le navigateur garde un jeton JWT dans un cookie « session ».
 L'application ne contient pas le modèle : elle appelle l'API du modèle (bloc 2).
 
+Deux pages pour toute personne connectée. L'accueil (/) propose trois ministères
+pour une question écrite. « Interroger les réponses » (/reponses) répond à une
+question à partir des réponses publiées des ministres, avec ses sources : elle
+appelle le service d'IA de Mistral (bloc2_service_ia/repondre.py) et ne garde rien.
+
 Après cinq mots de passe faux d'affilée pour un même email, depuis une même
 adresse, la connexion est refusée pendant 15 minutes (commun/blocage.py).
 
@@ -22,8 +27,8 @@ changé ou un compte supprimé compte dès la requête suivante.
 
 Le journal dit quand l'application démarre, quand une connexion est refusée,
 quand une inscription réussit ou est refusée, quand l'administration est
-refusée à un compte, quand l'API du modèle est en erreur, et quand la base
-ne répond pas. Jamais l'email de la personne, ni son texte, ni son mot de passe.
+refusée à un compte, quand l'API du modèle ou le service d'IA est en erreur, et
+quand la base ne répond pas. Jamais l'email de la personne, ni son texte, ni son mot de passe.
 """
 
 import logging
@@ -39,6 +44,9 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from prometheus_fastapi_instrumentator import Instrumentator
 
+from bloc2_service_ia.client_mistral import ErreurServiceIA, ServiceInutilisable
+from bloc2_service_ia.configuration import LONGUEUR_MAX_DE_LA_QUESTION
+from bloc2_service_ia.repondre import AucunVecteur, QuestionVide, Resultat, repondre
 from bloc3_application.comptes import (
     EMPREINTE_FACTICE,
     ROLES,
@@ -71,6 +79,17 @@ EXEMPLES = (
     "Désertification médicale dans les territoires ruraux",
     "Fermeture de classes dans les écoles rurales",
 )
+
+# Trois questions à essayer sur la page « Interroger les réponses ». Le 11 décembre 2026,
+# chacune a trouvé cinq sources au-dessus du seuil
+# (docs/executions/2026-12-11-recherche-par-embeddings-essais-reels.md).
+EXEMPLES_DE_QUESTIONS = (
+    "Fermeture des maternités en zone rurale",
+    "Comment lutter contre les déserts médicaux ?",
+    "Que fait l'éducation nationale contre le harcèlement scolaire ?",
+)
+# Le même minimum que le titre de l'accueil. Le maximum vient des réglages du service d'IA.
+LONGUEUR_MIN_DE_LA_QUESTION = 5
 
 app = FastAPI(title="ParlIA · application")
 app.mount("/static", StaticFiles(directory=DOSSIER / "static"), name="static")
@@ -361,6 +380,94 @@ def poser_une_question(request: Request, titre: str = Form(...), texte: str = Fo
 
     contexte = contexte_de_l_accueil(email, role, titre, texte, propositions, erreur)
     return pages.TemplateResponse(request, "accueil.html", contexte)
+
+
+def page_des_reponses(
+    request: Request,
+    email: str,
+    role: str,
+    question: str = "",
+    resultat: Resultat | None = None,
+    erreur: str | None = None,
+    status_code: int = 200,
+) -> HTMLResponse:
+    """Affiche le formulaire, puis la réponse et ses sources, ou un message d'erreur."""
+    contexte = {
+        "email": email,
+        "administrateur": role == "administrateur",
+        "question": question,
+        "resultat": resultat,
+        "erreur": erreur,
+        "exemples": EXEMPLES_DE_QUESTIONS,
+        "longueur_min": LONGUEUR_MIN_DE_LA_QUESTION,
+        "longueur_max": LONGUEUR_MAX_DE_LA_QUESTION,
+    }
+    return pages.TemplateResponse(request, "reponses.html", contexte, status_code=status_code)
+
+
+@app.get("/reponses", response_class=HTMLResponse)
+def reponses(request: Request):
+    """La page « Interroger les réponses des ministres », avant toute question."""
+    compte = compte_connecte(request)
+    if compte is None:
+        return RedirectResponse("/connexion", status_code=303)
+    _, email, role = compte
+    return page_des_reponses(request, email, role)
+
+
+@app.post(
+    "/reponses",
+    response_class=HTMLResponse,
+    responses={
+        400: {"description": "Question vide, trop courte ou trop longue"},
+        503: {"description": "Service d'IA indisponible, ou vecteurs pas encore calculés"},
+    },
+)
+def interroger_les_reponses(request: Request, question: str = Form("")):
+    """Cherche une réponse dans les réponses publiées des ministres, et l'affiche avec ses sources.
+
+    La question part chez Mistral. Ni elle ni la réponse ne sont gardées, et le
+    journal ne les écrit pas.
+    """
+    compte = compte_connecte(request)
+    if compte is None:
+        return RedirectResponse("/connexion", status_code=303)
+    _, email, role = compte
+
+    # Le navigateur envoie chaque retour à la ligne en deux caractères (\r\n) : on n'en garde qu'un.
+    question = question.replace("\r\n", "\n").strip()
+    resultat, erreur, code = None, None, 200
+    if not LONGUEUR_MIN_DE_LA_QUESTION <= len(question) <= LONGUEUR_MAX_DE_LA_QUESTION:
+        code = 400
+        erreur = (
+            f"La question doit faire entre {LONGUEUR_MIN_DE_LA_QUESTION} "
+            f"et {LONGUEUR_MAX_DE_LA_QUESTION} caractères."
+        )
+    else:
+        try:
+            resultat = repondre(question)
+        except QuestionVide:
+            code, erreur = 400, "La question est vide."
+        except AucunVecteur as manque:
+            log.error("Recherche dans les réponses impossible : %s", manque)
+            code = 503
+            erreur = (
+                "La recherche n'est pas encore prête : les questions du Sénat n'ont pas "
+                "été préparées. Prévenez un administrateur."
+            )
+        except ServiceInutilisable as refus:  # clé absente ou refusée, crédit épuisé
+            log.error("Service d'IA inutilisable : %s", refus)
+            code = 503
+            erreur = (
+                "Le service d'IA n'est pas accessible : sa clé manque ou il refuse les "
+                "demandes. Prévenez un administrateur."
+            )
+        except ErreurServiceIA as panne:
+            # Le message dit le code ou le type de l'erreur, jamais la question.
+            log.error("Appel au service d'IA en erreur : %s", panne)
+            code = 503
+            erreur = "Le service d'IA est indisponible. Réessayez dans un instant."
+    return page_des_reponses(request, email, role, question, resultat, erreur, code)
 
 
 def controler_l_administrateur(request: Request) -> tuple[int, str] | Response:

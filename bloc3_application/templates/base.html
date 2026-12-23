@@ -15,6 +15,7 @@
       <p class="devise">Les questions écrites du Sénat au Gouvernement</p>
       <nav class="menu" aria-label="Menu principal">
         <a href="/"{% if request.url.path == "/" %} aria-current="page"{% endif %}>Adresser une question</a>
+        <a href="/reponses"{% if request.url.path == "/reponses" %} aria-current="page"{% endif %}>Interroger les réponses</a>
         {% if administrateur %}
         <a href="/administration"{% if request.url.path.startswith("/administration") %} aria-current="page"{% endif %}>Administration</a>
         {% endif %}
