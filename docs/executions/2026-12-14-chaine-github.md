@@ -9,7 +9,8 @@ dans `docs/ci-cd.md`, les tests dans `docs/plan-de-tests.md`.
 
 Les sorties viennent des journaux de GitHub Actions, téléchargés avec
 `gh run view <numéro> --log`. Je n'ai gardé que les lignes utiles, sans
-l'horodatage. Le dépôt est privé : ces journaux ne se lisent qu'avec un accès.
+l'horodatage. Le 14 décembre, le dépôt était privé. Il est public depuis le
+15 décembre 2026 : ces lancements se voient dans son onglet « Actions ».
 
 ## 1. Les 537 tests sur `main`
 
@@ -252,7 +253,7 @@ Les versions étiquetées du paquet, le 14 décembre
 (`gh api --paginate users/lougail/packages/container/parlia-simple/versions`) :
 20 images, publiées du 8 au 14 décembre, chacune après un envoi sur `main`.
 Chacune porte le commit qui l'a produite (ses sept premiers caractères sont
-dans le tableau), et la dernière porte aussi `latest`. Le paquet est privé, comme le dépôt.
+dans le tableau), et la dernière porte aussi `latest`. Le paquet est privé, comme le dépôt l'était ce jour-là.
 
 | Étiquettes | Publiée le |
 |---|---|
@@ -283,7 +284,8 @@ dans le tableau), et la dernière porte aussi `latest`. Le paquet est privé, co
   préproduction du 11 décembre a construit son image sur place
   (`docs/executions/2026-12-11-preproduction-azure.md`).
 - Aucune règle de GitHub n'interdit de fusionner une pull request rouge. Le
-  dépôt est privé, sur un compte gratuit, et GitHub n'y propose pas la
-  protection de branche (`gh api repos/lougail/parlia-simple/branches/main/protection`
-  répond « Upgrade to GitHub Pro or make this repository public »). C'est moi
-  qui attends le vert avant de fusionner.
+  14 décembre, le dépôt était privé, sur un compte gratuit, et GitHub n'y
+  proposait pas la protection de branche (`gh api repos/lougail/parlia-simple/branches/main/protection`
+  répondait « Upgrade to GitHub Pro or make this repository public »). Il est
+  public depuis le 15 décembre : la règle reste à activer. C'est moi qui
+  attends le vert avant de fusionner.

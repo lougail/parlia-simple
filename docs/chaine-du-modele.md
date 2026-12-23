@@ -211,9 +211,9 @@ dès qu'il est dans le dépôt.
 Les traces d'un lancement vert et d'un lancement rouge à dessein sont dans
 `docs/executions/2026-12-08-chaine-du-modele.md`. Celle d'un lancement à la
 main, avec la liste de tous les lancements, est dans
-`docs/executions/2026-12-14-chaine-du-modele.md` : au 14 décembre, la chaîne
-a tourné sur des envois de code et une fois à la main, jamais encore par le
-calendrier.
+`docs/executions/2026-12-14-chaine-du-modele.md`, avec le premier lancement
+par le calendrier : il est parti le 15 décembre à 0 h 49 (UTC), près de
+19 heures après l'heure prévue.
 
 ## Accessibilité du document
 
