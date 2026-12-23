@@ -5,10 +5,10 @@ ce qu'il vise, ce qu'il couvre et comment il s'y prend. Elle dit ensuite
 comment installer l'environnement de test, lancer les tests, calculer la
 couverture, et lire le résultat d'un passage.
 
-Le dernier passage complet date du 23 décembre 2026 : 571 tests réussis,
+Le dernier passage complet date du 23 décembre 2026 : 581 tests réussis,
 aucun échec, 98 % du code couvert
-(`docs/executions/2026-12-23-mots-qui-ont-compte.md`, partie 3). Sans
-base, 531 tests réussissent et les 40 tests d'intégration sont écartés.
+(`docs/executions/2026-12-23-page-des-reponses.md`, partie 9). Sans
+base, 541 tests réussissent et les 40 tests d'intégration sont écartés.
 
 ## Les mots utilisés dans cette page
 
@@ -396,9 +396,9 @@ base, après ruff et bandit (`docs/ci-cd.md`).
 ## Lire un passage
 
 Le dernier passage date du 23 décembre 2026
-(`docs/executions/2026-12-23-mots-qui-ont-compte.md`, partie 3) : 571 tests
-réussis, et 98 % de couverture, soit 28 lignes non couvertes sur 1 621. Sans
-base, 531 réussissent et les 40 tests d'intégration sont écartés.
+(`docs/executions/2026-12-23-page-des-reponses.md`, partie 9) : 581 tests
+réussis, et 98 % de couverture, soit 28 lignes non couvertes sur 1 642. Sans
+base, 541 réussissent et les 40 tests d'intégration sont écartés.
 
 La lecture ci-dessous porte sur un passage plus ancien, celui du 8 décembre
 2026, avec une base jetable (`docs/executions/2026-12-08-tests.md`) :

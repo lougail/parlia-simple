@@ -266,7 +266,7 @@ question se serait terminée par une erreur 500.
 
 ## 9. Les tests
 
-Avec la base jetable de GitHub (postgres:18-alpine), dans le lancement
+Le premier passage, avant la limite de 20 questions. Avec la base jetable de GitHub (postgres:18-alpine), dans le lancement
 51307608435 de la chaîne :
 
 ```
@@ -281,6 +281,22 @@ Sans base, sur mon poste :
 ```
 $ uv run pytest -q
 530 passed, 40 skipped, 2 warnings in 18.59s
+```
+
+Avec la limite de 20 questions, dans le lancement 51313940830 de la chaîne :
+
+```
+$ uv run pytest --cov --cov-fail-under=80
+TOTAL                                          1642     28    98%
+Required test coverage of 80% reached. Total coverage: 98.29%
+======================= 581 passed, 2 warnings in 40.58s =======================
+```
+
+Et sans base, sur mon poste :
+
+```
+$ uv run pytest -q
+541 passed, 40 skipped, 2 warnings in 18.76s
 ```
 
 ## Ce que l'essai ne couvre pas
