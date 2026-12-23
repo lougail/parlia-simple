@@ -216,6 +216,16 @@ question se serait terminée par une erreur 500.
 
 ## 8. Les tests
 
+Avec la base jetable de GitHub (postgres:18-alpine), dans le lancement
+51307608435 de la chaîne :
+
+```
+$ uv run pytest --cov --cov-fail-under=80
+TOTAL                                          1616     28    98%
+Required test coverage of 80% reached. Total coverage: 98.27%
+======================= 570 passed, 2 warnings in 40.64s =======================
+```
+
 Sans base, sur mon poste :
 
 ```
