@@ -286,14 +286,16 @@ la civilité (« M. », « Mme »). Il est retiré même dans ce cas, sauf si le
 code ne le reconnaît pas. Les autres personnes citées dans un titre ou un
 texte partent toujours.
 
-**Trois points sur Mistral ne sont pas prouvés dans ce dépôt, et restent à
-vérifier.**
+**Trois points sur Mistral ne sont pas prouvés dans ce dépôt.** Le premier
+l'est ailleurs, les deux autres restent à vérifier.
 
-- Le contrat qui fait de Mistral un sous-traitant (RGPD, article 28). Le
-  dépôt ne le cite pas.
 - Le réglage « Data usage for improving our services » de la console.
   L'installation demande de le couper, pour que les questions ne servent pas
-  à entraîner les modèles de Mistral. Aucune capture ne le montre.
+  à entraîner les modèles de Mistral. Il est coupé sur mon compte : la capture
+  est hors de ce dépôt, dans mon rapport de l'épreuve E2 (figure 1, la page
+  « Confidentialité » de la console).
+- Le contrat qui fait de Mistral un sous-traitant (RGPD, article 28). Le
+  dépôt ne le cite pas.
 - La conservation nulle (ZDR), qui se demande au support de Mistral. Le
   dépôt ne dit pas si elle est demandée.
 
