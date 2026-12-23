@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Interroger les réponses · ParlIA (maquette)</title>
+  <link rel="stylesheet" href="../../bloc3_application/static/style.css">
+</head>
+<body>
+<a class="lien-evitement" href="#contenu">Aller au contenu</a>
+<div class="page">
+  <header class="bandeau">
+    <p class="marque">ParlIA</p>
+    <p class="devise">Les questions écrites du Sénat au Gouvernement</p>
+    <nav class="menu" aria-label="Menu principal">
+      <a href="adresser.html">Adresser une question</a>
+      <a href="reponses.html" aria-current="page">Interroger les réponses</a>
+    </nav>
+    <div class="compte">
+      <p>camille.martin@exemple.fr</p>
+      <form><button type="button">Se déconnecter</button></form>
+    </div>
+  </header>
+  <div class="contenu">
+  <main id="contenu">
+    <h1>Interroger les réponses des ministres</h1>
+    <p class="chapo">Posez une question. ParlIA répond seulement à partir des réponses déjà publiées
+      des ministres aux questions écrites du Sénat, et montre ses sources.</p>
+
+    <div class="deux-colonnes">
+
+      <form class="panneau zone-saisie">
+        <label for="question">Votre question</label>
+        <textarea id="question" rows="4" aria-describedby="aide-question aide-envoi">Fermeture des maternités en zone rurale</textarea>
+        <p id="aide-question" class="aide">Entre 5 et 1500 caractères. La réponse prend quelques secondes.</p>
+        <p id="aide-envoi" class="aide">Votre question est envoyée à Mistral AI, qui la traite dans l'Union
+          européenne et l'AELE (Association européenne de libre-échange) : n'y écrivez aucune donnée personnelle.</p>
+        <button type="button">Chercher une réponse</button>
+      </form>
+
+      <div class="zone-resultat">
+        <section class="panneau" aria-labelledby="titre-reponse">
+          <h2 id="titre-reponse">La réponse</h2>
+          <p class="reponse">Voici les éléments de réponse du Gouvernement concernant la fermeture des maternités en zone rurale, extraits des échanges au Sénat :
+
+- En 2019, le ministère a indiqué vouloir renforcer l'accompagnement des femmes enceintes en zone rurale via des centres périnataux de proximité et améliorer l'accès aux transports ou à l'hébergement pour les accouchements [SEQ190309589].
+- En 2023, le Gouvernement a précisé que le rapport de l'Académie de médecine sur la fermeture de petites maternités n'engageait pas sa politique, et qu'il privilégiait la sécurité et la proximité sans objectif de fermeture systématique [SEQ230305832].
+- En 2023, pour la maternité de Péronne, le ministère a évoqué des fermetures ponctuelles liées à des tensions de personnel, tout en assurant un suivi des grossesses et une orientation des patientes [SEQ230607131].
+- En 2025, concernant Guingamp, le ministère a souligné les mesures pour revaloriser les métiers de santé et améliorer la formation, mais sans réponse spécifique sur la réouverture de la maternité [SEQ250504540].
+
+Aucun extrait ne mentionne de mesures concrètes récentes pour éviter la fermeture des maternités en zone rurale ou des chiffres actualisés sur leur nombre.</p>
+          <p class="aide">Ce texte est écrit par une IA : vérifiez-le dans les sources.</p>
+        </section>
+        <section class="panneau" aria-labelledby="titre-sources">
+          <h2 id="titre-sources">Les sources</h2>
+          <p>Les questions écrites lues pour répondre, de la plus proche à la moins proche.</p>
+          <ul class="points">
+            <li>
+              <strong>SEQ190309589</strong> · Conséquences des fermetures de maternités
+              <p class="aide">Question : 21/03/2019. Réponse : 22/08/2019.</p>
+            </li>
+            <li>
+              <strong>SEQ230305832</strong> · Avenir des petites maternités
+              <p class="aide">Question : 16/03/2023. Réponse : 18/05/2023.</p>
+            </li>
+            <li>
+              <strong>SEQ230607131</strong> · Inquiétude concernant la fermeture de la maternité de Péronne et d'autres maternités en France
+              <p class="aide">Question : 08/06/2023. Réponse : 06/07/2023.</p>
+            </li>
+            <li>
+              <strong>SEQ250504540</strong> · Suspension prolongée des accouchements à la maternité de Guingamp et inégalités d'accès aux soins en milieu rural
+              <p class="aide">Question : 08/05/2025. Réponse : 19/03/2026.</p>
+            </li>
+            <li>
+              <strong>SEQ250203074</strong> · Fermeture de classes dans la ruralité
+              <p class="aide">Question : 06/02/2025. Réponse : 30/10/2025.</p>
+            </li>
+          </ul>
+        </section>
+      </div>
+
+    </div>
+  </main>
+    <footer class="pied">
+      <p>Données du Sénat, publiées sous Licence Ouverte.</p>
+      <p>Maquette du 23&nbsp;décembre&nbsp;2026. La question, la réponse et les sources sont celles d'un vrai essai du 11&nbsp;décembre.</p>
+    </footer>
+  </div>
+</div>
+</body>
+</html>

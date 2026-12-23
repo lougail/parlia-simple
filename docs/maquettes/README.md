@@ -3,9 +3,12 @@
 J'ai dessiné les écrans de l'application avant de recoder ses pages, le
 11 décembre 2026. Une fois le code relu, j'ai repris les maquettes pour
 qu'elles montrent exactement ce qui est construit. Le 23 décembre, j'y ai
-ajouté les mots qui ont le plus compté, sous chaque ministère. Une maquette est ici une page HTML sans serveur : le
+ajouté les mots qui ont le plus compté, sous chaque ministère, et la page
+« Interroger les réponses », avec son lien dans le menu. Une maquette est ici une page HTML sans serveur : le
 contenu est écrit à la main, rien ne s'envoie, et les adresses e-mail sont
 inventées. Les questions, les ministères et les scores montrés sont réels.
+La réponse des ministres aussi : elle vient d'un essai du 11 décembre
+(`docs/executions/2026-12-11-recherche-par-embeddings-essais-reels.md`).
 
 Les maquettes et les vraies pages utilisent la même feuille de style,
 `bloc3_application/static/style.css`. C'est ce qui garantit que les pages
@@ -16,9 +19,9 @@ Pour ouvrir une maquette, il suffit d'ouvrir son fichier `.html` dans un
 navigateur, depuis une copie du dépôt. Les images ci-dessous montrent le
 résultat sans rien installer.
 
-## Les six écrans
+## Les sept écrans
 
-L'application a cinq pages. L'accueil est dessiné deux fois : à la
+L'application a six pages. L'accueil est dessiné deux fois : à la
 première visite, puis après une question.
 
 | Écran | Maquette | Gabarit de la vraie page |
@@ -27,6 +30,7 @@ première visite, puis après une question.
 | Créer un compte | [inscription.html](inscription.html) | `templates/inscription.html` |
 | Accueil, première visite | [adresser-vide.html](adresser-vide.html) | `templates/accueil.html` |
 | Accueil, après une question | [adresser.html](adresser.html) | `templates/accueil.html` |
+| Interroger les réponses, après une question | [reponses.html](reponses.html) | `templates/reponses.html` |
 | Administration | [administration.html](administration.html) | `templates/administration.html` |
 | Accès refusé | [acces-refuse.html](acces-refuse.html) | `templates/interdit.html` |
 
@@ -49,6 +53,10 @@ première visite, puis après une question.
 Sur un téléphone, les trois zones passent l'une sous l'autre :
 
 ![Maquette de l'accueil sur un écran de 390 pixels de large : le bandeau en haut, puis le formulaire, les propositions et l'historique en une seule colonne](apercu-adresser-telephone.png)
+
+### Interroger les réponses
+
+![Maquette de la page Interroger les réponses après une question : le formulaire à gauche avec une phrase sur l'envoi à Mistral AI, à droite la réponse puis la liste des cinq sources avec leurs dates](apercu-reponses.png)
 
 ### Administration
 
