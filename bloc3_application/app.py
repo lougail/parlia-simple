@@ -29,8 +29,8 @@ changé ou un compte supprimé compte dès la requête suivante.
 Le journal dit quand l'application démarre, quand une connexion est refusée,
 quand une inscription réussit ou est refusée, quand un compte a posé trop de
 questions, quand l'administration est refusée à un compte, quand l'API du modèle
-ou le service d'IA est en erreur, et quand la base ne répond pas. Jamais l'email
-de la personne, ni son texte, ni son mot de passe.
+ou le service d'IA est en erreur, quand la base ne répond pas ou refuse une valeur.
+Jamais l'email de la personne, ni son texte, ni son mot de passe.
 """
 
 import logging
@@ -621,3 +621,11 @@ def supprimer_un_compte_depuis_l_administration(request: Request, identifiant: i
             request, mon_identifiant, mon_email, erreur=str(refus), status_code=400
         )
     return page_d_administration(request, mon_identifiant, mon_email, message="Compte supprimé.")
+
+
+@app.exception_handler(psycopg.DataError)
+def valeur_refusee(request: Request, erreur: psycopg.DataError) -> PlainTextResponse:
+    """La base refuse une valeur reçue, par exemple le caractère nul : la réponse est 400."""
+    # Le type de l'erreur seul : son message peut répéter ce que la personne a tapé.
+    log.warning("Valeur refusée par la base sur %s (%s)", request.url.path, type(erreur).__name__)
+    return PlainTextResponse("La demande contient un caractère interdit.", 400)

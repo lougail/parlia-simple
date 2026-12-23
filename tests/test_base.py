@@ -12,6 +12,7 @@ from pathlib import Path
 import pandas as pd
 import psycopg
 import pytest
+from fastapi.testclient import TestClient
 from psycopg import conninfo
 
 from bloc1_donnees import api_donnees, collecte, collecte_base_senat, mettre_a_jour_base_senat
@@ -19,6 +20,7 @@ from bloc2_modele import entrainer, verifier_les_donnees
 from bloc3_application import app as application
 from bloc3_application import comptes, tri_des_donnees
 from commun.base_de_donnees import connexion
+from commun.securite import creer_jeton
 
 pytestmark = [
     pytest.mark.integration,
@@ -499,3 +501,20 @@ def test_effacer_un_compte_efface_aussi_son_historique(base_propre, compte_de_te
         ).fetchone()[0]
     assert restantes == 0
     assert tri_des_donnees.effacer_un_compte(compte_de_test) is False
+
+
+def test_le_caractere_nul_est_refuse_sans_erreur_500(base_propre, compte_de_test, monkeypatch):
+    # PostgreSQL ne range pas ce caractère : psycopg lève DataError.
+    appli = TestClient(application.app, raise_server_exceptions=False)
+    formulaire = {"email": "nul\x00@exemple.fr", "mot_de_passe": "un-mot-de-passe"}
+    assert appli.post("/connexion", data=formulaire).status_code == 400
+
+    propositions = [{"perimetre": "Transports", "score": 0.7}]
+    monkeypatch.setattr(application, "proposer_des_ministeres", lambda titre, texte: propositions)
+    appli.cookies.set("session", creer_jeton(compte_de_test, audience="application"))
+    assert appli.post("/", data={"titre": "Police\x00 municipale"}).status_code == 400
+
+    api = TestClient(api_donnees.app, raise_server_exceptions=False)
+    entete = {"Authorization": f"Bearer {creer_jeton('test')}"}
+    for adresse in ("/questions/%00", "/questions?perimetre=%00"):
+        assert api.get(adresse, headers=entete).status_code == 400
