@@ -248,8 +248,8 @@ calcule que les questions qui n'ont pas encore de vecteur. Rien ne le fait
 tout seul. Sans cela, `repondre` ne voit pas les réponses arrivées depuis.
 
 Le service sait aussi proposer un périmètre pour les questions sans réponse,
-qu'une personne valide ensuite. Ces commandes (`etiqueter`, `valider` et
-`mesurer`) n'ont tourné que contre un faux service.
+qu'une personne valide ensuite avec `valider`. Les deux commandes qui l'appellent
+pour cela, `etiqueter` et `mesurer`, n'ont tourné que contre un faux service.
 
 Sa clé est `MISTRAL_API_KEY`. Tout est dans `docs/service-ia.md`.
 

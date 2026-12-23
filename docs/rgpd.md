@@ -313,8 +313,8 @@ main.
 **Les propositions du service d'IA n'ont ni durée propre ni tri
 automatique.** Elles restent tant que leur question est en base.
 
-**La mesure réelle des périmètres manque.** Les commandes `etiqueter`,
-`valider` et `mesurer` n'ont tourné que contre un faux service
+**La mesure réelle des périmètres manque.** Les commandes `etiqueter` et
+`mesurer` n'ont tourné que contre un faux service
 (`docs/executions/2026-12-08-service-ia.md`). La réponse à une question, elle,
 a été essayée avec le vrai service : par la commande les 10 et
 11 décembre (`docs/executions/2026-12-11-recherche-par-embeddings-essais-reels.md`),

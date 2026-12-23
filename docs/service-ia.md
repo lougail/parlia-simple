@@ -45,8 +45,9 @@ terminal.
 apprend sur les questions qui ont déjà reçu une réponse. Pour une question
 écrite encore sans réponse, le service peut proposer un des 24 périmètres. Une
 personne valide ou refuse ensuite chaque proposition. Rien n'est rangé comme
-étiquette sans cette validation. Trois commandes s'en occupent : `etiqueter`,
-`valider` et `mesurer`. Elles n'ont tourné que contre un faux service.
+étiquette sans cette validation. Trois commandes s'en occupent. `etiqueter` et
+`mesurer` appellent le service, et n'ont tourné que contre un faux. `valider`
+ne l'appelle pas : elle n'a servi que sur les propositions de ce faux service.
 
 **Le service retenu.** C'est **Mistral Small 4**, appelé par le **point
 d'accès européen** de Mistral.
@@ -373,7 +374,7 @@ deux sources peuvent alors porter le même texte.
 
 ## L'autre usage : proposer un périmètre, puis valider
 
-Ces commandes n'ont tourné que contre un faux service, le 8 décembre
+Ces commandes n'ont été essayées qu'avec un faux service, le 8 décembre
 (`docs/executions/2026-12-08-service-ia.md`). L'application ne les appelle pas.
 
 **Proposer.** Cette commande propose un périmètre pour les 10 questions
