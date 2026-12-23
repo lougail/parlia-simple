@@ -509,10 +509,8 @@ trois niveaux.
    limites de requêtes par seconde et de jetons par minute du modèle. La page
    Billing, Limits montre les plafonds de dépense.
 
-**La capture.** La capture de la page Usage, après la mesure réelle, va dans
-`docs/captures/console-mistral-usage.png`. Son alternative textuelle : « La page
-Usage de la console de Mistral : le coût du jour et les jetons consommés par
-mistral-small-2603. »
+**Pas de capture ici.** Ce dépôt ne garde aucune capture de la console de
+Mistral.
 
 **L'alerte.** La console permet un plafond de dépense par clé. Au-delà, les
 appels sont refusés. C'est le seul plafond global : l'application, elle, limite
@@ -627,4 +625,4 @@ la mesure, à comparer avec la page Usage de la console.
 
 ## Accessibilité du document
 
-Ce document comporte un seul titre de premier niveau et une hiérarchie de titres sans saut de niveau. Il n'a pas de figure ; la capture à venir a son alternative textuelle, écrite plus haut. Les tableaux ont une ligne d'en-tête et aucune cellule fusionnée. Les liens sont explicites hors contexte. Aucune information n'est portée par la couleur seule. Les sigles sont explicités à leur première occurrence. Recommandations suivies : Atalan, guides AcceDe pour les documents bureautiques et PDF accessibles ; association Valentin Haüy, recommandations pour la rédaction de documents accessibles.
+Ce document comporte un seul titre de premier niveau et une hiérarchie de titres sans saut de niveau. Il n'a pas de figure. Les tableaux ont une ligne d'en-tête et aucune cellule fusionnée. Les liens sont explicites hors contexte. Aucune information n'est portée par la couleur seule. Les sigles sont explicités à leur première occurrence. Recommandations suivies : Atalan, guides AcceDe pour les documents bureautiques et PDF accessibles ; association Valentin Haüy, recommandations pour la rédaction de documents accessibles.
