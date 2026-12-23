@@ -543,7 +543,8 @@ référence, sa date, son titre, le début de son texte sans la formule
 d'ouverture ni le nom de l'auteur quand ils sont reconnus, et le début de la
 réponse du ministre avec sa date. La référence part, parce que Mistral doit la
 citer. La question tapée peut contenir ce que la
-personne y a mis : c'est à elle de ne pas y écrire de donnée personnelle. Le
+personne y a mis : c'est à elle de ne pas y écrire de donnée personnelle. Si la
+base n'a aucun vecteur, rien ne part. Le
 journal et le fichier des appels ne gardent ni la question ni la réponse.
 
 **Pour le calcul des vecteurs.** Partent chez Mistral le titre et le début du
