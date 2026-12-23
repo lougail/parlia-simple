@@ -98,12 +98,31 @@ def test_mots_qui_ont_compte_du_plus_au_moins_influent(petit_modele):
         zip(petit_modele.named_steps["tfidf"].get_feature_names_out(), produits, strict=True)
     )
     assert len(mots) == 3  # le document a plus de trois mots qui comptent
-    assert [poids[mot] for mot in mots] == sorted(poids.values(), reverse=True)[:3]
+    trois_plus_lourds = sorted(poids.values(), reverse=True)[:3]
+    assert [m.poids for m in mots] == [round(p, 2) for p in trois_plus_lourds]  # arrondis
+    assert [poids[m.mot] for m in mots] == trois_plus_lourds  # chaque poids va avec son mot
 
 
 def test_mots_qui_ont_compte_ecarte_un_mot_qui_fait_baisser(petit_modele):
     position = list(petit_modele.classes_).index("Transports")
-    assert api_modele.mots_qui_ont_compte(petit_modele, "musée et train", position) == ["train"]
+    mots = api_modele.mots_qui_ont_compte(petit_modele, "musée et train", position)
+    assert [m.mot for m in mots] == ["train"]
+
+
+def test_mots_qui_ont_compte_cache_un_mot_sous_le_poids_minimal(petit_modele, monkeypatch):
+    position = list(petit_modele.classes_).index("Transports")
+    coefficients = petit_modele.named_steps["classifieur"].coef_.copy()
+    monkeypatch.setattr(petit_modele.named_steps["classifieur"], "coef_", coefficients)
+    colonne = petit_modele.named_steps["tfidf"].vocabulary_["train"]
+    # Le document n'a qu'un mot connu : sa note TF-IDF vaut 1, et son poids est son coefficient.
+    for coefficient, attendu in [
+        (0.099, []),
+        (0.101, [("train", 0.1)]),
+        (0.126, [("train", 0.13)]),
+    ]:
+        coefficients[position, colonne] = coefficient
+        mots = api_modele.mots_qui_ont_compte(petit_modele, "train", position)
+        assert [(m.mot, m.poids) for m in mots] == attendu
 
 
 def test_mots_qui_ont_compte_sans_aucun_mot_connu(petit_modele):
@@ -115,10 +134,10 @@ def test_predire_rend_les_mots_avec_ou_sans_texte(petit_modele):
     for texte in ["", None]:
         question = {"titre": "Le train", "texte": texte}
         premier = client.post("/predire", json=question, headers=entete()).json()["propositions"][0]
-        assert premier["mots"] == ["train"]
+        assert [m["mot"] for m in premier["mots"]] == ["train"]
     question = {"titre": "Le train", "texte": "La gare."}
     premier = client.post("/predire", json=question, headers=entete()).json()["propositions"][0]
-    assert set(premier["mots"]) == {"train", "gare"}  # le texte apporte ses mots
+    assert {m["mot"] for m in premier["mots"]} == {"train", "gare"}  # le texte apporte ses mots
 
 
 def test_predire_rend_trois_mots_au_plus_pour_chaque_proposition(petit_modele):
@@ -128,7 +147,10 @@ def test_predire_rend_trois_mots_au_plus_pour_chaque_proposition(petit_modele):
     assert len(propositions) == 3
     for proposition in propositions:
         assert len(proposition["mots"]) <= 3
-        assert all(isinstance(mot, str) for mot in proposition["mots"])
+        assert all(set(mot) == {"mot", "poids"} for mot in proposition["mots"])
+        poids = [mot["poids"] for mot in proposition["mots"]]
+        assert poids == sorted(poids, reverse=True)
+        assert all(p >= 0.10 for p in poids)
 
 
 def test_predire_sans_aucun_mot_connu_rend_des_listes_vides(petit_modele):

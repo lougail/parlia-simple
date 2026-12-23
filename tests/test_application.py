@@ -393,14 +393,17 @@ def test_les_propositions_ont_une_barre_et_remplacent_les_exemples(base_simulee,
 
 
 def test_la_page_montre_les_mots_qui_ont_compte(base_simulee, monkeypatch):
+    mots = [{"mot": "gare", "poids": 1.0}, {"mot": "la gare", "poids": 0.5}]
     propositions = [
-        {"perimetre": "Transports", "score": 0.7, "mots": ["gare", "la gare"]},
+        {"perimetre": "Transports", "score": 0.7, "mots": mots},
         {"perimetre": "Culture", "score": 0.1, "mots": []},
     ]
     monkeypatch.setattr(application, "proposer_des_ministeres", lambda titre, texte: propositions)
     connecter()
     page = client.post("/", data={"titre": "Fermeture de la gare"}).text
-    assert "Les mots qui ont le plus compté : gare, la gare</p>" in page
+    # split puis join : les retours à la ligne du HTML deviennent des espaces, comme à l'écran.
+    texte = " ".join(page.split())
+    assert "Les mots qui ont le plus compté : gare (1,00), la gare (0,50)</p>" in texte
     assert page.count("Les mots qui ont le plus compté") == 1  # rien pour une liste vide
 
 

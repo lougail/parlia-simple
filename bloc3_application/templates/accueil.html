@@ -36,9 +36,12 @@
           <span class="score">{{ pourcentage }} %</span>
           {# La barre répète le score : le lecteur d'écran lit déjà le pourcentage. #}
           <meter min="0" max="100" value="{{ pourcentage }}" aria-hidden="true"></meter>
-          {# Aucun mot connu du modèle : la liste est vide, et la ligne ne s'affiche pas. #}
+          {# Aucun mot ne pèse assez : la liste est vide, et la ligne ne s'affiche pas. #}
           {% if p.mots %}
-          <p class="aide">Les mots qui ont le plus compté : {{ p.mots | join(", ") }}</p>
+          <p class="aide">Les mots qui ont le plus compté :
+            {% for m in p.mots -%}
+            {{ m.mot }} ({{ "%.2f" | format(m.poids) | replace(".", ",") }}){{ ", " if not loop.last }}
+            {%- endfor %}</p>
           {% endif %}
         </li>
         {% endfor %}
