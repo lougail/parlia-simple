@@ -367,11 +367,11 @@ def poser_une_question(request: Request, titre: str = Form(...), texte: str = Fo
 
     # Le navigateur envoie chaque retour à la ligne en deux caractères (\r\n) : on n'en garde qu'un.
     titre, texte = titre.strip(), texte.replace("\r\n", "\n").strip()
-    propositions, erreur = None, None
+    propositions, erreur, code = None, None, 200
     if not 5 <= len(titre) <= 500:
-        erreur = "Le titre doit faire entre 5 et 500 caractères."
+        code, erreur = 400, "Le titre doit faire entre 5 et 500 caractères."
     elif len(texte) > 10_000:
-        erreur = "Le texte doit faire 10 000 caractères au plus."
+        code, erreur = 400, "Le texte doit faire 10 000 caractères au plus."
     else:
         try:
             propositions = proposer_des_ministeres(titre, texte)
@@ -379,10 +379,10 @@ def poser_une_question(request: Request, titre: str = Form(...), texte: str = Fo
         except requests.RequestException as panne:
             # Le message de requests dit l'adresse et le code (par exemple 503), pas la question.
             log.error("Appel à l'API du modèle en erreur : %s", panne)
+            code = 503  # l'alerte ErreursServeur compte les 5xx
             erreur = "Le service de proposition est indisponible. Réessayez dans un instant."
-
     contexte = contexte_de_l_accueil(email, role, titre, texte, propositions, erreur)
-    return pages.TemplateResponse(request, "accueil.html", contexte)
+    return pages.TemplateResponse(request, "accueil.html", contexte, status_code=code)
 
 
 def page_des_reponses(
