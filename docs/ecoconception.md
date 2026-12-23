@@ -43,10 +43,21 @@ lancée en local, avec `curl` et dans un navigateur Chromium
 | Accès refusé (403) | 1 221 octets | 26 | aucun | `style.css` |
 | La feuille de style, `style.css` | 10 828 octets | — | — | — |
 
+Le 23 décembre 2026, j'ai mesuré la page « Interroger les réponses » de la même
+façon, avec le client de test de FastAPI à la place de `curl`
+(`docs/executions/2026-12-23-page-des-reponses.md`) :
+
+| Page | Poids du HTML | Éléments HTML | JavaScript | Fichiers demandés en plus |
+|---|---:|---:|---:|---|
+| Interroger les réponses, `GET /reponses` | 3 370 octets | 49 | aucun | `style.css` |
+| Une réponse et ses cinq sources, `POST /reponses` | 5 234 octets | 56 | aucun | `style.css` |
+| « Je ne sais pas », `POST /reponses` | 2 474 octets | 36 | aucun | `style.css` |
+| La feuille de style, `style.css`, ce jour-là | 11 162 octets | — | — | — |
+
 **Ce qu'on en lit.**
 
-- **Une page entière pèse environ 16 Ko.** La page de résultat, la plus
-  lourde, fait 5,1 Ko de HTML plus 10,8 Ko de CSS. Le 8 décembre, avec
+- **Une page entière pèse environ 16 Ko.** Le 11 décembre, la page de résultat,
+  la plus lourde, fait 5,1 Ko de HTML plus 10,8 Ko de CSS. Le 8 décembre, avec
   l'ancien style, elle en faisait 5. Le nouveau style a coûté 8 Ko de CSS,
   et rien d'autre : ni image, ni police, ni JavaScript.
 - **Deux requêtes par page** : le HTML et le CSS. Le navigateur en ajoute une
@@ -56,8 +67,9 @@ lancée en local, avec `curl` et dans un navigateur Chromium
   avec 0 octet.
 - **85 éléments HTML au plus** par page. Depuis le 23 décembre, la page de
   résultat montre les mots qui ont le plus compté : un paragraphe de plus par
-  ministère, soit trois éléments, et quelques centaines d'octets. Je n'ai pas
-  refait la mesure complète.
+  ministère, soit trois éléments, et quelques centaines d'octets. Le menu de
+  chaque page connectée a aussi un lien de plus. Je n'ai pas refait la mesure
+  complète.
 - **Aucune police chargée** : le navigateur en compte zéro sur la page de
   connexion. Elle transfère 12,7 Ko en tout, en-têtes compris (1 527 octets
   pour la page, 11 128 pour le CSS), et s'affiche en 15 millisecondes.
@@ -80,9 +92,9 @@ mesures, elles, le sont.
 - **La barre de score est une balise HTML**, `<meter>` : le navigateur la
   dessine, sans image ni JavaScript.
 - **Pas d'image, pas de bibliothèque d'interface, pas de traceur.**
-- **Trois pages pour un utilisateur** : « Créer un compte », qui ne sert
-  qu'une fois, la connexion, et l'accueil. Un administrateur en a une
-  quatrième, la page « Administration ». L'accueil montre le
+- **Quatre pages pour un utilisateur** : « Créer un compte », qui ne sert
+  qu'une fois, la connexion, l'accueil, et « Interroger les réponses ». Un
+  administrateur en a une cinquième, la page « Administration ». L'accueil montre le
   formulaire, les propositions et l'historique, sans rechargement de plus.
 - **L'historique se limite aux dix dernières questions** (`app.py`,
   `lire_l_historique`). La page ne grossit donc pas avec le temps.
@@ -143,7 +155,7 @@ engagements, que je ne peux pas vérifier moi-même.
 |---|---|---|---|
 | GitHub | Le dépôt, la chaîne de tests et de publication, le registre de l'image | Je ne choisis pas la région. Les machines Linux de la chaîne tournent chez Microsoft Azure ou chez Amazon Web Services | Neutre en carbone depuis juillet 2019. Deux objectifs annoncés en 2021 : toute l'énergie d'origine renouvelable en 2025, et plus de carbone retiré qu'émis en 2030 |
 | Microsoft Azure | La machine de préproduction | Région France Central, à Paris, que j'ai choisie | Sur l'exercice 2025, Microsoft dit avoir couvert toute sa consommation d'électricité de l'année par des achats d'énergie renouvelable. Ses centres d'Europe, du Moyen-Orient et d'Afrique ont une efficacité énergétique (PUE) de 1,16 et consomment 0,03 litre d'eau par kWh. Je n'ai pas trouvé de chiffre pour la région France Central seule |
-| Mistral AI | Le service d'IA : les vecteurs et les réponses de la commande `repondre` | Le point d'accès européen, `api.eu.mistral.ai` | Une analyse de cycle de vie de son modèle Mistral Large 2, menée avec Carbone 4 et l'ADEME et publiée le 22 juillet 2025 : 1,14 g de CO2 équivalent et 45 mL d'eau pour une réponse de 400 jetons. Rien n'est publié pour Mistral Small 4 ni pour le modèle des vecteurs. L'étude dit que l'impact suit à peu près la taille du modèle |
+| Mistral AI | Le service d'IA : les vecteurs, et les réponses de la page « Interroger les réponses » et de la commande `repondre` | Le point d'accès européen, `api.eu.mistral.ai` | Une analyse de cycle de vie de son modèle Mistral Large 2, menée avec Carbone 4 et l'ADEME et publiée le 22 juillet 2025 : 1,14 g de CO2 équivalent et 45 mL d'eau pour une réponse de 400 jetons. Rien n'est publié pour Mistral Small 4 ni pour le modèle des vecteurs. L'étude dit que l'impact suit à peu près la taille du modèle |
 
 Les pages lues :
 
@@ -168,6 +180,10 @@ Ce que le projet fait de son côté pour moins solliciter ces prestataires :
 
 ## Ce qui pourrait être mieux
 
+- **Les vecteurs sont relus à chaque question** posée sur la page
+  « Interroger les réponses » : 32 285 vecteurs de 4 096 octets, soit environ
+  132 Mo lus dans la base. Les garder en mémoire éviterait cette lecture, mais
+  il faudrait les recharger après chaque collecte.
 - **L'icône de l'onglet.** Une ligne `<link rel="icon" href="data:,">` dans
   les deux gabarits de base (`templates/base.html` et
   `templates/base_entree.html`) supprimerait la requête `/favicon.ico` en

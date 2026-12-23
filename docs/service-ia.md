@@ -234,21 +234,45 @@ qu'une proposition.
 
 Depuis 2017, les ministres ont répondu à plus de 31 000 questions écrites du
 Sénat. Une personne qui se demande ce que le Gouvernement a déjà dit sur un
-sujet peut maintenant poser sa question en une commande :
+sujet peut poser sa question de deux façons :
+
+- dans l'application, sur la page « Interroger les réponses » (`/reponses`),
+  une fois connectée ;
+- dans un terminal, avec une commande :
 
 ```bash
 uv run --env-file .env python -m bloc2_service_ia.repondre "Que fait l'État contre le frelon asiatique ?"
 ```
 
-La commande cherche d'abord dans la base les cinq questions écrites les plus
+Les deux appellent la même fonction, `repondre()`, dans
+`bloc2_service_ia/repondre.py` : la réponse est la même.
+
+`repondre()` cherche d'abord dans la base les cinq questions écrites les plus
 proches par le sens, parmi celles qui ont reçu une réponse. Si aucune n'est
 assez proche, elle répond qu'elle ne sait pas. Sinon, elle envoie à Mistral
 la question tapée et un extrait de chaque question trouvée, avec la réponse du
 ministre. La consigne (`consigne-reponse-v1.txt`) lui demande de répondre
 seulement à partir de ces extraits, et de citer la référence de chaque
-question qu'il utilise. La commande affiche sa réponse, puis la liste des
+question qu'il utilise. La commande et la page affichent sa réponse, puis la liste des
 sources, avec leurs dates et, quand on la connaît, l'adresse de la page du
 Sénat. Chaque phrase peut ainsi se vérifier.
+
+**La page.** `bloc3_application/app.py` lit la question du formulaire, vérifie
+sa longueur (de 5 à 1 500 caractères), appelle `repondre()` et affiche le
+résultat avec le gabarit `reponses.html`. Elle ne garde rien : ni la question,
+ni la réponse, et il n'y a pas d'historique. Elle dit que la question part
+chez Mistral AI, et que le texte affiché est écrit par une IA. Quand quelque
+chose manque, elle reste affichée avec un message :
+
+| Ce qui se passe | Code | Ce que dit la page |
+|---|---|---|
+| Question vide, trop courte ou trop longue | 400 | la longueur attendue ; rien ne part chez Mistral |
+| Aucun vecteur dans la base | 503 | la recherche n'est pas encore prête |
+| Clé absente ou refusée, crédit épuisé | 503 | le service d'IA n'est pas accessible |
+| Mistral en panne, trop lent, ou réponse vide | 503 | le service d'IA est indisponible, à réessayer |
+
+Avec Docker, le service `application` reçoit `MISTRAL_API_KEY` du fichier
+`.env`. Sans clé, l'application démarre quand même : seule cette page le dit.
 
 **Pourquoi une recherche par le sens.** La première version cherchait par les
 mots, avec la recherche en texte intégral de PostgreSQL. Sur douze questions
@@ -291,6 +315,7 @@ questions qui ont une réponse (32 285 sur ma base le 11 décembre), et on garde
 les cinq plus grandes. Sur la base de l'essai,
 avec de faux vecteurs, la lecture prend de 0,55 à 0,84 seconde, le calcul
 moins de 12 millisecondes (`docs/executions/2026-12-10-recherche-par-embeddings.md`).
+Cette lecture recommence à chaque question, sur la page comme en commande.
 Le journal écrit la similarité de chaque source trouvée, sans le texte de la
 question : c'est ce qui sert à régler le seuil.
 
@@ -304,7 +329,7 @@ question, une réponse.
 dans le sujet et six hors sujet (une recette, le wifi, le football, la météo).
 Hors sujet, la question la plus proche a une similarité de 0,745 à 0,797. Dans
 le sujet, les cinquante sources trouvées vont de 0,814 à 0,904. Le seuil est à
-0,81, entre les deux : en dessous, la commande répond qu'elle ne sait pas, sans
+0,81, entre les deux : en dessous, `repondre()` répond qu'elle ne sait pas, sans
 demander de réponse à Mistral. Il est placé du côté bas, parce qu'une vraie
 question refusée à tort perd sa réponse, alors qu'une question hors sujet
 gardée à tort coûte seulement un appel, auquel Mistral répond qu'il n'a rien
@@ -334,7 +359,8 @@ Ils couvrent :
 - la mesure de bout en bout, contre une API simulée.
 
 `tests/test_service_ia_base.py` essaie l'étiquetage et la validation sur une
-vraie base.
+vraie base. `tests/test_repondre.py` essaie `repondre()`, et
+`tests/test_reponses.py` la page de l'application.
 
 **La mesure réelle**, à lancer avec sa propre clé :
 
@@ -379,10 +405,12 @@ résumé chiffré va dans `mesure-<date>.md`, à recopier dans `docs/executions/
 
 ## Le monitorage
 
-**Pourquoi pas Prometheus.** Le service n'est pas un serveur qui tourne en
-continu : ce sont des commandes lancées à la main. Un compteur Prometheus
-n'aurait rien à lire entre deux passages. Le suivi tient donc en trois
-niveaux.
+**Pourquoi pas de mesure Prometheus à part.** La plupart des appels viennent
+de commandes lancées à la main : un compteur n'aurait rien à lire entre deux
+passages. La page « Interroger les réponses », elle, tourne dans
+l'application, que Prometheus surveille déjà : une panne de Mistral y donne
+un code 503, que compte l'alerte `ErreursServeur` (`docs/surveillance.md`). Le
+suivi des appels tient en trois niveaux.
 
 1. **Chaque appel** écrit une ligne dans le journal du terminal, et une ligne
    dans `resultats/appels-service-ia.csv`. Cette ligne donne la date, la
@@ -393,7 +421,9 @@ niveaux.
    l'adresse, le modèle, l'heure et l'identifiant de la réponse : c'est ce
    fichier. Un appel en échec (5xx, réseau, 4xx) y laisse aussi sa ligne, au
    statut « erreur ». La durée est celle de l'appel, sans l'attente qui suit
-   un 429.
+   un 429. Pour la page, avec Docker, ce fichier est dans le conteneur de
+   l'application (`/app/resultats/`) et disparaît quand le conteneur est
+   recréé.
 2. **Chaque passage** se termine par un bilan : appels réussis et en erreur,
    étiquettes, refus, hors liste, jetons, durée et coût.
 3. **La console de Mistral** donne la consommation vue par Mistral, à
@@ -471,7 +501,7 @@ la formule d'ouverture ni le nom de l'auteur quand ils sont reconnus. Jamais
 la référence, la date ni la réponse du ministre. Une fois pour toutes, puis
 pour les questions nouvelles.
 
-**Pour la commande `repondre`.** Partent chez Mistral la question tapée par
+**Pour `repondre()`, par la commande ou par la page.** Partent chez Mistral la question tapée par
 la personne, une première fois seule pour calculer son vecteur, puis avec
 les extraits : pour chacune des cinq sources au plus sa référence, sa date,
 son titre, le début de son texte sans la formule d'ouverture ni le nom de
@@ -481,7 +511,7 @@ personne y a mis : c'est à elle de ne pas y écrire de donnée personnelle. Le
 journal et le fichier des appels ne gardent ni la question ni la réponse.
 
 **Côté ParlIA.** Les réponses brutes et le fichier des appels restent dans
-`resultats/`, sur le poste, hors de Git.
+`resultats/`, sur le poste ou dans le conteneur de l'application, hors de Git.
 
 ## Le coût
 
@@ -499,7 +529,7 @@ une dizaine en sortie. Cela fait autour de 0,0003 $ la question, et environ
 0,03 $ pour la mesure de 96 questions. Le chiffre réel est dans le résumé de
 la mesure, à comparer avec la page Usage de la console.
 
-**Pour la commande `repondre`.** Sur les quatre réponses réelles des 10 et
+**Pour `repondre()`, par la commande ou par la page.** Sur les quatre réponses réelles des 10 et
 11 décembre, le message envoyé fait de 3 362 à 3 704 jetons, et la réponse de
 25 à 309 jetons. Une réponse coûte de 0,0006 $ à 0,0008 $. Le vecteur de la
 question tapée coûte 0,000002 $.

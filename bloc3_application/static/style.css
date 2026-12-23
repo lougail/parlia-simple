@@ -288,6 +288,11 @@ meter::-webkit-meter-bar { background: var(--brume); border: none; border-radius
 meter::-webkit-meter-optimum-value { background: var(--velours); border-radius: 999px; }
 meter::-moz-meter-bar { background: var(--velours); border-radius: 999px; }
 
+/* ---------- La réponse tirée des réponses des ministres ---------- */
+
+/* Le texte garde ses retours à la ligne, et un mot trop long passe à la ligne. */
+.reponse { margin: 0; white-space: pre-line; overflow-wrap: anywhere; }
+
 /* ---------- Les listes d'explication ---------- */
 
 .exemples { margin: 0; padding: 0; list-style: none; }

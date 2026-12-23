@@ -262,6 +262,67 @@
         }
       }
     },
+    "/reponses": {
+      "get": {
+        "summary": "Reponses",
+        "description": "La page « Interroger les réponses des ministres », avant toute question.",
+        "operationId": "reponses_reponses_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Interroger Les Reponses",
+        "description": "Cherche une réponse dans les réponses publiées des ministres, et l'affiche avec ses sources.\n\nLa question part chez Mistral. Ni elle ni la réponse ne sont gardées, et le\njournal ne les écrit pas.",
+        "operationId": "interroger_les_reponses_reponses_post",
+        "requestBody": {
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_interroger_les_reponses_reponses_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Question vide, trop courte ou trop longue"
+          },
+          "503": {
+            "description": "Service d'IA indisponible, ou vecteurs pas encore calculés"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/administration": {
       "get": {
         "summary": "Administration",
@@ -475,6 +536,17 @@
           "role"
         ],
         "title": "Body_creer_un_compte_depuis_l_administration_administration_comptes_post"
+      },
+      "Body_interroger_les_reponses_reponses_post": {
+        "properties": {
+          "question": {
+            "type": "string",
+            "title": "Question",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "title": "Body_interroger_les_reponses_reponses_post"
       },
       "Body_poser_une_question__post": {
         "properties": {
