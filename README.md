@@ -221,7 +221,8 @@ mesures sont dans `notebooks/02-entrainer-et-comparer.ipynb`, sections 6, 10
 et 14, avec leurs sorties gardées.
 
 **L'API du modèle** (`api_modele.py`) : `POST /predire` reçoit un titre, et un
-texte facultatif. Elle rend trois ministères. Elle demande un jeton.
+texte facultatif. Elle rend trois ministères, avec pour chacun les mots de la
+question qui ont le plus compté, cinq au plus. Elle demande un jeton.
 
 **Le prototype** (`prototype_streamlit.py`) : une page pour essayer le modèle,
 écrite en Python avec Streamlit, sans HTML. Il appelle l'API du modèle.
@@ -248,7 +249,8 @@ Sa clé est `MISTRAL_API_KEY`. Tout est dans `docs/service-ia.md`.
 
 **L'application** (`app.py`) : on crée son compte, on se connecte, on écrit un titre (et le texte,
 si on l'a), et on voit trois ministères, le premier en grand, chacun avec une
-barre pour son score. On voit aussi son historique, qui ne garde que le
+barre pour son score et, dessous, les mots de la question qui ont le plus
+compté. On voit aussi son historique, qui ne garde que le
 titre : un clic sur un titre repose la question, sans son texte. Tant
 qu'aucune proposition n'est affichée, la page propose trois titres à essayer.
 

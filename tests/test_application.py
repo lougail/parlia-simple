@@ -392,6 +392,18 @@ def test_les_propositions_ont_une_barre_et_remplacent_les_exemples(base_simulee,
     assert "Pour essayer" not in page
 
 
+def test_la_page_montre_les_mots_qui_ont_compte(base_simulee, monkeypatch):
+    propositions = [
+        {"perimetre": "Transports", "score": 0.7, "mots": ["gare", "la gare"]},
+        {"perimetre": "Culture", "score": 0.1, "mots": []},
+    ]
+    monkeypatch.setattr(application, "proposer_des_ministeres", lambda titre, texte: propositions)
+    connecter()
+    page = client.post("/", data={"titre": "Fermeture de la gare"}).text
+    assert "Les mots qui ont le plus compté : gare, la gare</p>" in page
+    assert page.count("Les mots qui ont le plus compté") == 1  # rien pour une liste vide
+
+
 def test_une_saisie_refusee_garde_les_exemples(base_simulee):
     connecter()
     page = client.post("/", data={"titre": "abc"}).text

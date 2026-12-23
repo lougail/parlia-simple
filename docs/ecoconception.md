@@ -54,7 +54,10 @@ lancée en local, avec `curl` et dans un navigateur Chromium
 - **Le CSS ne se retélécharge pas.** À la deuxième visite, le navigateur
   demande s'il a changé (en-tête `If-None-Match`). Le serveur répond 304,
   avec 0 octet.
-- **85 éléments HTML au plus** par page.
+- **85 éléments HTML au plus** par page. Depuis le 23 décembre, la page de
+  résultat montre les mots qui ont le plus compté : un paragraphe de plus par
+  ministère, soit trois éléments, et quelques centaines d'octets. Je n'ai pas
+  refait la mesure complète.
 - **Aucune police chargée** : le navigateur en compte zéro sur la page de
   connexion. Elle transfère 12,7 Ko en tout, en-têtes compris (1 527 octets
   pour la page, 11 128 pour le CSS), et s'affiche en 15 millisecondes.
