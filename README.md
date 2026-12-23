@@ -36,7 +36,7 @@ depuis 2017, sous Licence Ouverte. Le modèle apprend sur les questions écrites
 | 1 · Les données | `bloc1_donnees/` | Collecte des trois sources, base PostgreSQL, API de données | `collecte.py`, `collecte_base_senat.py`, `schema.sql`, `api_donnees.py` |
 | 2 · Le modèle d'IA | `bloc2_modele/`, `bloc2_service_ia/` | Préparation du texte, entraînement, API du modèle, prototype Streamlit, service d'IA du marché | `preparer_texte.py`, `entrainer.py`, `api_modele.py`, `prototype_streamlit.py`, `client_mistral.py` |
 | 3 · L'application | `bloc3_application/`, `monitoring/` | Application web, comptes, Prometheus, Grafana | `app.py`, `comptes.py`, `monitoring/alertes.yml` |
-| Partagé | `commun/` | La connexion à la base, la sécurité JWT, le blocage des connexions, l'appel à l'API du modèle | `securite.py`, `blocage.py` |
+| Partagé | `commun/` | La connexion à la base, la sécurité JWT, le blocage des connexions, la limite de questions, l'appel à l'API du modèle | `securite.py`, `blocage.py`, `limite_de_questions.py` |
 
 ## Documentation
 
@@ -264,7 +264,8 @@ qu'aucune proposition n'est affichée, la page propose trois titres à essayer.
 **Interroger les réponses** (`/reponses`) : le deuxième lien du menu. On tape une
 question, et la page affiche une réponse tirée des réponses publiées des
 ministres, puis ses sources. Si rien d'assez proche n'a été publié, elle dit
-qu'elle ne sait pas. La question part chez Mistral AI, et rien n'est gardé.
+qu'elle ne sait pas. La question part chez Mistral AI. Ni elle ni la réponse ne
+sont gardées. Chaque question se paie : un compte en pose 20 par heure au plus.
 Cette page a besoin de la clé `MISTRAL_API_KEY` et des vecteurs (plus haut,
 « Le service d'IA du marché »). Sans eux, elle affiche un message, et le reste
 de l'application marche.
@@ -575,8 +576,9 @@ le code du modèle ou `perimetres.csv` change. Le détail :
 - L'application n'envoie aucun email. Elle ne vérifie donc pas que la
   personne qui crée un compte possède l'adresse qu'elle tape. Un
   administrateur peut supprimer un compte créé avec l'adresse d'un autre.
-- Rien ne limite le nombre de questions qu'un compte envoie sur la page
-  « Interroger les réponses », donc leur coût chez Mistral. Un plafond de
-  dépense se règle dans la console de Mistral.
+- Sur la page « Interroger les réponses », la limite de 20 questions par heure
+  est par compte, et elle est comptée dans la mémoire du service : elle repart
+  de zéro quand il redémarre. L'application n'a pas de plafond global de
+  dépense : il se règle dans la console de Mistral.
 - Après un nouvel entraînement, l'API du modèle doit être redémarrée :
   `docker compose restart api-modele`.

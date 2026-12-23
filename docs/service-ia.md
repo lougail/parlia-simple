@@ -258,7 +258,8 @@ sources, avec leurs dates et, quand on la connaît, l'adresse de la page du
 Sénat. Chaque phrase peut ainsi se vérifier.
 
 **La page.** `bloc3_application/app.py` lit la question du formulaire, vérifie
-sa longueur (de 5 à 1 500 caractères), appelle `repondre()` et affiche le
+sa longueur (de 5 à 1 500 caractères) et le nombre de questions du compte
+(20 par heure au plus), appelle `repondre()` et affiche le
 résultat avec le gabarit `reponses.html`. Elle ne garde rien : ni la question,
 ni la réponse, et il n'y a pas d'historique. Elle dit que la question part
 chez Mistral AI, et que le texte affiché est écrit par une IA. Quand quelque
@@ -267,9 +268,16 @@ chose manque, elle reste affichée avec un message :
 | Ce qui se passe | Code | Ce que dit la page |
 |---|---|---|
 | Question vide, trop courte ou trop longue | 400 | la longueur attendue ; rien ne part chez Mistral |
+| Déjà 20 questions posées par ce compte dans l'heure | 429 | le compte a posé 20 questions en une heure, à réessayer plus tard ; rien ne part chez Mistral |
 | Aucun vecteur dans la base | 503 | la recherche n'est pas encore prête |
 | Clé absente ou refusée, crédit épuisé | 503 | le service d'IA n'est pas accessible |
 | Mistral en panne, trop lent, ou réponse vide | 503 | le service d'IA est indisponible, à réessayer |
+
+**La limite de 20 questions par heure.** Chaque question se paie. La limite
+évite qu'un compte en envoie des centaines en une heure, même sans le vouloir. Le compteur
+est dans `commun/limite_de_questions.py`, dans la mémoire du service : il repart
+de zéro au redémarrage. Une question trop courte ou trop longue ne compte pas.
+La commande `repondre`, lancée dans un terminal, n'a pas cette limite.
 
 Avec Docker, le service `application` reçoit `MISTRAL_API_KEY` du fichier
 `.env`. Sans clé, l'application démarre quand même : seule cette page le dit.
@@ -441,7 +449,8 @@ Usage de la console de Mistral : le coût du jour et les jetons consommés par
 mistral-small-2603. »
 
 **L'alerte.** La console permet un plafond de dépense par clé. Au-delà, les
-appels sont refusés.
+appels sont refusés. C'est le seul plafond global : l'application, elle, limite
+seulement chaque compte à 20 questions par heure.
 
 Source : [Usage and rate limits sur docs.mistral.ai](https://docs.mistral.ai/admin/billing-usage/usage-limits).
 
@@ -532,7 +541,8 @@ la mesure, à comparer avec la page Usage de la console.
 **Pour `repondre()`, par la commande ou par la page.** Sur les quatre réponses réelles des 10 et
 11 décembre, le message envoyé fait de 3 362 à 3 704 jetons, et la réponse de
 25 à 309 jetons. Une réponse coûte de 0,0006 $ à 0,0008 $. Le vecteur de la
-question tapée coûte 0,000002 $.
+question tapée coûte 0,000002 $. Avec 20 questions par heure au plus, un compte
+coûte moins de 0,02 $ par heure.
 
 **Pour le calcul des vecteurs.** Mistral Embed coûte 0,10 $ par million de
 jetons ([fiche du modèle sur docs.mistral.ai](https://docs.mistral.ai/models/mistral-embed-23-12)),
