@@ -1,0 +1,231 @@
+# Essai du 23 décembre 2026 · La page « Interroger les réponses »
+
+L'application a une page de plus, `/reponses`. Une personne connectée y tape une
+question. La page affiche une réponse tirée des réponses publiées des ministres,
+puis ses sources, ou dit qu'elle ne sait pas.
+
+**Mistral est simulé ici.** Cet essai montre la page, pas le service d'IA. La
+fonction `repondre()` est remplacée par une fausse, qui rend la réponse et les
+cinq sources d'un vrai essai du 11 décembre. La preuve que le service répond
+vraiment est dans cet essai-là, partie 5 :
+`docs/executions/2026-12-11-recherche-par-embeddings-essais-reels.md`. Le script
+vérifie que la réponse et les sources y sont mot pour mot.
+
+L'application tourne dans le programme, avec le client de test de FastAPI, sans
+serveur ni base. Le compte est une valeur d'essai. Pour chaque page, le script
+affiche le code, le poids et le texte de la partie principale :
+
+```
+$ PYTHONPATH=. uv run python docs/executions/2026-12-23-page-des-reponses.py
+```
+
+## 1. La page vide
+
+```
+=== GET /reponses
+HTTP 200, 3370 octets, 49 éléments, 0 script
+Interroger les réponses des ministres
+Posez une question. ParlIA répond seulement à partir des réponses déjà publiées
+des ministres aux questions écrites du Sénat, et montre ses sources.
+Votre question
+Entre 5 et 1500 caractères. La réponse prend quelques secondes.
+Votre question est envoyée à Mistral AI, qui la traite dans l'Union
+européenne et l'AELE (Association européenne de libre-échange) : n'y écrivez aucune donnée personnelle.
+Chercher une réponse
+Pour essayer
+Un clic sur une de ces questions l'envoie.
+Fermeture des maternités en zone rurale
+Comment lutter contre les déserts médicaux ?
+Que fait l'éducation nationale contre le harcèlement scolaire ?
+```
+
+## 2. Une question dans le sujet
+
+```
+=== POST /reponses · Fermeture des maternités en zone rurale
+HTTP 200, 5234 octets, 56 éléments, 0 script
+Interroger les réponses des ministres
+Posez une question. ParlIA répond seulement à partir des réponses déjà publiées
+des ministres aux questions écrites du Sénat, et montre ses sources.
+Votre question
+Fermeture des maternités en zone rurale
+Entre 5 et 1500 caractères. La réponse prend quelques secondes.
+Votre question est envoyée à Mistral AI, qui la traite dans l'Union
+européenne et l'AELE (Association européenne de libre-échange) : n'y écrivez aucune donnée personnelle.
+Chercher une réponse
+La réponse
+Voici les éléments de réponse du Gouvernement concernant la fermeture des maternités en zone rurale, extraits des échanges au Sénat :
+- En 2019, le ministère a indiqué vouloir renforcer l'accompagnement des femmes enceintes en zone rurale via des centres périnataux de proximité et améliorer l'accès aux transports ou à l'hébergement pour les accouchements [SEQ190309589].
+- En 2023, le Gouvernement a précisé que le rapport de l'Académie de médecine sur la fermeture de petites maternités n'engageait pas sa politique, et qu'il privilégiait la sécurité et la proximité sans objectif de fermeture systématique [SEQ230305832].
+- En 2023, pour la maternité de Péronne, le ministère a évoqué des fermetures ponctuelles liées à des tensions de personnel, tout en assurant un suivi des grossesses et une orientation des patientes [SEQ230607131].
+- En 2025, concernant Guingamp, le ministère a souligné les mesures pour revaloriser les métiers de santé et améliorer la formation, mais sans réponse spécifique sur la réouverture de la maternité [SEQ250504540].
+Aucun extrait ne mentionne de mesures concrètes récentes pour éviter la fermeture des maternités en zone rurale ou des chiffres actualisés sur leur nombre.
+Ce texte est écrit par une IA : vérifiez-le dans les sources.
+Les sources
+Les questions écrites lues pour répondre, de la plus proche à la moins proche.
+SEQ190309589
+· Conséquences des fermetures de maternités
+Question : 21/03/2019.
+Réponse : 22/08/2019.
+SEQ230305832
+· Avenir des petites maternités
+Question : 16/03/2023.
+Réponse : 18/05/2023.
+SEQ230607131
+· Inquiétude concernant la fermeture de la maternité de Péronne et d'autres maternités en France
+Question : 08/06/2023.
+Réponse : 06/07/2023.
+SEQ250504540
+· Suspension prolongée des accouchements à la maternité de Guingamp et inégalités d'accès aux soins en milieu rural
+Question : 08/05/2025.
+Réponse : 19/03/2026.
+SEQ250203074
+· Fermeture de classes dans la ruralité
+Question : 06/02/2025.
+Réponse : 30/10/2025.
+```
+
+Les sources n'ont pas de lien : le 11 décembre, la base ne connaissait pas
+l'adresse de leurs pages. Quand elle la connaît, la page affiche « Lire … sur le
+site du Sénat » (`tests/test_reponses.py`,
+`test_une_question_affiche_la_reponse_et_sa_source`).
+
+## 3. Une question hors sujet
+
+```
+=== POST /reponses · Quelle est la recette de la tarte aux pommes ?
+HTTP 200, 2474 octets, 36 éléments, 0 script
+Interroger les réponses des ministres
+Posez une question. ParlIA répond seulement à partir des réponses déjà publiées
+des ministres aux questions écrites du Sénat, et montre ses sources.
+Votre question
+Quelle est la recette de la tarte aux pommes ?
+Entre 5 et 1500 caractères. La réponse prend quelques secondes.
+Votre question est envoyée à Mistral AI, qui la traite dans l'Union
+européenne et l'AELE (Association européenne de libre-échange) : n'y écrivez aucune donnée personnelle.
+Chercher une réponse
+La réponse
+Je ne sais pas : aucune question écrite du Sénat ayant reçu une réponse n'est assez proche de la vôtre.
+```
+
+Il n'y a pas de liste de sources.
+
+## 4. Mistral en panne
+
+```
+=== POST /reponses · Mistral en panne
+HTTP 503, 3510 octets, 50 éléments, 0 script
+Interroger les réponses des ministres
+Posez une question. ParlIA répond seulement à partir des réponses déjà publiées
+des ministres aux questions écrites du Sénat, et montre ses sources.
+Le service d'IA est indisponible. Réessayez dans un instant.
+Votre question
+Fermeture des maternités en zone rurale
+Entre 5 et 1500 caractères. La réponse prend quelques secondes.
+Votre question est envoyée à Mistral AI, qui la traite dans l'Union
+européenne et l'AELE (Association européenne de libre-échange) : n'y écrivez aucune donnée personnelle.
+Chercher une réponse
+Pour essayer
+Un clic sur une de ces questions l'envoie.
+Fermeture des maternités en zone rurale
+Comment lutter contre les déserts médicaux ?
+Que fait l'éducation nationale contre le harcèlement scolaire ?
+```
+
+La page reste debout, la question reste dans le champ, et le code 503 est compté
+par la surveillance.
+
+## 5. Le poids
+
+Le poids de chaque page est dans les sorties ci-dessus. La feuille de style, la
+seule autre requête :
+
+```
+style.css : 11162 octets
+```
+
+## 6. Le journal
+
+Le journal de tout l'essai, pour les quatre pages et la feuille de style :
+
+```
+2026-12-23 11:13:49,632 INFO application Application démarrée
+2026-12-23 11:13:49,661 INFO httpx HTTP Request: GET http://127.0.0.1:8042/reponses "HTTP/1.1 200 OK"
+2026-12-23 11:13:49,663 INFO httpx HTTP Request: POST http://127.0.0.1:8042/reponses "HTTP/1.1 200 OK"
+2026-12-23 11:13:49,665 INFO httpx HTTP Request: POST http://127.0.0.1:8042/reponses "HTTP/1.1 200 OK"
+2026-12-23 11:13:49,666 ERROR application Appel au service d'IA en erreur : Service d'IA injoignable : ConnectTimeout
+2026-12-23 11:13:49,666 INFO httpx HTTP Request: POST http://127.0.0.1:8042/reponses "HTTP/1.1 503 Service Unavailable"
+2026-12-23 11:13:49,672 INFO httpx HTTP Request: GET http://127.0.0.1:8042/static/style.css "HTTP/1.1 200 OK"
+```
+
+Les lignes `httpx` viennent du client de test. La panne y est, avec le type de l'erreur. Ni la question ni la réponse n'y sont.
+
+## 7. L'image Docker
+
+L'image est construite, puis essayée dans des conteneurs jetables, sans clé et sans
+base. Les conteneurs et l'image sont ensuite effacés. D'abord, les droits et les
+fichiers :
+
+```
+$ docker build -q -t parlia-reponses-essai .
+$ docker run --rm --name parlia-reponses-essai-2 parlia-reponses-essai sh -c 'touch /app/x; ls -ld /app /app/resultats; ls /app/bloc2_service_ia'
+touch: cannot touch '/app/x': Permission denied
+drwxr-xr-x 1 root   root 18 Dec 23 10:12 /app
+drwxr-xr-x 1 parlia root  0 Dec 23 10:12 /app/resultats
+__init__.py
+calculer_les_embeddings.py
+client_mistral.py
+configuration.py
+consigne-reponse-v1.txt
+consigne-v1.txt
+etiqueter.py
+mesurer.py
+repondre.py
+valider.py
+verifier_l_acces.py
+```
+
+Ensuite, un petit programme importe l'application, lit la consigne et écrit une
+ligne dans le fichier des appels :
+
+```python
+import os
+
+os.environ["JWT_SECRET"] = "secret-d-essai-de-plus-de-32-caracteres"
+from bloc2_service_ia import client_mistral, configuration
+from bloc3_application import app
+
+print(app.app.title, "importée ; clé :", repr(os.environ.get("MISTRAL_API_KEY", "")))
+print(configuration.lire_la_consigne(configuration.FICHIER_CONSIGNE_REPONSE)[:58])
+appel = client_mistral.Reponse("erreur", None, "", 0, 0, 0.1, "")
+client_mistral.noter_l_appel("repondre", appel)
+print(client_mistral.FICHIER_DES_APPELS.read_text())
+```
+
+```
+ParlIA · application importée ; clé : ''
+Tu aides une personne à savoir ce que le Gouvernement a dé
+date,commande,adresse,modele,consigne,statut,duree_s,jetons_entree,jetons_sortie,cout_dollars,identifiant
+2026-12-23T10:17:52,repondre,https://api.eu.mistral.ai/v1/chat/completions,mistral-small-2603,consigne-v1,erreur,0.1,0,0,0.000000,
+```
+
+Le programme du conteneur n'a pas le droit d'écrire dans `/app`. Or chaque appel à
+Mistral écrit une ligne dans `resultats/appels-service-ia.csv`. Le `Dockerfile`
+crée donc ce dossier et le donne à l'utilisateur `parlia`. Sans cela, chaque
+question se serait terminée par une erreur 500.
+
+## 8. Les tests
+
+Sans base, sur mon poste :
+
+```
+$ uv run pytest -q
+530 passed, 40 skipped, 2 warnings in 18.59s
+```
+
+## Ce que l'essai ne couvre pas
+
+- Aucune question n'est partie chez Mistral depuis la page. L'essai réel reste à
+  faire, avec la clé, sur l'application lancée par Docker.
+- Le temps d'attente dans le navigateur n'est pas mesuré.
+- La page n'a pas été écoutée avec un lecteur d'écran, ni essayée au clavier.
