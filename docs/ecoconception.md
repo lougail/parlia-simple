@@ -49,9 +49,9 @@ façon, avec le client de test de FastAPI à la place de `curl`
 
 | Page | Poids du HTML | Éléments HTML | JavaScript | Fichiers demandés en plus |
 |---|---:|---:|---:|---|
-| Interroger les réponses, `GET /reponses` | 3 370 octets | 49 | aucun | `style.css` |
-| Une réponse et ses cinq sources, `POST /reponses` | 5 234 octets | 56 | aucun | `style.css` |
-| « Je ne sais pas », `POST /reponses` | 2 474 octets | 36 | aucun | `style.css` |
+| Interroger les réponses, `GET /reponses` | 3 408 octets | 49 | aucun | `style.css` |
+| Une réponse et ses cinq sources, `POST /reponses` | 5 327 octets | 56 | aucun | `style.css` |
+| « Je ne sais pas », `POST /reponses` | 2 512 octets | 36 | aucun | `style.css` |
 | La feuille de style, `style.css`, ce jour-là | 11 162 octets | — | — | — |
 
 **Ce qu'on en lit.**
