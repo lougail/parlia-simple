@@ -283,28 +283,33 @@ les plus probables, avec les mots de la question qui ont compté pour chacun.
 | `GET /metrics` | non | aucun | 200 les mesures, dont `parlia_confiance` et `parlia_predictions_total` |
 
 **La réponse de `POST /predire`.**
-`{"propositions": [{"perimetre": "...", "score": 0.0, "mots": ["..."]}, ...]}`. Elle donne
+`{"propositions": [{"perimetre": "...", "score": 0.0, "mots": [{"mot": "...", "poids": 0.0}]}, ...]}`. Elle donne
 trois propositions, de la plus probable à la moins probable. Le score est
 une probabilité entre 0 et 1, arrondie à trois chiffres.
 
-**Les mots qui ont compté.** `mots` donne trois mots au plus, du plus influent
-au moins influent. Le poids d'un mot pour un périmètre se calcule en
-multipliant deux nombres :
+**Les mots qui ont compté.** `mots` donne trois mots au plus, du plus lourd au
+plus léger, chacun avec son poids arrondi à deux décimales. Le poids d'un mot
+pour un périmètre se calcule en multipliant deux nombres :
 
 - sa note TF-IDF dans cette question : forte si le mot y revient souvent et
   s'il est rare dans les autres questions ;
 - son coefficient dans la régression logistique : ce que le modèle a appris
   sur ce mot pour ce périmètre.
 
-Seuls les mots qui font monter le périmètre sont gardés (un produit positif).
-Le modèle lit les mots seuls et les paires de mots : `mots` peut donc contenir
-« les écoles ». La liste est vide si aucun mot de la question ne fait monter
-le périmètre, par exemple quand le modèle n'en connaît aucun. Le calcul est
-dans `mots_qui_ont_compte` (`bloc2_modele/api_modele.py`).
+Un mot qui pèse moins de 0,10 n'est pas rendu : il ne compte presque pas. Un
+mot qui fait baisser le périmètre a un poids négatif, il est donc écarté aussi.
+Le poids n'est pas un pourcentage : il peut dépasser 1.
 
-La limite : chaque ministère est regardé seul. Un mot peut compter pour deux
-ministères à la fois, et peser plus lourd pour l'autre. La liste dit ce qui
-pousse vers un ministère, pas ce qui le départage des autres.
+Le modèle lit les mots seuls et les paires de mots : `mots` peut donc contenir
+« les écoles ». La liste est vide si aucun mot de la question n'atteint 0,10,
+par exemple quand le modèle n'en connaît aucun. Le calcul est dans
+`mots_qui_ont_compte` (`bloc2_modele/api_modele.py`).
+
+Il y a deux limites. Le seuil regarde le poids, pas le sens : un mot courant
+comme « dans les » peut rester s'il atteint 0,10. Et chaque ministère est
+regardé seul. Un mot peut compter pour deux ministères à la fois, et peser plus
+lourd pour l'autre. La liste dit ce qui pousse vers un ministère, pas ce qui le
+départage des autres.
 
 **La préparation du texte.** Avant d'aller au modèle, le texte perd sa
 formule d'ouverture (« M. X attire l'attention de M. le ministre de Y
@@ -318,7 +323,7 @@ curl -s -X POST http://localhost:8001/predire -H "Authorization: Bearer <jeton>"
 ```
 
 ```json
-{"propositions":[{"perimetre":"Éducation nationale","score":0.607,"mots":["classes","écoles","les écoles"]},{"perimetre":"Intérieur","score":0.044,"mots":["écoles","dans les","dans"]},{"perimetre":"Territoires et décentralisation","score":0.039,"mots":["rurales","dans les"]}]}
+{"propositions":[{"perimetre":"Éducation nationale","score":0.607,"mots":[{"mot":"classes","poids":1.0},{"mot":"écoles","poids":0.83},{"mot":"les écoles","poids":0.5}]},{"perimetre":"Intérieur","score":0.044,"mots":[{"mot":"écoles","poids":0.14}]},{"perimetre":"Territoires et décentralisation","score":0.039,"mots":[{"mot":"rurales","poids":0.29}]}]}
 ```
 
 L'essai complet, avec trois autres questions, est dans

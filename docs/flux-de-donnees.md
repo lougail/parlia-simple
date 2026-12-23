@@ -155,8 +155,8 @@ questions. De l'autre, celles de l'application.
     comptes : ces changements vont dans `utilisateur`.
 12. **L'application et l'API du modèle.** L'application demande un jeton.
     Puis elle envoie le titre et le texte à `POST /predire`. Elle reçoit trois
-    périmètres avec leur score et les mots de la question qui ont compté.
-    Format : JSON.
+    périmètres avec leur score et les mots de la question qui ont compté,
+    chacun avec son poids. Format : JSON.
 13. **L'application vers la personne.** La page affiche les trois
     propositions et les dix dernières questions de la personne. La page
     « Interroger les réponses » affiche la réponse et ses sources. Format : HTML.
