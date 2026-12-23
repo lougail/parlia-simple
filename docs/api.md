@@ -374,7 +374,7 @@ l'administration sont dans
 proposition est indisponible. Réessayez dans un instant. »
 
 **Si le service d'IA ne répond pas.** La page « Interroger les réponses »
-affiche un message et répond 503. Les quatre cas sont dans
+affiche un message et répond 503. Chaque cas et son message sont dans
 `docs/service-ia.md`.
 
 Exemple réel, la connexion :
