@@ -88,10 +88,9 @@ Question : 06/02/2025.
 Réponse : 30/10/2025.
 ```
 
-Les sources n'ont pas de lien : le 11 décembre, la base ne connaissait pas
-l'adresse de leurs pages. Quand elle la connaît, la page affiche « Lire … sur le
-site du Sénat » (`tests/test_reponses.py`,
-`test_une_question_affiche_la_reponse_et_sa_source`).
+Dans ce premier passage, les sources n'ont pas de lien : la base ne connaît pas
+l'adresse de leurs pages. Je l'ai corrigé ensuite : la partie 10 montre la même
+page, avec un lien par source.
 
 ## 3. Une question hors sujet
 
@@ -297,6 +296,103 @@ Et sans base, sur mon poste :
 ```
 $ uv run pytest -q
 541 passed, 40 skipped, 2 warnings in 18.76s
+```
+
+## 10. Le lien de chaque source
+
+La page demande de vérifier la réponse dans les sources. Or la base ne connaît
+l'adresse d'une page du Sénat que pour les questions du fichier CSV, celles de
+l'année en cours. Pour les autres, `adresse_au_senat()`
+(`bloc2_service_ia/repondre.py`) la déduit maintenant de la référence.
+
+Avant de l'écrire, j'ai vérifié la règle sur ma base, en lecture seule :
+
+```sql
+SELECT count(*) AS questions, count(url) AS avec_adresse FROM question;
+
+SELECT count(*) AS sources_possibles, count(question.url) AS avec_adresse,
+       count(*) FILTER (WHERE question.reference !~ '^SEQ[0-9]{9}$') AS autre_forme
+FROM question
+JOIN reponse ON reponse.reference = question.reference
+JOIN embedding_question ON embedding_question.reference = question.reference;
+
+SELECT nature, count(*) AS adresses, min(reference) AS exemple,
+       count(*) FILTER (WHERE reference ~ '^SEQ[0-9]{9}$') AS neuf_chiffres,
+       count(*) FILTER (WHERE url = 'http://www.senat.fr/questions/base/20'
+           || substr(reference, 4, 2) || '/q' || reference || '.html') AS meme_adresse
+FROM question WHERE url IS NOT NULL GROUP BY nature ORDER BY nature;
+```
+
+```
+ questions | avec_adresse
+-----------+--------------
+     48653 |         4737
+
+ sources_possibles | avec_adresse | autre_forme
+-------------------+--------------+-------------
+             32285 |         1706 |           0
+
+ nature | adresses |   exemple    | neuf_chiffres | meme_adresse
+--------+----------+--------------+---------------+--------------
+ QE     |     3639 | SEQ251206930 |          3639 |         3639
+ QG     |      507 | SEQ25120584G |             0 |          507
+ QOSD   |      591 | SEQ25120830S |             0 |          591
+```
+
+- Une source possible est une question qui a une réponse et un vecteur. Il y en a
+  32 285, et 1 706 seulement ont leur adresse en base. Toutes ont une référence
+  faite de `SEQ` et de neuf chiffres : toutes ont donc maintenant un lien.
+- Les 3 639 adresses connues de questions écrites (QE) sont exactement celles que
+  la règle donne, à `http` ou `https` près.
+- Les 1 098 autres sont celles de questions orales (QG et QOSD). Leur référence
+  finit par une lettre. Aucune n'a de réponse dans ma base : elles ne servent donc
+  pas de source.
+
+J'ai aussi demandé au site du Sénat six adresses calculées, une fois chacune. Le
+code de la page ne fait jamais cet appel :
+
+```
+2017/qSEQ170124579 200
+2018/qSEQ180102700 200
+2020/qSEQ200113677 200
+2021/qSEQ211226064 200
+2022/qSEQ220126072 200
+2024/qSEQ240109638 200
+```
+
+La fin du script montre la page de la partie 2, avec une base simulée qui rend les
+cinq questions sans adresse. Il en affiche les liens :
+
+```
+=== POST /reponses · le lien des sources
+HTTP 200, 5998 octets, 61 éléments
+Lire SEQ190309589 sur le site du Sénat
+Lire SEQ230305832 sur le site du Sénat
+Lire SEQ230607131 sur le site du Sénat
+Lire SEQ250504540 sur le site du Sénat
+Lire SEQ250203074 sur le site du Sénat
+https://www.senat.fr/questions/base/2019/qSEQ190309589.html
+https://www.senat.fr/questions/base/2023/qSEQ230305832.html
+https://www.senat.fr/questions/base/2023/qSEQ230607131.html
+https://www.senat.fr/questions/base/2025/qSEQ250504540.html
+https://www.senat.fr/questions/base/2025/qSEQ250203074.html
+```
+
+Quinze tests de plus vérifient la fonction et la page. Avec la base jetable de
+GitHub, dans le lancement 51318411123 de la chaîne :
+
+```
+$ uv run pytest --cov --cov-fail-under=80
+TOTAL                                          1650     28    98%
+Required test coverage of 80% reached. Total coverage: 98.30%
+======================= 596 passed, 2 warnings in 36.32s =======================
+```
+
+Et sans base, sur mon poste :
+
+```
+$ uv run pytest -q
+556 passed, 40 skipped, 2 warnings in 18.66s
 ```
 
 ## Ce que l'essai ne couvre pas

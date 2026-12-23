@@ -56,7 +56,7 @@ Sur un téléphone, les trois zones passent l'une sous l'autre :
 
 ### Interroger les réponses
 
-![Maquette de la page Interroger les réponses après une question : le formulaire à gauche avec une phrase sur l'envoi à Mistral AI, à droite la réponse puis la liste des cinq sources avec leurs dates](apercu-reponses.png)
+![Maquette de la page Interroger les réponses après une question : le formulaire à gauche avec une phrase sur l'envoi à Mistral AI, à droite la réponse puis la liste des cinq sources avec leurs dates et leur lien vers le site du Sénat](apercu-reponses.png)
 
 ### Administration
 

@@ -263,9 +263,10 @@ qu'aucune proposition n'est affichée, la page propose trois titres à essayer.
 
 **Interroger les réponses** (`/reponses`) : le deuxième lien du menu. On tape une
 question, et la page affiche une réponse tirée des réponses publiées des
-ministres, puis ses sources. Si rien d'assez proche n'a été publié, elle dit
-qu'elle ne sait pas. La question part chez Mistral AI. Ni elle ni la réponse ne
-sont gardées. Chaque question se paie : un compte en pose 20 par heure au plus.
+ministres, puis ses sources, chacune avec son lien vers le site du Sénat. Si
+rien d'assez proche n'a été publié, elle dit qu'elle ne sait pas. La question
+part chez Mistral AI. Ni elle ni la réponse ne sont gardées. Chaque question se
+paie : un compte en pose 20 par heure au plus.
 Cette page a besoin de la clé `MISTRAL_API_KEY` et des vecteurs (plus haut,
 « Le service d'IA du marché »). Sans eux, elle affiche un message, et le reste
 de l'application marche.

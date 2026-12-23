@@ -254,8 +254,17 @@ la question tapée et un extrait de chaque question trouvée, avec la réponse d
 ministre. La consigne (`consigne-reponse-v1.txt`) lui demande de répondre
 seulement à partir de ces extraits, et de citer la référence de chaque
 question qu'il utilise. La commande et la page affichent sa réponse, puis la liste des
-sources, avec leurs dates et, quand on la connaît, l'adresse de la page du
-Sénat. Chaque phrase peut ainsi se vérifier.
+sources, avec leurs dates et l'adresse de leur page sur le site du Sénat.
+Chaque phrase peut ainsi se vérifier.
+
+**L'adresse d'une source.** La base ne la connaît que pour les questions du
+fichier CSV, celles de l'année en cours. Pour les autres, `adresse_au_senat()`
+la déduit de la référence : `SEQ190309589` est une question de 2019, et sa page
+est `https://www.senat.fr/questions/base/2019/qSEQ190309589.html`. Une référence
+qui n'est pas faite de `SEQ` et de neuf chiffres n'a pas de lien, plutôt qu'une
+adresse inventée. J'ai comparé la règle aux 3 639 adresses de questions écrites
+que ma base connaît : elle les retrouve toutes
+(`docs/executions/2026-12-23-page-des-reponses.md`, partie 10).
 
 **La page.** `bloc3_application/app.py` lit la question du formulaire, vérifie
 sa longueur (de 5 à 1 500 caractères) et le nombre de questions du compte

@@ -26,6 +26,7 @@ réponse du ministre. Le journal ne garde ni la question tapée ni la réponse.
 
 import logging
 import os
+import re
 import sys
 from dataclasses import dataclass
 from datetime import date
@@ -84,7 +85,7 @@ class Source:
     reference: str
     titre: str
     date_question: date | None
-    url: str | None  # l'adresse de la page du Sénat, connue pour l'année du fichier CSV
+    url: str | None  # l'adresse de la page du Sénat, rendue par adresse_au_senat
     texte_question: str | None
     date_reponse: date | None
     texte_reponse: str
@@ -105,6 +106,22 @@ def tronquer(texte: str | None, longueur: int) -> str:
     if len(texte) <= longueur:
         return texte
     return texte[:longueur].rstrip() + " …"
+
+
+def adresse_au_senat(reference: str, url_de_la_base: str | None) -> str | None:
+    """L'adresse de la page d'une question sur le site du Sénat.
+
+    La base ne connaît l'adresse que des questions du fichier CSV, celles de l'année
+    en cours : on la garde si c'est une adresse web. Sinon, l'adresse se déduit de la
+    référence : SEQ190309589 est de 2019, et sa page est dans le dossier 2019 du site.
+    Une référence d'une autre forme rend None, plutôt qu'une adresse inventée.
+    """
+    if url_de_la_base and url_de_la_base.startswith(("https://", "http://")):
+        return url_de_la_base
+    if not re.fullmatch(r"SEQ[0-9]{9}", reference):
+        return None
+    annee = f"20{reference[3:5]}"
+    return f"https://www.senat.fr/questions/base/{annee}/q{reference}.html"
 
 
 def lire_les_vecteurs() -> tuple[list[str], np.ndarray]:
@@ -128,7 +145,16 @@ def lire_les_sources(similarites: dict[str, float]) -> list[Source]:
     with connexion() as conn:
         lignes = conn.execute(REQUETE_LIRE_LES_SOURCES, (list(similarites),)).fetchall()
     sources = [
-        Source(reference, titre, date_q, url, texte_q, date_r, texte_r, similarites[reference])
+        Source(
+            reference,
+            titre,
+            date_q,
+            adresse_au_senat(reference, url),
+            texte_q,
+            date_r,
+            texte_r,
+            similarites[reference],
+        )
         for reference, titre, date_q, url, texte_q, date_r, texte_r in lignes
     ]
     return sorted(sources, key=lambda source: source.score, reverse=True)
