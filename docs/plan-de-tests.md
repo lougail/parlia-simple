@@ -53,11 +53,11 @@ si `DATABASE_URL` est donnée. Sans elle, pytest les saute.
 |---|---|---|---|---:|
 | `tests/test_administration.py` | Les rôles et la page d'administration | Les quatre routes de l'administration : non connecté (303), utilisateur (403), administrateur (200) ; créer, changer le rôle, supprimer, avec leurs refus (400, 404, 422) ; le rôle lu à chaque requête ; le lien du menu ; la base en panne (503) ; les règles de `comptes.py` vérifiées avant d'ouvrir la base ; la commande avec et sans `--admin` | Simulé : la base est remplacée | 48 |
 | `tests/test_api_donnees.py` | L'API de données | Ses routes : `/sante`, `/questions` (avec `limite` et `decalage`), `/questions/{reference}` (avec et sans texte), `/metrics` ; 401, 404, 422 | Simulé : la lecture en base est remplacée | 17 |
-| `tests/test_application.py` | L'application web et les comptes | Connexion, blocage après cinq échecs, cookie, déconnexion, accueil, question posée, mots qui ont compté et leur poids, historique, erreurs ; hachage bcrypt | Simulé : la base et l'API du modèle sont remplacées | 45 |
+| `tests/test_application.py` | L'application web et les comptes | Connexion, blocage après cinq échecs, cookie, déconnexion, accueil, question posée, mots qui ont compté et leur poids, historique, erreurs ; hachage bcrypt ; en-têtes de sécurité | Simulé : la base et l'API du modèle sont remplacées | 50 |
 | `tests/test_base.py` | Le SQL sur une vraie base | Collecte puis relecture par l'API, rattachement des ministères, troisième source, comptes et historique, tri RGPD, caractère nul refusé (400) | Intégration | 18 |
 | `tests/test_blocage.py` | Le blocage des connexions | Le compteur d'essais par adresse et par identifiant : le seuil de cinq, les 15 minutes, la remise à zéro, les essais en même temps, la mémoire, le journal | Unitaire, avec une fausse horloge | 24 |
 | `tests/test_base_de_donnees.py` | La connexion à la base | L'adresse lue dans l'environnement, le délai de 3 secondes | Unitaire | 2 |
-| `tests/test_chaine_du_modele.py` | Les deux gardes de la chaîne du modèle | Le contrôle des données avant l'entraînement, la validation du score après | Unitaire et simulé | 19 |
+| `tests/test_chaine_du_modele.py` | Les deux gardes de la chaîne du modèle | Le contrôle des données avant l'entraînement, la validation du score après, la comparaison avec l'ancien modèle | Unitaire et simulé | 24 |
 | `tests/test_client_api_modele.py` | L'appel de l'application à l'API du modèle | `POST /token` puis `POST /predire`, avec le jeton ; réseau en panne ; mauvais mot de passe ; vingt jetons de suite pendant qu'un intrus se bloque | Simulé : les appels HTTP sont remplacés | 5 |
 | `tests/test_collecte.py` | La collecte du fichier CSV | L'API de data.gouv.fr, le téléchargement, le nettoyage (dont les questions de rappel écartées), les périmètres | Simulé : le réseau est remplacé | 13 |
 | `tests/test_collecte_base_senat.py` | La troisième source | La requête (sans l'auteur), la lecture par lots, la lecture seule, les erreurs | Simulé : les connexions sont remplacées | 14 |
@@ -151,7 +151,8 @@ score réel. Le score réel se mesure à part, sur les vraies données
 ### Les gardes de la chaîne du modèle, `tests/test_chaine_du_modele.py`
 
 **Partie visée.** `bloc2_modele/verifier_les_donnees.py`, avant
-l'entraînement, et `bloc2_modele/valider_le_modele.py`, après.
+l'entraînement, `bloc2_modele/valider_le_modele.py`, après, et la comparaison
+avec l'ancien modèle dans `bloc2_modele/entrainer.py`.
 
 **Stratégie.** Unitaire, sur des mesures et des scores inventés. La base est
 simulée.
@@ -170,6 +171,8 @@ simulée.
 | `test_main_accepte_un_bon_modele`, `test_main_refuse_un_modele_sous_le_seuil_force` | Le script accepte ou refuse le modèle |
 | `test_main_refuse_un_seuil_qui_n_est_pas_un_nombre`, `test_main_sans_scores_s_arrete` | Cas limites : seuil illisible, scores absents |
 | `test_lire_les_scores` | La lecture de `scores.json` |
+| `test_moins_bon_que_l_ancien`, `test_le_premier_modele_n_a_pas_d_ancien` | Plus d'un point de moins que l'ancien : refusé ; sans ancien, rien à comparer |
+| `test_un_moins_bon_modele_ne_remplace_pas_l_ancien` | Le modèle refusé n'est pas enregistré, l'ancien fichier reste |
 
 ## Les tests du blocage des connexions, cas par cas
 

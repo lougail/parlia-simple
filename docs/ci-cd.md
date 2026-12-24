@@ -37,6 +37,7 @@ vérifications puis publie l'image sur `ghcr.io/lougail/parlia-simple`.
 | uv | installe Python et les dépendances aux versions exactes de `uv.lock` | le même outil que sur le poste de développement |
 | ruff | vérifie le style et les erreurs courantes | un seul outil, rapide, réglé dans `pyproject.toml` |
 | bandit | cherche les failles connues dans le code Python | la sécurité vérifiée à chaque changement |
+| pip-audit | cherche les failles connues dans les bibliothèques | une bibliothèque saine aujourd'hui peut avoir une faille publiée demain |
 | pytest et pytest-cov | lancent les tests et mesurent la couverture | la chaîne refuse moins de 80 % |
 | PostgreSQL 18 (service) | une base jetable pour les tests marqués `integration` | les requêtes SQL sont testées sur une vraie base |
 | Docker | construit l'image des quatre services Python | le même `Dockerfile` sert en développement et en livraison |
@@ -50,6 +51,7 @@ Le fichier est `.github/workflows/ci.yml`.
 |---|---|
 | une pull request est ouverte, rouverte ou reçoit un commit (quelle que soit la branche visée) | `verifier`, puis `image` |
 | un envoi sur `main` (en pratique, la fusion d'une pull request) | `verifier`, puis `publier` |
+| chaque lundi à 5 h (UTC) | `verifier` seul : une faille peut être publiée sans que le code change |
 
 Aucun autre événement ne lance cette chaîne.
 
@@ -65,7 +67,10 @@ Il tourne à chaque déclenchement. Une base PostgreSQL 18 démarre à côté (l
 3. installer les dépendances aux versions verrouillées : `uv sync --frozen` ;
 4. le style : `uv run ruff check .` puis `uv run ruff format --check .` ;
 5. la sécurité du code : `uv run bandit -q -r commun bloc1_donnees bloc2_modele bloc2_service_ia bloc3_application` ;
-6. les tests avec la couverture : `uv run pytest --cov --cov-fail-under=80`.
+6. les failles connues des bibliothèques : `uv run pip-audit`. Une faille sans
+   version corrigée s'ignore avec `--ignore-vuln`, et sa raison s'écrit dans
+   `ci.yml` ;
+7. les tests avec la couverture : `uv run pytest --cov --cov-fail-under=80`.
 
 Si une étape échoue, le job s'arrête, et les jobs suivants ne tournent pas.
 
@@ -151,6 +156,10 @@ uv run ruff check . && uv run ruff format --check .
 
 ```bash
 uv run bandit -q -r commun bloc1_donnees bloc2_modele bloc2_service_ia bloc3_application
+```
+
+```bash
+uv run pip-audit --ignore-vuln CVE-2026-137940
 ```
 
 ```bash
