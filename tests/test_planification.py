@@ -55,6 +55,7 @@ def test_un_echec_arrete_la_collecte_et_previent(tmp_path):
 def test_un_echec_du_fichier_previent_aussi(tmp_path):
     code, appels = lancer(tmp_path, uv_echoue_sur="bloc1_donnees.collecte")
     assert code == 1
+    assert "tri_des_donnees" not in appels
     assert appels.endswith("notification\n")
 
 

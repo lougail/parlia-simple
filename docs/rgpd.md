@@ -224,7 +224,7 @@ Ces commandes n'effacent rien chez Mistral, ni dans le dossier
 Le 8 décembre 2026, sur une base jetable
 (`docs/executions/2026-12-08-tri-rgpd.md`) :
 
-- le tri du mois a effacé les deux questions datées de 13 et 25 mois, et
+- le tri de l'historique a effacé les deux questions datées de 13 et 25 mois, et
   gardé les deux du jour ;
 - l'effacement d'un compte a retiré le compte. Relancé, il répond « Aucun
   compte à cet email » ;
@@ -241,8 +241,8 @@ tests sur une vraie base dans `tests/test_base.py`.
 ## Les limites connues
 
 **Une question retirée peut revenir.** Avec la procédure 5, elle revient à la
-collecte suivante si le Sénat la publie encore, car la collecte range tout
-ce que le fichier contient. Une liste de références à ne pas reprendre
+collecte suivante, donc au plus tard le vendredi, si le Sénat la publie
+encore : la collecte range tout ce que les sources contiennent. Une liste de références à ne pas reprendre
 n'existe pas encore.
 
 **Le journal d'accès garde l'adresse IP.** Le journal d'accès d'uvicorn écrit

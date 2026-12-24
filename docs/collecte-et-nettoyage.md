@@ -373,8 +373,9 @@ Il ajoute les questions orales, que la requête ne lit pas, et l'adresse des
 pages. Comme il est léger (1,7 Mo), il sert aussi au contrôle du lundi sur
 GitHub, où la base complète (285 Mo) serait trop lourde.
 
-**Si une source tombe.** Le script s'arrête à la première erreur, l'écrit dans
-`journaux/collecte.log` et affiche une notification. La base garde ce qu'elle
+**Si une source tombe.** Le script s'arrête à la première erreur, l'écrit (le
+vendredi dans `journaux/collecte.log`, à la main dans le terminal) et affiche
+une notification. La base garde ce qu'elle
 avait, et la collecte suivante rattrape tout.
 
 **Quand refaire le modèle.** À la main, pour relire ses scores avant de le

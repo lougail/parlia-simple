@@ -495,11 +495,18 @@ launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/parlia.collecte.plist
 ```
 
 **Savoir si elle a marché.** Le vendredi, le résultat est à la fin de
-`journaux/collecte.log`. En cas d'échec, une notification s'affiche. Docker
-doit être ouvert. Si le Mac dort, la collecte part à son réveil ; s'il est
-éteint, celle de la semaine suivante rattrape tout.
+`journaux/collecte.log` ; à la main, il s'affiche dans le terminal. En cas
+d'échec, une notification s'affiche : il suffit de relancer la commande.
+Docker doit être ouvert. Si le Mac dort, la collecte part à son réveil ;
+s'il est éteint, celle de la semaine suivante rattrape tout.
 
-**La désinstaller** : `launchctl bootout gui/$(id -u)/parlia.collecte`.
+**La désinstaller.** La première commande arrête la programmation, la
+deuxième l'empêche de revenir au prochain démarrage :
+
+```bash
+launchctl bootout gui/$(id -u)/parlia.collecte
+rm ~/Library/LaunchAgents/parlia.collecte.plist
+```
 
 Deux gestes restent à la main après une collecte :
 
@@ -580,8 +587,8 @@ le code du modèle ou `perimetres.csv` change. Le détail :
 ## Les limites connues
 
 - La collecte automatique tourne sur l'ordinateur du développeur : il doit
-  être allumé, avec Docker ouvert. La préproduction n'a pas de collecte
-  programmée.
+  être allumé, avec Docker ouvert. La préproduction n'a ni collecte
+  programmée, ni tri automatique de l'historique.
 - La formule d'ouverture n'est pas reconnue dans 0,78 % des textes : ils
   restent entiers.
 - Le découpage 80/20 d'`entrainer.py` est tiré au hasard, pas dans le temps.

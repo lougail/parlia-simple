@@ -10,7 +10,7 @@
 # 4. Effacer l'historique de l'application qui a plus de 12 mois (docs/rgpd.md).
 #
 # « && » veut dire : l'étape suivante ne part que si la précédente a réussi.
-# « caffeinate » empêche le Mac de s'endormir avant la fin.
+# « caffeinate » empêche le Mac de s'endormir pendant l'étape la plus longue.
 
 cd "$(dirname "$0")/.." || exit 1
 echo "=== Collecte du $(date '+%d/%m/%Y à %H:%M')"

@@ -2,7 +2,7 @@
 
 La collecte était programmée dans la première version du projet. Cette
 programmation s'est perdue quand j'ai réécrit le code : le README proposait
-des lignes `cron`, mais rien n'était installé, et ma base n'avait plus bougé
+des lignes `cron`, mais rien n'était installé pour cette version, et ma base n'avait plus bougé
 depuis le 9 décembre. Une seule commande, `planification/collecte.sh`, la
 remplace, et le planificateur du Mac la lance chaque vendredi.
 
