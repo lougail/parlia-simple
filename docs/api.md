@@ -216,8 +216,8 @@ d'actualité au Gouvernement (`QG`) que le fichier CSV apporte.
 |---|---|---|---|
 | `GET /sante` | non | aucun | 200 `{"statut": "ok"}` |
 | `POST /token` | non | formulaire `username`, `password` | 200 le jeton ; 401 ; 429 après cinq échecs d'affilée, avec `Retry-After` ; 422 si un champ manque |
-| `GET /questions` | oui | `limite` : de 1 à 100, 20 par défaut ; `perimetre` : un périmètre, par exemple `Intérieur`, facultatif ; `decalage` : le nombre de questions à sauter, de 0 à 1 000 000, 0 par défaut | 200 une liste de questions, vide au-delà de la fin ; 401 ; 422 si `limite` sort de 1 à 100, ou si `decalage` est négatif, dépasse 1 000 000 ou n'est pas un nombre ; 503 si la base ne répond pas |
-| `GET /questions/{reference}` | oui | `reference` dans l'adresse, par exemple `SEQ26111083G` | 200 une question, avec son texte ; 401 ; 404 « Question introuvable » ; 503 |
+| `GET /questions` | oui | `limite` : de 1 à 100, 20 par défaut ; `perimetre` : un périmètre, par exemple `Intérieur`, facultatif ; `decalage` : le nombre de questions à sauter, de 0 à 1 000 000, 0 par défaut | 200 une liste de questions, vide au-delà de la fin ; 400 « Valeur refusée par la base » pour le caractère nul ; 401 ; 422 si `limite` sort de 1 à 100, ou si `decalage` est négatif, dépasse 1 000 000 ou n'est pas un nombre ; 503 si la base ne répond pas |
+| `GET /questions/{reference}` | oui | `reference` dans l'adresse, par exemple `SEQ26111083G` | 200 une question, avec son texte ; 400 « Valeur refusée par la base » pour le caractère nul ; 401 ; 404 « Question introuvable » ; 503 |
 | `GET /metrics` | non | aucun | 200 les mesures pour Prometheus, en texte |
 
 **L'ordre.** `GET /questions` rend les questions les plus récentes d'abord.
@@ -338,12 +338,12 @@ routes sont décrites dans le même format OpenAPI que les deux API.
 |---|---|---|---|
 | `GET /sante` | non | aucun | 200 `{"statut": "ok"}` |
 | `GET /connexion` | non | `compte` (facultatif) | 200 le formulaire de connexion, et un lien « Créer un compte ». Avec `?compte=cree`, la page dit aussi « Compte créé. Vous pouvez vous connecter. » |
-| `POST /connexion` | non | formulaire `email`, `mot_de_passe` | 303 vers `/`, avec le cookie ; 401 la page de connexion avec « Email ou mot de passe incorrect. » ; 429 la même page avec « Trop d'essais de connexion avec cet email. », après cinq échecs d'affilée |
+| `POST /connexion` | non | formulaire `email`, `mot_de_passe` | 303 vers `/`, avec le cookie ; 401 la page de connexion avec « Email ou mot de passe incorrect. » ; 429 la même page avec « Trop d'essais de connexion avec cet email. », après cinq échecs d'affilée ; 400 si l'email contient le caractère nul |
 | `POST /deconnexion` | non | aucun | 303 vers `/connexion`, cookie effacé |
 | `GET /inscription` | non | aucun | 200 le formulaire « Créer un compte » (email, mot de passe, confirmation) ; 303 vers `/` pour une personne déjà connectée |
 | `POST /inscription` | non | formulaire `email`, `mot_de_passe` (12 caractères à 72 octets), `confirmation` ; aucun champ de rôle | 303 vers `/connexion?compte=cree`, compte créé avec le rôle `utilisateur` ; 400 la page avec le refus (mots de passe différents, trop court ou trop long, email invalide), l'email gardé dans le champ ; 400 « Inscription impossible avec cet email et ce mot de passe. » pour un email déjà pris ; 429 après cinq envois depuis la même adresse ; 303 vers `/` pour une personne déjà connectée ; 503 si la base ne répond pas |
 | `GET /` | oui | aucun | 200 le formulaire, trois titres à essayer et les dix dernières questions de la personne ; 303 vers `/connexion` sans cookie valable ; 503 si la base ne répond pas |
-| `POST /` | oui | formulaire `titre` (5 à 500 caractères), `texte` (10 000 au plus, facultatif) | 200 la page avec trois propositions, ou un message d'erreur ; 303 vers `/connexion` sans cookie valable ; 422 si `titre` manque ; 503 si la base ne répond pas |
+| `POST /` | oui | formulaire `titre` (5 à 500 caractères), `texte` (10 000 au plus, facultatif) | 200 la page avec trois propositions ; 303 vers `/connexion` sans cookie valable ; 400 la page avec un message si le titre ou le texte sort de ces longueurs, ou un refus si la base n'accepte pas une valeur (le caractère nul) ; 422 si `titre` manque ; 503 la page avec un message si l'API du modèle est en panne, ou un message seul si la base ne répond pas |
 | `GET /reponses` | oui | aucun | 200 le formulaire « Interroger les réponses des ministres » et trois questions à essayer ; 303 vers `/connexion` sans cookie valable ; 503 si la base ne répond pas |
 | `POST /reponses` | oui | formulaire `question` (5 à 1 500 caractères) | 200 la page avec la réponse et ses sources, ou « Je ne sais pas » sans source ; 400 la page avec un message si la question est vide, trop courte ou trop longue ; 429 la même page avec « Vous avez posé 20 questions en une heure. Réessayez plus tard. », quand le compte en a déjà posé 20 dans l'heure ; 303 vers `/connexion` sans cookie valable ; 503 la page avec un message si le service d'IA ne répond pas, si sa clé manque ou si les vecteurs ne sont pas calculés ; 503 aussi si la base ne répond pas |
 | `GET /administration` | oui, d'un administrateur | aucun | 200 la liste des comptes (email, rôle) et le formulaire de création ; 303 vers `/connexion` sans cookie valable ; 403 la page « Accès refusé » pour un compte qui n'est pas administrateur ; 503 si la base ne répond pas |
@@ -370,8 +370,8 @@ jamais par un simple lien. Les exemples réels de chaque route de
 l'administration sont dans
 `docs/executions/2026-12-10-roles-et-administration.md`.
 
-**Si l'API du modèle ne répond pas.** La page affiche « Le service de
-proposition est indisponible. Réessayez dans un instant. »
+**Si l'API du modèle ne répond pas.** La page répond 503 et affiche
+« Le service de proposition est indisponible. Réessayez dans un instant. »
 
 **Si le service d'IA ne répond pas.** La page « Interroger les réponses »
 affiche un message et répond 503. Chaque cas et son message sont dans

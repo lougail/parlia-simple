@@ -5,10 +5,10 @@ ce qu'il vise, ce qu'il couvre et comment il s'y prend. Elle dit ensuite
 comment installer l'environnement de test, lancer les tests, calculer la
 couverture, et lire le résultat d'un passage.
 
-Le dernier passage complet date du 23 décembre 2026 : 596 tests réussis,
+Le dernier passage complet date du 23 décembre 2026 : 598 tests réussis,
 aucun échec, 98 % du code couvert
-(`docs/executions/2026-12-23-page-des-reponses.md`, partie 10). Sans
-base, 556 tests réussissent et les 40 tests d'intégration sont écartés.
+(`docs/executions/2026-12-23-pannes-visibles.md`, partie 4). Sans
+base, 557 tests réussissent et les 41 tests d'intégration sont écartés.
 
 ## Les mots utilisés dans cette page
 
@@ -54,7 +54,7 @@ si `DATABASE_URL` est donnée. Sans elle, pytest les saute.
 | `tests/test_administration.py` | Les rôles et la page d'administration | Les quatre routes de l'administration : non connecté (303), utilisateur (403), administrateur (200) ; créer, changer le rôle, supprimer, avec leurs refus (400, 404, 422) ; le rôle lu à chaque requête ; le lien du menu ; la base en panne (503) ; les règles de `comptes.py` vérifiées avant d'ouvrir la base ; la commande avec et sans `--admin` | Simulé : la base est remplacée | 48 |
 | `tests/test_api_donnees.py` | L'API de données | Ses routes : `/sante`, `/questions` (avec `limite` et `decalage`), `/questions/{reference}` (avec et sans texte), `/metrics` ; 401, 404, 422 | Simulé : la lecture en base est remplacée | 17 |
 | `tests/test_application.py` | L'application web et les comptes | Connexion, blocage après cinq échecs, cookie, déconnexion, accueil, question posée, mots qui ont compté et leur poids, historique, erreurs ; hachage bcrypt | Simulé : la base et l'API du modèle sont remplacées | 45 |
-| `tests/test_base.py` | Le SQL sur une vraie base | Collecte puis relecture par l'API, rattachement des ministères, troisième source, comptes et historique, tri RGPD | Intégration | 17 |
+| `tests/test_base.py` | Le SQL sur une vraie base | Collecte puis relecture par l'API, rattachement des ministères, troisième source, comptes et historique, tri RGPD, caractère nul refusé (400) | Intégration | 18 |
 | `tests/test_blocage.py` | Le blocage des connexions | Le compteur d'essais par adresse et par identifiant : le seuil de cinq, les 15 minutes, la remise à zéro, les essais en même temps, la mémoire, le journal | Unitaire, avec une fausse horloge | 24 |
 | `tests/test_base_de_donnees.py` | La connexion à la base | L'adresse lue dans l'environnement, le délai de 3 secondes | Unitaire | 2 |
 | `tests/test_chaine_du_modele.py` | Les deux gardes de la chaîne du modèle | Le contrôle des données avant l'entraînement, la validation du score après | Unitaire et simulé | 19 |
@@ -64,7 +64,7 @@ si `DATABASE_URL` est donnée. Sans elle, pytest les saute.
 | `tests/test_comptes_base.py` | Les rôles et l'inscription sur une vraie base | La colonne `role` ajoutée sans rien effacer, le schéma rejoué, le `CHECK`, l'email en double, le changement de rôle, la suppression avec l'historique, le dernier administrateur, deux changements au même instant, le journal sans email ; l'inscription qui crée un `utilisateur` malgré un champ `role` forgé, puis la connexion, le 403 de l'administration et la seconde inscription refusée | Intégration | 15 |
 | `tests/test_inscription.py` | La page « Créer un compte » | Le formulaire (labels, `autocomplete`, aides, aucun champ de rôle, les liens), la phrase sur les données gardées ; la création d'un `utilisateur`, même avec un champ `role` forgé ; les refus (formulaire vide ou incomplet, mots de passe différents, trop court, trop long, email invalide, caractère nul, email déjà pris avec un message général) en 400, l'email gardé, jamais le mot de passe ; la personne déjà connectée ; la base en panne (503) ; le journal sans email ; le frein de cinq envois (429), à part du compteur de la connexion | Simulé : la base est remplacée | 30 |
 | `tests/test_mettre_a_jour_base_senat.py` | La mise à jour de la base du Sénat | Téléchargement (réseau en panne, 404), archive sans `questions.sql`, abîmée ou tronquée, restauration ratée, table vide ou absente, ordre des étapes, effacement de la copie et des fichiers même en cas d'erreur, base du projet refusée comme copie, code de sortie 1 | Simulé : le réseau, `docker compose` et les connexions sont remplacés | 34 |
-| `tests/test_journaux.py` | Les journaux des trois services | Ce qu'ils écrivent, et jamais un titre, un email ou un nom essayé ; les connexions refusées et les blocages | Simulé | 9 |
+| `tests/test_journaux.py` | Les journaux des trois services | Ce qu'ils écrivent, et jamais un titre, un email ou un nom essayé ; les connexions refusées et les blocages ; une valeur refusée par la base (400) | Simulé | 10 |
 | `tests/test_modele.py` | Le modèle et son API | Entraînement, scores, `/predire`, les mots qui ont compté et leur poids, `/token` et son blocage, `/sante`, `/metrics` | Unitaire, sur un petit modèle entraîné dans le test | 25 |
 | `tests/test_openapi.py` | Les schémas OpenAPI de `docs/openapi/` | Égaux à ce que le code produit, pour les trois services | Unitaire | 3 |
 | `tests/test_preparer_texte.py` | La préparation du texte | Le retrait de la formule d'ouverture | Unitaire | 19 |
@@ -398,9 +398,9 @@ base, après ruff et bandit (`docs/ci-cd.md`).
 ## Lire un passage
 
 Le dernier passage date du 23 décembre 2026
-(`docs/executions/2026-12-23-page-des-reponses.md`, partie 10) : 596 tests
-réussis, et 98 % de couverture, soit 28 lignes non couvertes sur 1 650. Sans
-base, 556 réussissent et les 40 tests d'intégration sont écartés.
+(`docs/executions/2026-12-23-pannes-visibles.md`, partie 4) : 598 tests
+réussis, et 98 % de couverture, soit 29 lignes non couvertes sur 1 660. Sans
+base, 557 réussissent et les 41 tests d'intégration sont écartés.
 
 La lecture ci-dessous porte sur un passage plus ancien, celui du 8 décembre
 2026, avec une base jetable (`docs/executions/2026-12-08-tests.md`) :

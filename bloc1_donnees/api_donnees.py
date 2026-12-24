@@ -5,9 +5,9 @@ Documentation interactive : http://localhost:8000/docs
 
 Chaque route de données demande un jeton JWT (voir commun/securite.py).
 
-Le journal dit quand l'API démarre et quand la base ne répond pas. La page
-/metrics publie, en plus des mesures HTTP, le nombre de ministères sans
-périmètre : après un remaniement, Prometheus le voit (ticket #4).
+Le journal dit quand l'API démarre et quand la base ne répond pas ou refuse une
+valeur. La page /metrics publie, en plus des mesures HTTP, le nombre de ministères
+sans périmètre : après un remaniement, Prometheus le voit (ticket #4).
 """
 
 import logging
@@ -144,3 +144,12 @@ def une_question(reference: str, utilisateur: str = Depends(verifier_jeton)) -> 
     if question is None:
         raise HTTPException(status_code=404, detail="Question introuvable")
     return question
+
+
+@app.exception_handler(psycopg.DataError)
+def valeur_refusee(request: Request, erreur: psycopg.DataError) -> JSONResponse:
+    """La base refuse une valeur reçue, par exemple le caractère nul : la réponse est 400."""
+    # Ni le message de l'erreur ni l'adresse demandée : ils peuvent répéter la valeur reçue.
+    route = request.scope["route"].path  # par exemple « /questions/{reference} »
+    log.warning("Valeur refusée par la base sur %s (%s)", route, type(erreur).__name__)
+    return JSONResponse(status_code=400, content={"detail": "Valeur refusée par la base"})

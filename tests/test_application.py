@@ -260,6 +260,7 @@ def test_un_retour_a_la_ligne_du_navigateur_compte_pour_un(base_simulee, monkeyp
 def test_poser_une_question_avec_un_texte_trop_long(base_simulee):
     connecter()
     reponse = client.post("/", data={"titre": "Fermeture de la gare", "texte": "x" * 10_001})
+    assert reponse.status_code == 400
     assert "10 000 caractères au plus" in reponse.text
     assert base_simulee == []
 
@@ -267,6 +268,7 @@ def test_poser_une_question_avec_un_texte_trop_long(base_simulee):
 def test_poser_une_question_trop_courte(base_simulee):
     connecter()
     reponse = client.post("/", data={"titre": "abc"})
+    assert reponse.status_code == 400
     assert "entre 5 et 500 caractères" in reponse.text
     assert base_simulee == []
 
@@ -278,8 +280,9 @@ def test_poser_une_question_quand_l_api_ne_repond_pas(base_simulee, monkeypatch)
     monkeypatch.setattr(application, "proposer_des_ministeres", panne)
     connecter()
     reponse = client.post("/", data={"titre": "Fermeture de la gare"})
-    assert reponse.status_code == 200
+    assert reponse.status_code == 503  # l'alerte ErreursServeur compte les 5xx
     assert "indisponible" in reponse.text
+    assert base_simulee == []
 
 
 def test_poser_une_question_sans_connexion():
