@@ -368,7 +368,7 @@ les questions écrites paraissent au Journal officiel le jeudi : une collecte
 par semaine reçoit donc celles de la semaine.
 
 **Pourquoi la base complète d'abord.** C'est la source principale : elle seule
-donne le texte et les réponses. Le fichier CSV est un extrait de cette base.
+donne le texte des questions et celui des réponses. Le fichier CSV est un extrait de cette base.
 Il ajoute les questions orales, que la requête ne lit pas, et l'adresse des
 pages. Comme il est léger (1,7 Mo), il sert aussi au contrôle du lundi sur
 GitHub, où la base complète (285 Mo) serait trop lourde.

@@ -474,7 +474,9 @@ la base si besoin, puis lit les trois sources :
 2. l'API de data.gouv.fr, qui donne l'adresse du fichier CSV ;
 3. le fichier CSV : les questions orales, et l'adresse des pages du Sénat.
 
-Une question déjà en base est complétée, une nouvelle est ajoutée.
+Une question déjà en base est complétée, une nouvelle est ajoutée. Pour finir,
+le script efface l'historique de l'application qui a plus de 12 mois
+(`docs/rgpd.md`, procédure 1).
 
 **L'installer**, une seule fois, depuis la racine du dépôt. La première
 commande crée le dossier du journal. La deuxième copie la programmation, avec

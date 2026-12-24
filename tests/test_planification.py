@@ -34,14 +34,15 @@ def lancer(tmp_path: Path, uv_echoue_sur: str = "rien") -> tuple[int, str]:
     return resultat.returncode, appels.read_text()
 
 
-def test_la_collecte_lit_la_base_du_senat_puis_le_fichier(tmp_path):
+def test_la_collecte_lit_la_base_du_senat_puis_le_fichier_puis_trie(tmp_path):
     code, appels = lancer(tmp_path)
     assert code == 0
     lignes = appels.splitlines()
     assert lignes[0].startswith("docker compose up")
     assert lignes[1].endswith("bloc1_donnees.mettre_a_jour_base_senat")
     assert lignes[2].endswith("bloc1_donnees.collecte")
-    assert len(lignes) == 3
+    assert lignes[3].endswith("bloc3_application.tri_des_donnees")
+    assert len(lignes) == 4
 
 
 def test_un_echec_arrete_la_collecte_et_previent(tmp_path):
