@@ -568,8 +568,9 @@ Les tests simulent le réseau et la base. Les 41 tests marqués `integration`
 utilisent une vraie base : ils tournent quand `DATABASE_URL` est donnée, et sur
 GitHub Actions.
 
-**Sur GitHub.** À chaque pull request, GitHub lance aussi ruff (le style) et
-bandit (la sécurité du code), puis construit l'image Docker
+**Sur GitHub.** À chaque pull request, GitHub lance aussi ruff (le style),
+bandit (la sécurité du code) et pip-audit (les failles connues des
+bibliothèques), puis construit l'image Docker
 (`.github/workflows/ci.yml`). Après chaque fusion sur `main`, et seulement si
 les tests passent, il publie l'image sur `ghcr.io/lougail/parlia-simple`. Elle
 porte deux étiquettes : `latest` et le numéro du commit. Les étapes, les
