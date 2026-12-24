@@ -36,6 +36,7 @@ Jamais l'email de la personne, ni son texte, ni son mot de passe.
 import logging
 import math
 import os
+from collections.abc import Awaitable, Callable
 from pathlib import Path
 
 import psycopg
@@ -94,11 +95,33 @@ EXEMPLES_DE_QUESTIONS = (
 # Le même minimum que le titre de l'accueil. Le maximum vient des réglages du service d'IA.
 LONGUEUR_MIN_DE_LA_QUESTION = 5
 
-app = FastAPI(title="ParlIA · application")
+# Pas de page /docs : l'application sert des pages, pas une API.
+app = FastAPI(title="ParlIA · application", docs_url=None, redoc_url=None, openapi_url=None)
 app.mount("/static", StaticFiles(directory=DOSSIER / "static"), name="static")
 pages = Jinja2Templates(directory=DOSSIER / "templates")
 Instrumentator().instrument(app).expose(app)  # ajoute la route /metrics
 log.info("Application démarrée")
+
+# Trois consignes données au navigateur, avec chaque réponse.
+EN_TETES_DE_SECURITE = {
+    # Ne charger que les fichiers de l'application, n'envoyer les formulaires qu'à elle,
+    # et ne jamais l'afficher dans le cadre d'un autre site.
+    "Content-Security-Policy": "default-src 'self'; form-action 'self'; frame-ancestors 'none'",
+    # Croire le type de fichier annoncé, sans le deviner.
+    "X-Content-Type-Options": "nosniff",
+    # Ne pas dire aux autres sites de quelle page on vient.
+    "Referrer-Policy": "same-origin",
+}
+
+
+@app.middleware("http")
+async def ajouter_les_en_tetes(
+    request: Request, suite: Callable[[Request], Awaitable[Response]]
+) -> Response:
+    """Laisse la page se préparer, puis ajoute les en-têtes de sécurité à la réponse."""
+    reponse = await suite(request)
+    reponse.headers.update(EN_TETES_DE_SECURITE)
+    return reponse
 
 
 @app.exception_handler(psycopg.OperationalError)
