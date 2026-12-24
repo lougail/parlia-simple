@@ -415,11 +415,17 @@ fichier CSV. Elles passent après, car le fichier est plus récent que le dump.
 uv run --env-file .env python -m bloc1_donnees.collecte
 ```
 
-Entraîner le modèle :
+Entraîner le modèle, en trois étapes : contrôler les données, entraîner, puis
+comparer le score au seuil. « && » arrête tout à la première étape refusée :
 
 ```bash
-uv run --env-file .env python -m bloc2_modele.entrainer
+uv run --env-file .env python -m bloc2_modele.verifier_les_donnees \
+  && uv run --env-file .env python -m bloc2_modele.entrainer \
+  && uv run python -m bloc2_modele.valider_le_modele
 ```
+
+Si un modèle est déjà en place, le nouveau ne le remplace que s'il ne perd
+pas plus d'un point sur cent. Sinon, l'ancien reste.
 
 L'entraînement occupe un peu plus de 3 Go de mémoire. Sur une machine de
 4 Go, Linux l'arrête sans message : je l'ai vu en préproduction

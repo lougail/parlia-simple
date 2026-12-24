@@ -141,6 +141,14 @@ le poste. Le 9 décembre, sur la base du jour, le modèle complet mesure 0,946
 Sous le seuil, le script écrit `Modèle refusé` et s'arrête avec le code 1.
 L'étape 8 ne tourne pas : le modèle n'est pas gardé.
 
+**Sur le poste, une garde de plus.** Le seuil de 0,65 est bas pour le modèle
+complet, qui fait 0,946. `entrainer.py` compare donc aussi le nouveau modèle
+à celui du dossier `modele/`. S'il perd plus d'un point sur cent dans les
+trois (`BAISSE_ACCEPTEE`), il n'est pas enregistré, et l'ancien reste en
+place. Pour accepter quand même une baisse voulue, on efface
+`modele/scores.json` avant de relancer. Sur GitHub, la machine est neuve : il
+n'y a pas d'ancien modèle, et seul le seuil compte.
+
 ## Installer et configurer
 
 Il n'y a rien à installer. GitHub lit le fichier `.github/workflows/modele.yml`
