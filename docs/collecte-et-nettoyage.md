@@ -360,21 +360,26 @@ la formule qui la contient.
 
 | Quoi | Quand | Commande |
 |---|---|---|
-| Le fichier CSV | Chaque semaine, le vendredi à 7 h (une ligne dans `crontab -e`, README) | `uv run --env-file .env python -m bloc1_donnees.collecte` |
-| La base complète du Sénat, puis le fichier CSV | Une fois par mois, et avant une démonstration | `uv run --env-file .env python -m bloc1_donnees.mettre_a_jour_base_senat`, puis la commande du fichier |
-| Le vrai modèle | Juste après chaque base complète, et quand une alerte de la surveillance sonne | `uv run --env-file .env python -m bloc2_modele.entrainer`, puis `docker compose restart api-modele` |
+| Les trois sources : la base complète du Sénat, puis l'API et le fichier CSV | Chaque vendredi à 7 h 30, automatiquement (`planification/collecte.plist`), et avant une démonstration | `./planification/collecte.sh` |
+| Le vrai modèle | Une fois par mois, et quand une alerte de la surveillance sonne | `uv run --env-file .env python -m bloc2_modele.entrainer`, puis `docker compose restart api-modele` |
 
-**Pourquoi deux rythmes.** Le fichier CSV pèse 1,7 Mo et se collecte en
-quelques secondes. Il apporte les questions et les réponses de l'année. La
-base complète pèse 285 Mo et prend une dizaine de minutes, surtout pour le
-téléchargement (9 minutes le 9 décembre 2026). Elle seule apporte le texte.
-Le Sénat la met à jour chaque jour. Mais un mois de questions sans texte ne
-pèse presque rien sur 32 000 exemples : une fois par mois suffit. Avant une
-démonstration, une mise à jour donne des chiffres du jour.
+**Pourquoi le vendredi.** Le Sénat met ses fichiers à jour chaque nuit, mais
+les questions écrites paraissent au Journal officiel le jeudi : une collecte
+par semaine reçoit donc celles de la semaine.
 
-**Quand refaire le modèle.** Après la base complète, et pas après le fichier
-seul, car le fichier n'apporte que des titres. Deux alertes demandent aussi
-de le refaire (`docs/surveillance.md`) :
+**Pourquoi la base complète d'abord.** C'est la source principale : elle seule
+donne le texte et les réponses. Le fichier CSV est un extrait de cette base.
+Il ajoute les questions orales, que la requête ne lit pas, et l'adresse des
+pages. Comme il est léger (1,7 Mo), il sert aussi au contrôle du lundi sur
+GitHub, où la base complète (285 Mo) serait trop lourde.
+
+**Si une source tombe.** Le script s'arrête à la première erreur, l'écrit dans
+`journaux/collecte.log` et affiche une notification. La base garde ce qu'elle
+avait, et la collecte suivante rattrape tout.
+
+**Quand refaire le modèle.** À la main, pour relire ses scores avant de le
+mettre en service. Deux alertes demandent aussi de le refaire
+(`docs/surveillance.md`) :
 
 - `ConfianceDuModeleBasse` : le score moyen du premier choix baisse ;
 - `MinistereSansPerimetre` : une fois le nouveau nom rangé dans
