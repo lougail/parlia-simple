@@ -46,8 +46,10 @@ apprend sur les questions qui ont déjà reçu une réponse. Pour une question
 écrite encore sans réponse, le service peut proposer un des 24 périmètres. Une
 personne valide ou refuse ensuite chaque proposition. Rien n'est rangé comme
 étiquette sans cette validation. Trois commandes s'en occupent. `etiqueter` et
-`mesurer` appellent le service, et n'ont tourné que contre un faux. `valider`
-ne l'appelle pas : elle n'a servi que sur les propositions de ce faux service.
+`mesurer` appellent le service. `mesurer` a tourné une fois contre le vrai, le
+10 décembre 2026, sur 24 questions. `etiqueter` n'a tourné que contre un faux
+service. `valider` n'appelle pas le service : elle n'a servi que sur les
+propositions de ce faux service.
 
 **Le service retenu.** C'est **Mistral Small 4**, appelé par le **point
 d'accès européen** de Mistral.
@@ -374,8 +376,10 @@ deux sources peuvent alors porter le même texte.
 
 ## L'autre usage : proposer un périmètre, puis valider
 
-Ces commandes n'ont été essayées qu'avec un faux service, le 8 décembre
-(`docs/executions/2026-12-08-service-ia.md`). L'application ne les appelle pas.
+`etiqueter` et `valider` n'ont été essayées qu'avec un faux service, le
+8 décembre (`docs/executions/2026-12-08-service-ia.md`). `mesurer` a tourné une
+fois contre le vrai service, le 10 décembre 2026, sur 24 questions, une par
+périmètre. L'application n'appelle aucune des trois.
 
 **Proposer.** Cette commande propose un périmètre pour les 10 questions
 écrites sans réponse les plus récentes, qui n'ont pas encore de proposition :
@@ -436,8 +440,9 @@ sur les maternités a reçu une réponse et cinq sources, dont quatre dans le
 sujet, et une recette de tarte aux pommes a reçu « Je ne sais pas »
 (`docs/executions/2026-12-23-page-des-reponses.md`, partie 11).
 
-**La mesure réelle des périmètres** n'est pas encore faite. Elle se lance avec sa
-propre clé :
+**La mesure réelle des périmètres** a tourné une fois, le 10 décembre 2026, sur
+24 questions, une par périmètre. La mesure complète, sur 96 questions, n'est
+pas faite. Elle se lance avec sa propre clé :
 
 ```bash
 uv run --env-file .env python -m bloc2_service_ia.mesurer
