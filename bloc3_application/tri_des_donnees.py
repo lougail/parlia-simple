@@ -2,7 +2,8 @@
 
 Deux gestes, décrits dans docs/rgpd.md :
 
-1. chaque mois, effacer l'historique des prédictions de plus de 12 mois :
+1. chaque vendredi, après la collecte (planification/collecte.sh), effacer
+   l'historique des prédictions de plus de 12 mois :
        uv run --env-file .env python -m bloc3_application.tri_des_donnees
 2. sur demande de la personne, ou à son départ, effacer son compte. Son
    historique part avec lui (ON DELETE CASCADE, schema_application.sql) :
@@ -45,11 +46,11 @@ def effacer_un_compte(email: str) -> bool:
 
 
 def main() -> None:
-    """Sans argument : le tri du mois. Avec « --compte <email> » : effacer ce compte."""
+    """Sans argument : le tri de l'historique. Avec « --compte <email> » : effacer ce compte."""
     configurer_le_journal()
     arguments = sys.argv[1:]
     if not arguments:
-        log.info("Tri du mois : %s prédiction(s) effacée(s)", effacer_l_historique_ancien())
+        log.info("Tri de l'historique : %s prédiction(s) effacée(s)", effacer_l_historique_ancien())
     elif len(arguments) == 2 and arguments[0] == "--compte":
         if effacer_un_compte(arguments[1]):
             log.info("Compte effacé, avec son historique")

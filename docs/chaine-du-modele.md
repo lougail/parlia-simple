@@ -41,7 +41,7 @@ minute. Chaque lancement garde son journal, étape par étape, dans l'onglet
 | Déclencheur | Quand | Pourquoi |
 |---|---|---|
 | `workflow_dispatch` | À la main, depuis l'onglet « Actions » ou avec `gh workflow run modele.yml` | Réentraîner quand on le décide, ou essayer un refus avec un seuil forcé |
-| `schedule` | Chaque lundi à 6 h (UTC), `cron: "0 6 * * 1"` | Le fichier du Sénat change chaque jour. La chaîne vérifie chaque semaine que tout le chemin marche sur le fichier du moment. Elle ne remplace pas le vrai modèle, réentraîné sur le poste après chaque base complète (README, « Tenir les données à jour ») |
+| `schedule` | Chaque lundi à 6 h (UTC), `cron: "0 6 * * 1"` | Le fichier du Sénat change chaque jour. La chaîne vérifie chaque semaine que tout le chemin marche sur le fichier du moment. Elle ne remplace pas le vrai modèle, réentraîné sur le poste une fois par mois (README, « Tenir les données à jour ») |
 | `push` | Quand un envoi touche `bloc2_modele/**`, `bloc1_donnees/perimetres.csv` ou le fichier de la chaîne | Un changement du modèle ou du rattachement des ministères doit être vérifié tout de suite |
 
 GitHub ne propose le lancement à la main et celui du lundi qu'une fois le
@@ -80,21 +80,19 @@ reste au-dessus du seuil. Elle ne remplace pas le modèle complet.
 
 **Quand refaire le modèle complet.** Sur le poste, à deux moments :
 
-- juste après chaque mise à jour de la base complète du Sénat (une fois par
-  mois, et avant une démonstration) ;
+- une fois par mois, et avant une démonstration ;
 - quand une alerte de la surveillance sonne : `ConfianceDuModeleBasse`, ou
   `MinistereSansPerimetre` une fois le nouveau nom rangé dans
   `perimetres.csv`.
 
-Les commandes :
+La collecte du vendredi a déjà mis la base à jour. Pour les données du jour,
+on la relance d'abord :
 
 ```bash
-uv run --env-file .env python -m bloc1_donnees.mettre_a_jour_base_senat
+./planification/collecte.sh
 ```
 
-```bash
-uv run --env-file .env python -m bloc1_donnees.collecte
-```
+Puis on refait le modèle :
 
 ```bash
 uv run --env-file .env python -m bloc2_modele.entrainer

@@ -470,35 +470,62 @@ Dans `/docs`, le bouton « Authorize » demande `API_UTILISATEUR` et `API_MOT_DE
 
 ### 4. Tenir les données à jour
 
-Les deux sources du Sénat n'ont ni la même taille ni le même rôle. Elles ne se
-mettent donc pas à jour au même rythme.
+La collecte est automatique : chaque vendredi à 7 h 30, le planificateur du
+Mac (`launchd`) lance `planification/collecte.sh`. Le vendredi, car les
+questions écrites paraissent au Journal officiel le jeudi. Le script démarre
+la base si besoin, puis lit les trois sources :
 
-| Quoi | Quand | Pourquoi |
-|---|---|---|
-| Le fichier CSV (`bloc1_donnees.collecte`) | Chaque semaine, le vendredi à 7 h | 1,7 Mo, quelques secondes : il apporte les questions et les réponses de la semaine |
-| La base complète du Sénat (`bloc1_donnees.mettre_a_jour_base_senat`), puis le fichier CSV | Une fois par mois, et avant une démonstration | 285 Mo, une dizaine de minutes : elle apporte le texte des questions récentes, et les réponses arrivées sur les années passées |
-| Le vrai modèle (`bloc2_modele.entrainer`, puis `docker compose restart api-modele`) | Juste après chaque base complète, et quand une alerte de la surveillance sonne (`ConfianceDuModeleBasse`, ou `MinistereSansPerimetre` une fois `perimetres.csv` complété) | Il apprend sur le titre et le texte : refait après le fichier seul, il ne gagnerait que des titres |
+1. la base complète du Sénat : les questions écrites, leur texte et les
+   réponses des ministres ;
+2. l'API de data.gouv.fr, qui donne l'adresse du fichier CSV ;
+3. le fichier CSV : les questions orales, et l'adresse des pages du Sénat.
 
-La chaîne GitHub du modèle est programmée chaque lundi sur le fichier CSV seul
-(voir « La chaîne du modèle », plus bas). Elle vérifie le chemin, elle ne
-remplace pas le vrai modèle.
+Une question déjà en base est complétée, une nouvelle est ajoutée. Pour finir,
+le script efface l'historique de l'application qui a plus de 12 mois
+(`docs/rgpd.md`, procédure 1).
 
-La collecte du vendredi, avec une ligne dans `crontab -e` (le planificateur de
-tâches du système) :
+**L'installer**, une seule fois, depuis la racine du dépôt. La première
+commande crée le dossier du journal. La deuxième copie la programmation, avec
+les chemins de l'ordinateur. La troisième la donne à `launchd` :
 
-```
-0 7 * * 5 cd /chemin/vers/parlia-simple && uv run --env-file .env python -m bloc1_donnees.collecte
-```
-
-La base complète, le premier samedi du mois à 7 h (le jour du mois entre 1 et
-7, et un samedi), suivie du fichier CSV :
-
-```
-0 7 1-7 * * [ "$(date +\%u)" = 6 ] && cd /chemin/vers/parlia-simple && uv run --env-file .env python -m bloc1_donnees.mettre_a_jour_base_senat && uv run --env-file .env python -m bloc1_donnees.collecte
+```bash
+mkdir -p journaux ~/Library/LaunchAgents
+sed -e "s|__DOSSIER__|$PWD|g" -e "s|__UV__|$(dirname "$(command -v uv)")|g" planification/collecte.plist > ~/Library/LaunchAgents/parlia.collecte.plist
+launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/parlia.collecte.plist
 ```
 
-Le modèle se refait ensuite à la main : on relit ses scores avant de
-redémarrer l'API.
+**La lancer tout de suite**, sans attendre vendredi :
+
+```bash
+./planification/collecte.sh
+```
+
+**Savoir si elle a marché.** Le vendredi, le résultat est à la fin de
+`journaux/collecte.log` ; à la main, il s'affiche dans le terminal. En cas
+d'échec, une notification s'affiche : il suffit de relancer la commande.
+Docker doit être ouvert. Si le Mac dort, la collecte part à son réveil ;
+s'il est éteint, celle de la semaine suivante rattrape tout.
+
+**La désinstaller.** La première commande arrête la programmation, la
+deuxième l'empêche de revenir au prochain démarrage :
+
+```bash
+launchctl bootout gui/$(id -u)/parlia.collecte
+rm ~/Library/LaunchAgents/parlia.collecte.plist
+```
+
+Deux gestes restent à la main après une collecte :
+
+- **le vrai modèle** (`bloc2_modele.entrainer`, puis
+  `docker compose restart api-modele`), une fois par mois ou quand une alerte
+  sonne : on relit ses scores avant de le mettre en service ;
+- **les vecteurs des nouvelles réponses**
+  (`bloc2_service_ia.calculer_les_embeddings`) : cette commande appelle un
+  service payant.
+
+La chaîne GitHub du modèle est programmée chaque lundi, sur le fichier CSV
+seul, dans une base jetable (voir « La chaîne du modèle », plus bas). Elle
+vérifie que le chemin marche encore. Elle ne touche pas à la base du projet.
 
 ### 5. La préproduction
 
@@ -565,8 +592,9 @@ le code du modèle ou `perimetres.csv` change. Le détail :
 
 ## Les limites connues
 
-- La base complète du Sénat est mise à jour une fois par mois. Entre deux
-  mises à jour, les questions venues du fichier CSV seul n'ont que leur titre.
+- La collecte automatique tourne sur l'ordinateur du développeur : il doit
+  être allumé, avec Docker ouvert. La préproduction n'a ni collecte
+  programmée, ni tri automatique de l'historique.
 - La formule d'ouverture n'est pas reconnue dans 0,78 % des textes : ils
   restent entiers.
 - Le découpage 80/20 d'`entrainer.py` est tiré au hasard, pas dans le temps.

@@ -137,7 +137,7 @@ extérieurs sont peu nombreux, et choisis parce qu'ils sont déjà là.
 
 | Service | Usage | Pourquoi c'est sobre |
 |---|---|---|
-| data.gouv.fr et data.senat.fr | Les données, publiques | Aucune copie de plus : on lit à la source, une fois par semaine pour le fichier CSV, une fois par mois pour la base complète |
+| data.gouv.fr et data.senat.fr | Les données, publiques | Aucune copie de plus : on lit à la source, une fois par semaine, et les fichiers téléchargés sont effacés |
 | GitHub Actions | Les deux chaînes : vérifier, publier, réentraîner | Elles tournent seulement sur une pull request, après une fusion, et une fois par semaine pour le modèle. La machine est prêtée le temps du travail, puis rendue |
 | ghcr.io | Le registre de l'image | Lié au dépôt : pas de service ni de compte de plus |
 | Azure | La machine de préproduction | Une seule petite machine (2 cœurs, 4 Go), qui s'éteint seule chaque soir à 23 heures et que j'arrête entre deux usages. Elle n'entraîne pas le modèle : elle le reçoit |
