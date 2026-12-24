@@ -12,9 +12,12 @@ Il se connecte et pose une question au clavier seul, sans souris.
 Avant : l'application tourne avec deux comptes d'essai, un utilisateur et un
 administrateur, et le fichier `axe.min.js` est téléchargé (`npm i axe-core`).
 
-    ADRESSE=http://localhost:8002 AXE=node_modules/axe-core/axe.min.js \\
-    UTILISATEUR=... ADMINISTRATEUR=... MOT_DE_PASSE=... \\
+    export ADRESSE=http://localhost:8002 AXE=node_modules/axe-core/axe.min.js
+    export UTILISATEUR=... ADMINISTRATEUR=... MOT_DE_PASSE=...
     uv run --with playwright python docs/executions/2026-12-24-accessibilite.py
+
+Il pose une vraie question : à lancer sur une copie d'essai. Il finit en erreur
+si un contrôle échoue.
 """
 
 import os
@@ -31,7 +34,9 @@ ELEMENT_ACTIF = """() => {
   const e = document.activeElement;
   if (!e || e === document.body) return null;
   const s = getComputedStyle(e);
-  return [e.innerText.trim(), s.outlineStyle === 'none' ? 'aucun' : s.outlineWidth];
+  const invisible = s.outlineStyle === 'none' || parseFloat(s.outlineWidth) === 0
+    || s.outlineColor === 'transparent' || s.outlineColor.endsWith(', 0)');
+  return [e.innerText.trim(), invisible ? 'aucun' : s.outlineWidth];
 }"""
 
 
@@ -43,9 +48,9 @@ def parcourir_au_clavier(page: Page) -> list[list[str]]:
         page.keyboard.press("Tab")
         element = page.evaluate(ELEMENT_ACTIF)
         if element is None or (atteints and element[0] == "Aller au contenu"):
-            break
+            return atteints
         atteints.append(element)
-    return atteints
+    sys.exit("Plus de 60 éléments : le parcours au clavier n'est pas fini.")
 
 
 def aller_au_champ(page: Page, nom: str) -> None:
@@ -73,8 +78,8 @@ def se_connecter(page: Page, email: str) -> None:
     valider(page)
 
 
-def controler(page: Page, nom: str) -> None:
-    """Fait les trois contrôles sur la page ouverte, et affiche le résultat."""
+def controler(page: Page, nom: str) -> bool:
+    """Fait les trois contrôles sur la page ouverte, et dit s'ils sont tenus."""
     page.evaluate(AXE)
     resultat = page.evaluate(
         "regles => axe.run(document, {runOnly: regles})"
@@ -93,37 +98,41 @@ def controler(page: Page, nom: str) -> None:
         f"clavier : {len(atteints)} éléments, sans contour {sans_contour} | "
         f"largeur : {largeurs[0]} sur 720, {largeurs[1]} sur 320"
     )
+    return not resultat[1] and not sans_contour and largeurs == [720, 320]
 
 
 def main() -> None:
     """Contrôle les six pages, avec la page d'accueil avant et après une question."""
     with sync_playwright() as outil:
+        tenus = []
         navigateur = outil.chromium.launch(channel="chrome")
         print("Chrome", navigateur.version)
         page = navigateur.new_page(viewport={"width": 1440, "height": 900})
         for chemin in ("connexion", "inscription"):
             page.goto(f"{ADRESSE}/{chemin}")
-            controler(page, chemin)
+            tenus.append(controler(page, chemin))
 
         se_connecter(page, os.environ["UTILISATEUR"])
-        controler(page, "accueil")
+        tenus.append(controler(page, "accueil"))
         page.goto(ADRESSE)
         aller_au_champ(page, "titre")
         page.keyboard.type("Lutte contre la prolifération du frelon asiatique")
         page.keyboard.press("Tab")
         page.keyboard.press("Tab")
         valider(page)
-        controler(page, "accueil, propositions")
+        tenus.append(controler(page, "accueil, propositions"))
         page.goto(f"{ADRESSE}/reponses")
-        controler(page, "réponses")
+        tenus.append(controler(page, "réponses"))
         page.goto(f"{ADRESSE}/administration")
-        controler(page, "accès refusé")
+        tenus.append(controler(page, "accès refusé"))
 
         page = navigateur.new_page(viewport={"width": 1440, "height": 900})
         se_connecter(page, os.environ["ADMINISTRATEUR"])
         page.goto(f"{ADRESSE}/administration")
-        controler(page, "administration")
+        tenus.append(controler(page, "administration"))
         navigateur.close()
+    if not all(tenus):
+        sys.exit("Un contrôle au moins a échoué.")
 
 
 if __name__ == "__main__":

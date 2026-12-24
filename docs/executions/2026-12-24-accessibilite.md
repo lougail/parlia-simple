@@ -12,18 +12,22 @@ cherche les défauts d'accessibilité. Il appuie ensuite sur la touche Tab du d�
 Puis il réduit la fenêtre : 720 pixels, ce que donne un zoom de 200 % sur un écran
 de 1 440, puis 320 pixels.
 
-La commande est en tête du script, `2026-12-24-accessibilite.py`. Sa sortie :
+La commande est en tête du script, `2026-12-24-accessibilite.py`. Le script finit en
+erreur si un contrôle échoue. Sa sortie, sur une base neuve avec trois comptes d'essai :
 
 ```
 Chrome 159.0.8154.113
 connexion                  axe : 28 règles tenues, défauts [] | clavier : 5 éléments, sans contour [] | largeur : 720 sur 720, 320 sur 320
 inscription                axe : 32 règles tenues, défauts [] | clavier : 6 éléments, sans contour [] | largeur : 720 sur 720, 320 sur 320
-accueil                    axe : 40 règles tenues, défauts [] | clavier : 13 éléments, sans contour [] | largeur : 720 sur 720, 320 sur 320
-accueil, propositions      axe : 41 règles tenues, défauts [] | clavier : 11 éléments, sans contour [] | largeur : 720 sur 720, 320 sur 320
+accueil                    axe : 35 règles tenues, défauts [] | clavier : 10 éléments, sans contour [] | largeur : 720 sur 720, 320 sur 320
+accueil, propositions      axe : 41 règles tenues, défauts [] | clavier : 8 éléments, sans contour [] | largeur : 720 sur 720, 320 sur 320
 réponses                   axe : 35 règles tenues, défauts [] | clavier : 9 éléments, sans contour [] | largeur : 720 sur 720, 320 sur 320
 accès refusé               axe : 29 règles tenues, défauts [] | clavier : 5 éléments, sans contour [] | largeur : 720 sur 720, 320 sur 320
 administration             axe : 40 règles tenues, défauts [] | clavier : 17 éléments, sans contour [] | largeur : 720 sur 720, 320 sur 320
 ```
+
+Un premier passage, sur la base remplie et avec un historique de questions, avait
+donné le même résultat : aucun défaut, 13 et 11 éléments atteints sur l'accueil.
 
 Ce que ça montre : aucun défaut trouvé par l'outil, un contour sur chaque élément,
 et aucune page qui déborde. La connexion et la question ont été faites au clavier
