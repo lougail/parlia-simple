@@ -29,8 +29,8 @@ changé ou un compte supprimé compte dès la requête suivante.
 Le journal dit quand l'application démarre, quand une connexion est refusée,
 quand une inscription réussit ou est refusée, quand un compte a posé trop de
 questions, quand l'administration est refusée à un compte, quand l'API du modèle
-ou le service d'IA est en erreur, et quand la base ne répond pas. Jamais l'email
-de la personne, ni son texte, ni son mot de passe.
+ou le service d'IA est en erreur, quand la base ne répond pas ou refuse une valeur.
+Jamais l'email de la personne, ni son texte, ni son mot de passe.
 """
 
 import logging
@@ -367,11 +367,11 @@ def poser_une_question(request: Request, titre: str = Form(...), texte: str = Fo
 
     # Le navigateur envoie chaque retour à la ligne en deux caractères (\r\n) : on n'en garde qu'un.
     titre, texte = titre.strip(), texte.replace("\r\n", "\n").strip()
-    propositions, erreur = None, None
+    propositions, erreur, code = None, None, 200
     if not 5 <= len(titre) <= 500:
-        erreur = "Le titre doit faire entre 5 et 500 caractères."
+        code, erreur = 400, "Le titre doit faire entre 5 et 500 caractères."
     elif len(texte) > 10_000:
-        erreur = "Le texte doit faire 10 000 caractères au plus."
+        code, erreur = 400, "Le texte doit faire 10 000 caractères au plus."
     else:
         try:
             propositions = proposer_des_ministeres(titre, texte)
@@ -379,10 +379,10 @@ def poser_une_question(request: Request, titre: str = Form(...), texte: str = Fo
         except requests.RequestException as panne:
             # Le message de requests dit l'adresse et le code (par exemple 503), pas la question.
             log.error("Appel à l'API du modèle en erreur : %s", panne)
+            code = 503  # l'alerte ErreursServeur compte les 5xx
             erreur = "Le service de proposition est indisponible. Réessayez dans un instant."
-
     contexte = contexte_de_l_accueil(email, role, titre, texte, propositions, erreur)
-    return pages.TemplateResponse(request, "accueil.html", contexte)
+    return pages.TemplateResponse(request, "accueil.html", contexte, status_code=code)
 
 
 def page_des_reponses(
@@ -621,3 +621,11 @@ def supprimer_un_compte_depuis_l_administration(request: Request, identifiant: i
             request, mon_identifiant, mon_email, erreur=str(refus), status_code=400
         )
     return page_d_administration(request, mon_identifiant, mon_email, message="Compte supprimé.")
+
+
+@app.exception_handler(psycopg.DataError)
+def valeur_refusee(request: Request, erreur: psycopg.DataError) -> PlainTextResponse:
+    """La base refuse une valeur reçue, par exemple le caractère nul : la réponse est 400."""
+    # Le type de l'erreur seul : son message peut répéter ce que la personne a tapé.
+    log.warning("Valeur refusée par la base sur %s (%s)", request.url.path, type(erreur).__name__)
+    return PlainTextResponse("La demande contient un caractère interdit.", 400)

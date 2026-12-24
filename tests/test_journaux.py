@@ -133,3 +133,25 @@ def test_l_application_sans_base_repond_503_et_le_journalise(monkeypatch, caplog
     assert "Connexion à la base impossible sur /connexion" in caplog.text
     assert "connection refused" not in caplog.text
     assert "louis@exemple.fr" not in caplog.text
+
+
+def test_une_valeur_refusee_par_la_base_repond_400_et_le_journalise(monkeypatch, caplog):
+    def refus(*valeurs):
+        raise psycopg.DataError("PostgreSQL text fields cannot contain NUL: louis@exemple.fr")
+
+    monkeypatch.setattr(application, "trouver_un_compte", refus)
+    monkeypatch.setattr(api_donnees, "lire_questions", refus)
+    monkeypatch.setattr(api_donnees, "lire_une_question", refus)
+    appli = TestClient(application.app, raise_server_exceptions=False)
+    api = TestClient(api_donnees.app, raise_server_exceptions=False)
+    with caplog.at_level("WARNING"):
+        formulaire = {"email": "louis@exemple.fr", "mot_de_passe": "un-mot-de-passe"}
+        assert appli.post("/connexion", data=formulaire).status_code == 400
+        assert api.get("/questions", headers=entete()).status_code == 400
+        assert api.get("/questions/louis@exemple.fr", headers=entete()).status_code == 400
+    assert "Valeur refusée par la base sur /connexion (DataError)" in caplog.text
+    assert "Valeur refusée par la base sur /questions (DataError)" in caplog.text
+    # Le modèle de la route, pas l'adresse demandée : elle contient la valeur refusée.
+    assert "Valeur refusée par la base sur /questions/{reference} (DataError)" in caplog.text
+    # Le message de psycopg peut répéter la valeur reçue : il ne va pas au journal.
+    assert "louis@exemple.fr" not in caplog.text
