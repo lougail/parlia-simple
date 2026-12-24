@@ -67,8 +67,9 @@
       "id": 6,
       "type": "barchart",
       "title": "Modèle : prédictions par ministère proposé",
-      "gridPos": { "x": 12, "y": 16, "w": 12, "h": 8 },
+      "gridPos": { "x": 12, "y": 16, "w": 12, "h": 10 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "options": { "orientation": "horizontal", "legend": { "showLegend": false } },
       "targets": [
         {
           "refId": "A",
