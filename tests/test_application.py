@@ -442,7 +442,7 @@ def test_metrics_de_l_application():
 
 
 @pytest.mark.parametrize("chemin", ["/connexion", "/static/style.css", "/page-inconnue"])
-def test_chaque_reponse_porte_les_en_tetes_de_securite(chemin):
+def test_les_reponses_portent_les_en_tetes_de_securite(chemin):
     en_tetes = client.get(chemin).headers
     assert "default-src 'self'" in en_tetes["content-security-policy"]
     assert "frame-ancestors 'none'" in en_tetes["content-security-policy"]

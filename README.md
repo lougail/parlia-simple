@@ -425,7 +425,9 @@ uv run --env-file .env python -m bloc2_modele.verifier_les_donnees \
 ```
 
 Si un modèle est déjà en place, le nouveau ne le remplace que s'il ne perd
-pas plus d'un point sur cent. Sinon, l'ancien reste.
+pas plus d'un point sur cent. Sinon, l'ancien reste. Si c'est la dernière
+étape qui refuse, sous le seuil de 0,65, il faut effacer `modele/modele.joblib`
+et `modele/scores.json` : ce modèle-là est déjà enregistré.
 
 L'entraînement occupe un peu plus de 3 Go de mémoire. Sur une machine de
 4 Go, Linux l'arrête sans message : je l'ai vu en préproduction
@@ -516,9 +518,9 @@ rm ~/Library/LaunchAgents/parlia.collecte.plist
 
 Deux gestes restent à la main après une collecte :
 
-- **le vrai modèle** (`bloc2_modele.entrainer`, puis
-  `docker compose restart api-modele`), une fois par mois ou quand une alerte
-  sonne : on relit ses scores avant de le mettre en service ;
+- **le vrai modèle**, une fois par mois ou quand une alerte sonne : les trois
+  étapes de la partie « Entraîner le modèle », plus haut. On relit ses scores,
+  puis on le met en service avec `docker compose restart api-modele` ;
 - **les vecteurs des nouvelles réponses**
   (`bloc2_service_ia.calculer_les_embeddings`) : cette commande appelle un
   service payant.

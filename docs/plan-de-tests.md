@@ -348,6 +348,7 @@ uv sync
 | httpx | le client HTTP dont `TestClient` de FastAPI a besoin |
 | ruff | vérifie le style |
 | bandit | cherche les failles connues dans le code |
+| pip-audit | cherche les failles connues dans les bibliothèques |
 
 Les tests d'intégration demandent une base PostgreSQL jetable, sur un port
 libre :
@@ -395,7 +396,7 @@ docker stop parlia-test-db
 ```
 
 La chaîne GitHub lance la même commande à chaque pull request, avec sa propre
-base, après ruff et bandit (`docs/ci-cd.md`).
+base, après ruff, bandit et pip-audit (`docs/ci-cd.md`).
 
 ## Lire un passage
 

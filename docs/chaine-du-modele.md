@@ -92,11 +92,15 @@ on la relance d'abord :
 ./planification/collecte.sh
 ```
 
-Puis on refait le modèle :
+Puis on refait le modèle, entre ses deux contrôles :
 
 ```bash
-uv run --env-file .env python -m bloc2_modele.entrainer
+uv run --env-file .env python -m bloc2_modele.verifier_les_donnees \
+  && uv run --env-file .env python -m bloc2_modele.entrainer \
+  && uv run python -m bloc2_modele.valider_le_modele
 ```
+
+S'il est accepté, on le met en service :
 
 ```bash
 docker compose restart api-modele
@@ -145,7 +149,9 @@ complet, qui fait 0,946. `entrainer.py` compare donc aussi le nouveau modèle
 trois (`BAISSE_ACCEPTEE`), il n'est pas enregistré, et l'ancien reste en
 place. Pour accepter quand même une baisse voulue, on efface
 `modele/scores.json` avant de relancer. Sur GitHub, la machine est neuve : il
-n'y a pas d'ancien modèle, et seul le seuil compte.
+n'y a pas d'ancien modèle, et seul le seuil compte. La limite : on compare au
+dernier modèle, pas au meilleur. Plusieurs petites baisses de suite
+passeraient, d'où la relecture des scores à chaque fois.
 
 ## Installer et configurer
 

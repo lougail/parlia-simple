@@ -102,7 +102,8 @@ pages = Jinja2Templates(directory=DOSSIER / "templates")
 Instrumentator().instrument(app).expose(app)  # ajoute la route /metrics
 log.info("Application démarrée")
 
-# Trois consignes données au navigateur, avec chaque réponse.
+# Trois consignes données au navigateur, avec chaque page. Seule l'erreur 500 ne les
+# a pas : c'est une ligne de texte écrite par le serveur, sans lien ni formulaire.
 EN_TETES_DE_SECURITE = {
     # Ne charger que les fichiers de l'application, n'envoyer les formulaires qu'à elle,
     # et ne jamais l'afficher dans le cadre d'un autre site.

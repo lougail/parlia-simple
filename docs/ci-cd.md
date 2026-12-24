@@ -25,9 +25,10 @@ Elle est décrite dans `docs/chaine-du-modele.md`.
 
 ## En une phrase
 
-À chaque pull request, GitHub vérifie le style, la sécurité du code et les
-tests, puis construit l'image. À chaque envoi sur `main`, il refait les
-vérifications puis publie l'image sur `ghcr.io/lougail/parlia-simple`.
+À chaque pull request, GitHub vérifie le style, la sécurité du code et des
+bibliothèques, et les tests, puis construit l'image. À chaque envoi sur `main`, il refait les
+vérifications puis publie l'image sur `ghcr.io/lougail/parlia-simple`. Chaque
+lundi, il refait les vérifications seules.
 
 ## Les outils
 
