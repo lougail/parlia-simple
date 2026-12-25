@@ -14,3 +14,6 @@ __pycache__/
 
 # Les réponses brutes et le journal des appels du service d'IA (bloc2_service_ia/)
 resultats/
+
+# Le journal de la collecte du vendredi (planification/)
+journaux/

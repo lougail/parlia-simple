@@ -108,7 +108,7 @@ questions. De l'autre, celles de l'application.
    télécharge le fichier des questions de l'année écoulée, en mémoire.
    Format : CSV en Windows-1252, séparé par des points-virgules. Le fichier
    contient le nom de l'auteur. La collecte ne le garde pas.
-3. **La base complète du Sénat vers la collecte.** Une fois par mois, et
+3. **La base complète du Sénat vers la collecte.** Chaque vendredi, et
    avant une démonstration, `mettre_a_jour_base_senat.py` télécharge le dump
    (`questions.zip`, 285 Mo) dans un dossier temporaire. Il le restaure dans
    une base à part, `senat_source`, par `psql` dans le conteneur `db`.

@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Le rendez-vous de la collecte : chaque vendredi à 7 h 30, launchd, le
+  planificateur du Mac, lance planification/collecte.sh.
+  Le vendredi, car les questions écrites paraissent au Journal officiel le jeudi.
+  Si le Mac dort à cette heure-là, la collecte part à son réveil.
+  À l'installation (README, « Tenir les données à jour »), __DOSSIER__ et
+  __UV__ sont remplacés par les chemins de l'ordinateur.
+-->
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>parlia.collecte</string>
+
+    <key>ProgramArguments</key>
+    <array>
+        <string>__DOSSIER__/planification/collecte.sh</string>
+    </array>
+
+    <key>StartCalendarInterval</key>
+    <dict>
+        <key>Weekday</key>
+        <integer>5</integer>
+        <key>Hour</key>
+        <integer>7</integer>
+        <key>Minute</key>
+        <integer>30</integer>
+    </dict>
+
+    <!-- launchd ne connaît pas le PATH du terminal : on lui dit où sont uv et docker. -->
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>PATH</key>
+        <string>__UV__:/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin</string>
+    </dict>
+
+    <!-- Le journal : chaque collecte écrit à la suite de la précédente. -->
+    <key>StandardOutPath</key>
+    <string>__DOSSIER__/journaux/collecte.log</string>
+    <key>StandardErrorPath</key>
+    <string>__DOSSIER__/journaux/collecte.log</string>
+</dict>
+</plist>
