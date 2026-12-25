@@ -316,9 +316,9 @@ La première ligne fait un premier passage court, sur cent questions. La
 seconde calcule tout le reste. Elle envoie les questions par lots de seize,
 et range chaque lot aussitôt : si elle s'arrête en route, la relancer reprend
 là où elle s'était arrêtée. Après une nouvelle collecte, elle ne calcule que
-les questions nouvellement répondues. Il faut donc la relancer après chaque
-collecte : rien ne le fait tout seul, et une réponse sans vecteur n'est jamais
-proposée comme source. Le coût est faible, environ un demi-centime de dollar
+les questions nouvellement répondues. La collecte du vendredi la lance donc en
+dernier (`planification/collecte.sh`), car une réponse sans vecteur n'est
+jamais proposée comme source. Le coût est faible, environ un demi-centime de dollar
 pour cent questions. Une question déjà calculée dont le texte
 changerait garde son ancien vecteur : pour la recalculer, il faut effacer sa
 ligne d'`embedding_question` et relancer.

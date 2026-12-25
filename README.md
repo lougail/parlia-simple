@@ -482,9 +482,11 @@ la base si besoin, puis lit les trois sources :
 2. l'API de data.gouv.fr, qui donne l'adresse du fichier CSV ;
 3. le fichier CSV : les questions orales, et l'adresse des pages du Sénat.
 
-Une question déjà en base est complétée, une nouvelle est ajoutée. Pour finir,
-le script efface l'historique de l'application qui a plus de 12 mois
-(`docs/rgpd.md`, procédure 1).
+Une question déjà en base est complétée, une nouvelle est ajoutée. Le script
+efface ensuite l'historique de l'application qui a plus de 12 mois
+(`docs/rgpd.md`, procédure 1). Pour finir, il calcule chez Mistral le vecteur
+des nouvelles réponses, pour que la page « Interroger les réponses » les
+trouve. Ce service est payant : moins d'un centime de dollar par collecte.
 
 **L'installer**, une seule fois, depuis la racine du dépôt. La première
 commande crée le dossier du journal. La deuxième copie la programmation, avec
@@ -516,14 +518,10 @@ launchctl bootout gui/$(id -u)/parlia.collecte
 rm ~/Library/LaunchAgents/parlia.collecte.plist
 ```
 
-Deux gestes restent à la main après une collecte :
-
-- **le vrai modèle**, une fois par mois ou quand une alerte sonne : les trois
-  étapes de la partie « Entraîner le modèle », plus haut. On relit ses scores,
-  puis on le met en service avec `docker compose restart api-modele` ;
-- **les vecteurs des nouvelles réponses**
-  (`bloc2_service_ia.calculer_les_embeddings`) : cette commande appelle un
-  service payant.
+Un seul geste reste à la main : refaire **le vrai modèle**, une fois par mois
+ou quand une alerte sonne. Ce sont les trois étapes de la partie « Entraîner
+le modèle », plus haut. On relit ses scores, puis on le met en service avec
+`docker compose restart api-modele`.
 
 La chaîne GitHub du modèle est programmée chaque lundi, sur le fichier CSV
 seul, dans une base jetable (voir « La chaîne du modèle », plus bas). Elle

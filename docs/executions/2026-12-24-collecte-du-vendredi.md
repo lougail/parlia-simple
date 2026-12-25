@@ -112,6 +112,6 @@ minutes. Voici `journaux/collecte.log`, coupé comme plus haut :
 Les 195 noms de ministères ont tous un périmètre. `launchctl print` répond
 `runs = 1` et `last exit code = 0`.
 
-Il manque alors le vecteur des 157 nouvelles réponses : la collecte ne le
-calcule pas, car ce calcul appelle un service payant. La page « Interroger
-les réponses » ne les trouve qu'après la commande `calculer_les_embeddings`.
+Il manque alors le vecteur des 157 nouvelles réponses : la page « Interroger
+les réponses » ne les trouve pas. J'ai donc ajouté ce calcul à la fin du
+script, après ce passage.

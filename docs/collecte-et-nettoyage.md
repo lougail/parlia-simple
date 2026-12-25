@@ -360,7 +360,7 @@ la formule qui la contient.
 
 | Quoi | Quand | Commande |
 |---|---|---|
-| Les trois sources : la base complète du Sénat, puis l'API et le fichier CSV | Chaque vendredi à 7 h 30, automatiquement (`planification/collecte.plist`), et avant une démonstration | `./planification/collecte.sh` |
+| Les trois sources : la base complète du Sénat, puis l'API et le fichier CSV. Ensuite, le tri de l'historique et les vecteurs des nouvelles réponses | Chaque vendredi à 7 h 30, automatiquement (`planification/collecte.plist`), et avant une démonstration | `./planification/collecte.sh` |
 | Le vrai modèle | Une fois par mois, et quand une alerte de la surveillance sonne | Les trois étapes de `docs/chaine-du-modele.md`, « Quand refaire le modèle complet », puis `docker compose restart api-modele` |
 
 **Pourquoi le vendredi.** Le Sénat met ses fichiers à jour chaque nuit, mais
