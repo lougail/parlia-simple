@@ -402,7 +402,7 @@ base, après ruff, bandit et pip-audit (`docs/ci-cd.md`).
 
 Le dernier passage date du 25 décembre 2026
 (`docs/executions/2026-12-25-tests.md`) : 629 tests réussis, et 98 % de
-couverture, soit 26 lignes non couvertes sur 1 677. Sans base, 586
+couverture, soit 26 lignes non couvertes sur 1 709. Sans base, 586
 réussissent et les 43 tests d'intégration sont écartés.
 
 La lecture ci-dessous porte sur un passage plus ancien, celui du 8 décembre
