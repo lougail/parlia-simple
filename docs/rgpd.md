@@ -38,7 +38,7 @@ périmètre, faites par des commandes à part.
 | Traitement | Personnes concernées | Données | Pourquoi | Base légale | Combien de temps | Où |
 |---|---|---|---|---|---|---|
 | 1 · Les comptes de l'application | Les collaborateurs des sénateurs qui utilisent l'outil. Chacun crée son compte sur la page « Créer un compte », ou un administrateur le crée pour lui | L'email ; l'empreinte bcrypt du mot de passe, jamais le mot de passe ; le rôle (`utilisateur` ou `administrateur`) | Réserver l'outil aux personnes autorisées, et la gestion des comptes aux administrateurs | Intérêt légitime du responsable de l'outil (article 6.1.f) ; si le Sénat exploitait l'outil, sa mission d'intérêt public (article 6.1.e) | Tant que la personne utilise l'outil ; effacé à sa demande ou à son départ (procédures 2 et 3) | Table `utilisateur` ; le cookie `session` du navigateur, qui porte l'email dans un jeton signé, 30 minutes. Les administrateurs voient l'email et le rôle de chaque compte sur la page « Administration » |
-| 2 · L'historique des questions posées | Les mêmes ; et une personne que le titre citerait | Le titre saisi, le premier périmètre proposé, son score, la date, le compte | Montrer à la personne ses dix dernières questions | La même | 12 mois, puis effacé chaque mois (procédure 1) ; avec le compte, s'il est effacé avant | Table `prediction`. Le texte de la question n'est jamais gardé : il sert à la proposition, puis il est oublié (`bloc3_application/app.py`, `poser_une_question`) |
+| 2 · L'historique des questions posées | Les mêmes ; et une personne que le titre citerait | Le titre saisi, le premier périmètre proposé, son score, la date, le compte | Montrer à la personne ses dix dernières questions | La même | 12 mois, puis effacé au passage du vendredi (procédure 1) ; avec le compte, s'il est effacé avant | Table `prediction`. Le texte de la question n'est jamais gardé : il sert à la proposition, puis il est oublié (`bloc3_application/app.py`, `poser_une_question`) |
 | 3 · Les questions du Sénat | Les sénateurs, nommés au début du texte ; les personnes que le titre ou le texte citent (un maire, une entreprise) | La référence, le titre, le texte, la nature, la date, les ministères, l'adresse de la page ; le texte et la date de la réponse du ministre (table `reponse`) | Apprendre au modèle à proposer un ministère ; servir les questions par l'API de données (une interface que d'autres programmes appellent) | Données publiées par le Sénat sous Licence Ouverte, réutilisées pour un intérêt légitime | Durée du projet. Une question retirée à la demande : procédure 5 | Table `question`. L'API de données rend ces données à qui présente un jeton ; le texte, avec le nom de l'auteur, ne vient qu'avec une question demandée seule |
 | 4 · La copie de la base complète du Sénat | Les sénateurs | Toute la base publiée, dont le nom, le prénom, la circonscription et le groupe politique de l'auteur | Lire le texte et les questions depuis 2017 (la troisième source) | La même | Le temps de la collecte, quelques minutes, puis effacée par la commande elle-même (procédure 4) | La base `senat_source`, et les fichiers `questions.zip` et `questions.sql`, dans un dossier temporaire du poste |
 | 5 · Les journaux des services | Les personnes qui appellent l'application ou les API | L'adresse IP et le port de l'appelant, la page demandée, le code de réponse (journal d'accès d'uvicorn). Une ligne par connexion refusée et par blocage, sans l'email, le nom ni le mot de passe essayés, et sans l'adresse de l'appelant | Comprendre une panne | Intérêt légitime | Tant que le conteneur existe (voir les limites) | La sortie de `docker compose logs` |
@@ -98,13 +98,13 @@ pas.
 
 | N° | Quoi | Comment | Quand | Automatique ? |
 |---:|---|---|---|---|
-| 1 | Effacer l'historique de plus de 12 mois | `uv run --env-file .env python -m bloc3_application.tri_des_donnees` | Chaque mois, le 1er à 6 h | Oui, avec une ligne dans `crontab -e` (ci-dessous) |
+| 1 | Effacer l'historique de plus de 12 mois | `uv run --env-file .env python -m bloc3_application.tri_des_donnees` | Chaque vendredi, à la fin de la collecte | Oui, dans `planification/collecte.sh` |
 | 2 | Effacer un compte, et son historique avec lui | `uv run --env-file .env python -m bloc3_application.tri_des_donnees --compte <email>`, ou le bouton « Supprimer » de la page « Administration » | À la demande de la personne, dans le mois ; ou à son départ | Non : l'administrateur la lance |
 | 3 | Repérer les comptes qui ne servent plus | La requête SQL ci-dessous, puis la procédure 2 pour chaque compte sans question depuis 12 mois | Chaque année, en janvier | Non |
 | 4 | Effacer la copie de la base du Sénat | La dernière étape de `uv run --env-file .env python -m bloc1_donnees.mettre_a_jour_base_senat` : `DROP DATABASE senat_source`, puis le dossier temporaire et ses fichiers | À la fin de chaque mise à jour de la base du Sénat, même ratée | Oui, faite par la commande |
 | 5 | Retirer une question du Sénat, et sa proposition du service d'IA si elle en a une | `DELETE FROM proposition_service_ia WHERE reference = '<référence>';`, `DELETE FROM reponse WHERE reference = '<référence>';`, `DELETE FROM embedding_question WHERE reference = '<référence>';` puis `DELETE FROM question WHERE reference = '<référence>';` | À la demande d'une personne citée, ou si le Sénat retire la question | Non |
 
-### Procédure 1 : le tri du mois
+### Procédure 1 : le tri de l'historique
 
 **Ce qu'elle fait.** Le script `bloc3_application/tri_des_donnees.py` efface
 les lignes de `prediction` créées il y a plus de 12 mois :
@@ -118,13 +118,10 @@ Le journal dit combien de lignes sont parties.
 **Pourquoi 12 mois.** L'historique sert à retrouver une question posée
 récemment. Au-delà d'un an, il ne sert plus.
 
-**Comment la lancer chaque mois.** On ajoute cette ligne avec `crontab -e`.
-`cron` est le programme qui lance une commande à heure fixe. Ici, le 1er de
-chaque mois à 6 h :
-
-```
-0 6 1 * * cd /chemin/vers/parlia-simple && uv run --env-file .env python -m bloc3_application.tri_des_donnees
-```
+**Quand elle se lance.** Chaque vendredi, à la fin de la collecte automatique
+(`planification/collecte.sh`, README, partie 4). Une ligne part donc au plus
+tard une semaine après ses 12 mois, si la collecte réussit. Sinon, elle part
+au passage suivant.
 
 ### Procédure 2 : effacer un compte
 
@@ -230,7 +227,7 @@ Ces commandes n'effacent rien chez Mistral, ni dans le dossier
 Le 8 décembre 2026, sur une base jetable
 (`docs/executions/2026-12-08-tri-rgpd.md`) :
 
-- le tri du mois a effacé les deux questions datées de 13 et 25 mois, et
+- le tri de l'historique a effacé les deux questions datées de 13 et 25 mois, et
   gardé les deux du jour ;
 - l'effacement d'un compte a retiré le compte. Relancé, il répond « Aucun
   compte à cet email » ;
@@ -247,8 +244,8 @@ tests sur une vraie base dans `tests/test_base.py`.
 ## Les limites connues
 
 **Une question retirée peut revenir.** Avec la procédure 5, elle revient à la
-collecte suivante si le Sénat la publie encore, car la collecte range tout
-ce que le fichier contient. Une liste de références à ne pas reprendre
+collecte suivante, donc au plus tard le vendredi, si le Sénat la publie
+encore : la collecte range tout ce que les sources contiennent. Une liste de références à ne pas reprendre
 n'existe pas encore.
 
 **Le journal d'accès garde l'adresse IP.** Le journal d'accès d'uvicorn écrit

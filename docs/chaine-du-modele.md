@@ -41,7 +41,7 @@ minute. Chaque lancement garde son journal, étape par étape, dans l'onglet
 | Déclencheur | Quand | Pourquoi |
 |---|---|---|
 | `workflow_dispatch` | À la main, depuis l'onglet « Actions » ou avec `gh workflow run modele.yml` | Réentraîner quand on le décide, ou essayer un refus avec un seuil forcé |
-| `schedule` | Chaque lundi à 6 h (UTC), `cron: "0 6 * * 1"` | Le fichier du Sénat change chaque jour. La chaîne vérifie chaque semaine que tout le chemin marche sur le fichier du moment. Elle ne remplace pas le vrai modèle, réentraîné sur le poste après chaque base complète (README, « Tenir les données à jour ») |
+| `schedule` | Chaque lundi à 6 h (UTC), `cron: "0 6 * * 1"` | Le fichier du Sénat change chaque jour. La chaîne vérifie chaque semaine que tout le chemin marche sur le fichier du moment. Elle ne remplace pas le vrai modèle, réentraîné sur le poste une fois par mois (README, « Tenir les données à jour ») |
 | `push` | Quand un envoi touche `bloc2_modele/**`, `bloc1_donnees/perimetres.csv` ou le fichier de la chaîne | Un changement du modèle ou du rattachement des ministères doit être vérifié tout de suite |
 
 GitHub ne propose le lancement à la main et celui du lundi qu'une fois le
@@ -80,25 +80,27 @@ reste au-dessus du seuil. Elle ne remplace pas le modèle complet.
 
 **Quand refaire le modèle complet.** Sur le poste, à deux moments :
 
-- juste après chaque mise à jour de la base complète du Sénat (une fois par
-  mois, et avant une démonstration) ;
+- une fois par mois, et avant une démonstration ;
 - quand une alerte de la surveillance sonne : `ConfianceDuModeleBasse`, ou
   `MinistereSansPerimetre` une fois le nouveau nom rangé dans
   `perimetres.csv`.
 
-Les commandes :
+La collecte du vendredi a déjà mis la base à jour. Pour les données du jour,
+on la relance d'abord :
 
 ```bash
-uv run --env-file .env python -m bloc1_donnees.mettre_a_jour_base_senat
+./planification/collecte.sh
 ```
 
-```bash
-uv run --env-file .env python -m bloc1_donnees.collecte
-```
+Puis on refait le modèle, entre ses deux contrôles :
 
 ```bash
-uv run --env-file .env python -m bloc2_modele.entrainer
+uv run --env-file .env python -m bloc2_modele.verifier_les_donnees \
+  && uv run --env-file .env python -m bloc2_modele.entrainer \
+  && uv run python -m bloc2_modele.valider_le_modele
 ```
+
+S'il est accepté, on le met en service :
 
 ```bash
 docker compose restart api-modele
@@ -140,6 +142,16 @@ le poste. Le 9 décembre, sur la base du jour, le modèle complet mesure 0,946
 
 Sous le seuil, le script écrit `Modèle refusé` et s'arrête avec le code 1.
 L'étape 8 ne tourne pas : le modèle n'est pas gardé.
+
+**Sur le poste, une garde de plus.** Le seuil de 0,65 est bas pour le modèle
+complet, qui fait 0,946. `entrainer.py` compare donc aussi le nouveau modèle
+à celui du dossier `modele/`. S'il perd plus d'un point sur cent dans les
+trois (`BAISSE_ACCEPTEE`), il n'est pas enregistré, et l'ancien reste en
+place. Pour accepter quand même une baisse voulue, on efface
+`modele/scores.json` avant de relancer. Sur GitHub, la machine est neuve : il
+n'y a pas d'ancien modèle, et seul le seuil compte. La limite : on compare au
+dernier modèle, pas au meilleur. Plusieurs petites baisses de suite
+passeraient, d'où la relecture des scores à chaque fois.
 
 ## Installer et configurer
 

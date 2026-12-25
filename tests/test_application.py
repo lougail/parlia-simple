@@ -439,3 +439,26 @@ def test_metrics_de_l_application():
     reponse = client.get("/metrics")
     assert reponse.status_code == 200
     assert 'handler="/sante"' in reponse.text  # l'appel à /sante est compté
+
+
+@pytest.mark.parametrize("chemin", ["/connexion", "/static/style.css", "/page-inconnue"])
+def test_les_reponses_portent_les_en_tetes_de_securite(chemin):
+    en_tetes = client.get(chemin).headers
+    assert "default-src 'self'" in en_tetes["content-security-policy"]
+    assert "frame-ancestors 'none'" in en_tetes["content-security-policy"]
+    assert en_tetes["x-content-type-options"] == "nosniff"
+    assert en_tetes["referrer-policy"] == "same-origin"
+
+
+def test_les_pages_n_ont_ni_script_ni_style_que_le_navigateur_bloquerait():
+    # La consigne « default-src 'self' » bloque tout ce qui est écrit dans la page même.
+    for page in (application.DOSSIER / "templates").glob("*.html"):
+        contenu = page.read_text(encoding="utf-8")
+        assert "<script" not in contenu, page.name
+        assert "<style" not in contenu, page.name
+        assert "style=" not in contenu, page.name
+
+
+def test_l_application_n_a_pas_de_page_docs():
+    assert client.get("/docs").status_code == 404
+    assert client.get("/openapi.json").status_code == 404

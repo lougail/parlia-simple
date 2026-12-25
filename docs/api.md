@@ -64,8 +64,8 @@ Le même schéma, en texte :
 | API du modèle | `bloc2_modele/api_modele.py` | 8001 | `docs/openapi/api-modele.json` |
 | Application | `bloc3_application/app.py` | 8002 | `docs/openapi/application.json` |
 
-Chaque service publie aussi sa documentation interactive sur `/docs`, et son
-schéma sur `/openapi.json`.
+Les deux API publient aussi leur documentation interactive sur `/docs`, et leur
+schéma sur `/openapi.json`. L'application ne le fait pas : elle sert des pages.
 
 ## L'authentification
 

@@ -2,6 +2,7 @@
 
 import json
 
+import pandas as pd
 import pytest
 
 from bloc2_modele import entrainer, valider_le_modele, verifier_les_donnees
@@ -151,3 +152,38 @@ def test_lire_les_scores(tmp_path):
     chemin = tmp_path / "scores.json"
     chemin.write_text('{"exactitude_top_3": 0.5}', encoding="utf-8")
     assert valider_le_modele.lire_les_scores(chemin) == {"exactitude_top_3": 0.5}
+
+
+@pytest.mark.parametrize(
+    ("ancien", "nouveau", "refuse"),
+    [
+        (0.946, 0.95, False),  # meilleur
+        (0.946, 0.936, False),  # un point de moins, tout juste accepté
+        (0.946, 0.935, True),  # plus d'un point de moins
+    ],
+)
+def test_moins_bon_que_l_ancien(tmp_path, ancien, nouveau, refuse):
+    chemin = tmp_path / "scores.json"
+    chemin.write_text(json.dumps({"exactitude_top_3": ancien}), encoding="utf-8")
+    assert entrainer.moins_bon_que_l_ancien({"exactitude_top_3": nouveau}, chemin) is refuse
+
+
+def test_le_premier_modele_n_a_pas_d_ancien(tmp_path):
+    scores = {"exactitude_top_3": 0.7}
+    assert not entrainer.moins_bon_que_l_ancien(scores, tmp_path / "absent.json")
+
+
+def test_un_moins_bon_modele_ne_remplace_pas_l_ancien(tmp_path, monkeypatch):
+    (tmp_path / "modele.joblib").write_text("l'ancien modèle", encoding="utf-8")
+    (tmp_path / "scores.json").write_text('{"exactitude_top_3": 0.946}', encoding="utf-8")
+    exemples = pd.DataFrame({"document": ["gare"] * 10, "perimetre": ["Transports"] * 10})
+    monkeypatch.setattr(entrainer, "DOSSIER_MODELE", tmp_path)
+    monkeypatch.setattr(entrainer, "lire_les_exemples", lambda: exemples)
+    monkeypatch.setattr(
+        entrainer, "entrainer_et_evaluer", lambda _: ("le nouveau", {"exactitude_top_3": 0.7})
+    )
+    with pytest.raises(SystemExit) as sortie:
+        entrainer.main()
+    assert sortie.value.code == 1
+    assert (tmp_path / "modele.joblib").read_text(encoding="utf-8") == "l'ancien modèle"
+    assert "0.946" in (tmp_path / "scores.json").read_text(encoding="utf-8")
