@@ -41,7 +41,7 @@ Trois autres mesures servent au tableau de bord, sans alerte :
   en premier. Si un ministère disparaît des propositions, on le voit ici ;
 - `parlia_choix_total` : ce que les personnes retiennent, le premier ministère
   proposé, le deuxième ou le troisième, ou aucun des trois. C'est la seule
-  mesure qui dit si l'outil aide vraiment. Elle ne dit pas qui a choisi. Ce
+  de ces mesures qui dit si l'outil aide vraiment. Elle ne dit pas qui a choisi. Ce
   choix est un avis : le ministère qui répondra peut être un autre. Le
   tableau montre les sept derniers jours ; pour les douze derniers mois, la
   requête est dans `docs/requetes-sql.md`.
@@ -136,7 +136,7 @@ la déclenche pas : elle sonne quand les erreurs se répètent.
 ## Les journaux
 
 **Ce qui écrit un journal.** Les trois services et les scripts (collectes,
-entraînement, contrôles de la chaîne du modèle). Ils l'écrivent avec le module
+entraînement, comparaison aux réponses, contrôles de la chaîne du modèle). Ils l'écrivent avec le module
 `logging` de Python, pas avec `print`. Une seule exception : la commande qui
 crée un compte confirme la création au terminal avec `print`
 (`bloc3_application/comptes.py`). `commun/journal.py` leur donne à

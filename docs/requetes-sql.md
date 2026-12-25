@@ -3,7 +3,8 @@
 Cette page explique les requêtes SQL principales du projet : ce que chacune
 lit, ce qu'elle garde, les tables qu'elle relie, et ce qui la rend rapide.
 Les requêtes des comptes, du tri des données, du contrôle des données, de la
-comparaison aux réponses et du service d'IA suivent les mêmes règles. Elles se lisent dans
+comparaison aux réponses et du service d'IA suivent les mêmes règles. Elles se
+lisent dans
 `bloc3_application/comptes.py`, `bloc3_application/tri_des_donnees.py`,
 `bloc2_modele/verifier_les_donnees.py`,
 `bloc2_modele/comparer_aux_reponses.py` et `bloc2_service_ia/`.

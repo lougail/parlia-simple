@@ -535,8 +535,10 @@ rm ~/Library/LaunchAgents/parlia.collecte.plist
 
 Un seul geste reste à la main : refaire **le vrai modèle**, une fois par mois
 ou quand une alerte sonne. On regarde d'abord ce que vaut le modèle en place,
-sur les réponses arrivées depuis son entraînement. La date à donner est celle
-de cet entraînement :
+sur les réponses arrivées depuis son entraînement. La date à donner est le jour
+de cet entraînement. Elle change donc à chaque nouveau modèle : c'est la date du
+fichier `modele/modele.joblib`, que montre `ls -l modele/modele.joblib`. Pour le
+modèle du 9 décembre :
 
 ```bash
 uv run --env-file .env python -m bloc2_modele.comparer_aux_reponses 2026-12-09

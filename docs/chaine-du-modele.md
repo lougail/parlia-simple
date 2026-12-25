@@ -92,9 +92,13 @@ on la relance d'abord :
 ./planification/collecte.sh
 ```
 
-On regarde ensuite ce que vaut le modèle en place. La commande prend le jour de
-son entraînement. Elle compare ses propositions au ministère qui a répondu,
-pour les réponses arrivées depuis :
+On regarde ensuite ce que vaut le modèle en place. La commande compare ses
+propositions au ministère qui a répondu, pour les réponses arrivées depuis son
+entraînement. Elle prend le jour de cet entraînement, qui change à chaque
+nouveau modèle : c'est la date du fichier, que montre
+`ls -l modele/modele.joblib`. Avec une date trop ancienne, elle compterait des
+réponses déjà apprises, et le score serait trop beau. Pour le modèle du
+9 décembre :
 
 ```bash
 uv run --env-file .env python -m bloc2_modele.comparer_aux_reponses 2026-12-09
