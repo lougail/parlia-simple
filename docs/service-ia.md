@@ -423,8 +423,8 @@ résumé chiffré va dans `mesure-<date>.md`, à recopier dans `docs/executions/
 ## Le monitorage
 
 **Pourquoi pas de mesure Prometheus à part.** La plupart des appels viennent
-de commandes lancées à la main : un compteur n'aurait rien à lire entre deux
-passages. La page « Interroger les réponses », elle, tourne dans
+de commandes lancées à la main ou par la collecte du vendredi : un compteur
+n'aurait rien à lire entre deux passages. La page « Interroger les réponses », elle, tourne dans
 l'application, que Prometheus surveille déjà : une panne de Mistral y donne
 un code 503, que compte l'alerte `ErreursServeur` (`docs/surveillance.md`). Le
 suivi des appels tient en trois niveaux.

@@ -243,9 +243,9 @@ uv run --env-file .env python -m bloc2_service_ia.calculer_les_embeddings
 uv run --env-file .env python -m bloc2_service_ia.repondre "Que fait l'État contre le frelon asiatique ?"
 ```
 
-Après chaque nouvelle collecte, la première commande se relance : elle ne
-calcule que les questions qui n'ont pas encore de vecteur. Rien ne le fait
-tout seul. Sans cela, `repondre` ne voit pas les réponses arrivées depuis.
+La collecte du vendredi relance la première commande en dernier : elle ne
+calcule que les questions qui n'ont pas encore de vecteur. Sans cela,
+`repondre` ne verrait pas les réponses arrivées depuis.
 
 La même réponse s'obtient dans l'application, sur la page « Interroger les
 réponses ».
@@ -348,8 +348,9 @@ COOKIE_SECURISE=0
 MISTRAL_API_KEY=
 ```
 
-`MISTRAL_API_KEY` peut rester vide : seuls la page « Interroger les réponses »
-et les commandes de `bloc2_service_ia/` en ont besoin. Pour créer la clé :
+`MISTRAL_API_KEY` peut rester vide : seuls la page « Interroger les réponses »,
+les commandes de `bloc2_service_ia/` et la dernière étape de la collecte en ont
+besoin. Sans clé, la collecte range les données, puis signale un échec. Pour créer la clé :
 `docs/service-ia.md`. Après l'avoir ajoutée, relancer l'application avec
 `docker compose up -d application`.
 
@@ -486,7 +487,9 @@ Une question déjà en base est complétée, une nouvelle est ajoutée. Le scrip
 efface ensuite l'historique de l'application qui a plus de 12 mois
 (`docs/rgpd.md`, procédure 1). Pour finir, il calcule chez Mistral le vecteur
 des nouvelles réponses, pour que la page « Interroger les réponses » les
-trouve. Ce service est payant : moins d'un centime de dollar par collecte.
+trouve. Ce service est payant : moins d'un centime de dollar par semaine, mais
+environ 1,40 $ et une demi-heure la première fois, quand aucun vecteur n'est
+calculé.
 
 **L'installer**, une seule fois, depuis la racine du dépôt. La première
 commande crée le dossier du journal. La deuxième copie la programmation, avec
