@@ -82,13 +82,19 @@ def test_main_ecrit_le_total_puis_les_questions_readressees(monkeypatch, caplog,
         [
             ("fermeture de la ligne de train", None, "Transports", "Transports"),
             ("fermeture de la ligne de train", "", "Culture", "Transports"),
-            ("fermeture de la ligne de train", None, None, "Transports"),
+            ("fermeture de la ligne de train", None, None, "Culture"),
         ],
     )
     with caplog.at_level(logging.INFO):
         comparer_aux_reponses.main([JOUR])
-    assert "Questions : 3 ; bon ministère en premier 3 (100 %)" in caplog.text
-    assert "Dont réadressées : 1 ; bon ministère en premier 1 (100 %)" in caplog.text
+    # Le petit modèle répond Transports en premier ; Culture est plus bas dans ses trois.
+    assert (
+        "Questions : 3 ; bon ministère en premier 2 (67 %), dans les trois 3 (100 %)" in caplog.text
+    )
+    assert (
+        "Dont réadressées : 1 ; bon ministère en premier 1 (100 %), dans les trois 1 (100 %)"
+        in caplog.text
+    )
 
 
 def test_main_sans_question_readressee_n_ecrit_que_le_total(monkeypatch, caplog, dossier_du_modele):
