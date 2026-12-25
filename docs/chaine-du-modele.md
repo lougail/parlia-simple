@@ -132,8 +132,8 @@ tout entraînement. On ne le choisit pas après avoir vu le score.
 
 **Son origine.** Le premier modèle publié faisait 0,653. Il date du
 7 décembre 2026, lisait le titre seul, sur un an, questions orales comprises.
-Le seuil est ce plancher, arrondi à 0,65. Il ne bouge plus : un modèle est
-refusé quand il passe sous 0,65, pas quand il fait moins bien que le précédent.
+Le seuil est ce plancher, arrondi à 0,65. Il ne bouge plus. Dans la chaîne,
+lui seul compte : le 23 décembre, elle a accepté un modèle à 0,651.
 
 **Depuis.** L'entraînement ne garde que les questions écrites. Le 8 décembre,
 la chaîne mesure 0,74 sur le fichier d'un an, et le modèle complet 0,937 sur
