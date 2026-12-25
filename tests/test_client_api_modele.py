@@ -1,10 +1,15 @@
-"""Tests du client de l'API du modèle, sans réseau : les appels HTTP sont simulés."""
+"""Tests du client de l'API du modèle, sans réseau.
+
+Certains tests simulent les réponses de l'API. Les autres font parler le client
+à la vraie API, lancée dans le même programme que le test.
+"""
 
 import pytest
 import requests
 from fastapi.testclient import TestClient
+from httpx import HTTPStatusError
 
-from bloc2_modele import api_modele
+from bloc2_modele import api_modele, entrainer
 from commun import client_api_modele
 
 
@@ -108,3 +113,49 @@ def test_un_intrus_n_enferme_pas_l_application(monkeypatch):
         client_api_modele.proposer_des_ministeres("Fermeture de la gare")
     assert codes_de_l_application == [200] * 20  # les vingt jetons ont été donnés
     assert codes_de_l_intrus == [401] * 5 + [429] * 75
+
+
+@pytest.fixture
+def vraie_api(petits_exemples, monkeypatch):
+    """Branche le client sur la vraie API, avec un petit modèle entraîné pour le test."""
+    modele = entrainer.creer_le_modele().fit(
+        petits_exemples["document"], petits_exemples["perimetre"]
+    )
+    monkeypatch.setattr(api_modele, "modele", modele)
+    api = TestClient(api_modele.app)
+
+    def post_vers_l_api(url, timeout, **contenu):
+        return api.post(url.removeprefix("http://api"), **contenu)
+
+    monkeypatch.setenv("URL_API_MODELE", "http://api")
+    monkeypatch.setattr(client_api_modele.requests, "post", post_vers_l_api)
+
+
+def test_le_client_et_la_vraie_api_se_comprennent(vraie_api):
+    """Le jeton de POST /token ouvre POST /predire, qui rend trois périmètres."""
+    propositions = client_api_modele.proposer_des_ministeres("Police municipale")
+    assert len(propositions) == 3
+    assert propositions[0]["perimetre"] == "Intérieur"
+    assert 0 < propositions[0]["score"] <= 1
+
+
+def test_la_vraie_api_lit_aussi_le_texte(vraie_api):
+    # « gendarmerie » n'est que dans le texte : s'il a compté, c'est que l'API l'a lu.
+    propositions = client_api_modele.proposer_des_ministeres(
+        "Police municipale", "La gendarmerie manque d'effectifs."
+    )
+    assert "gendarmerie" in [mot["mot"] for mot in propositions[0]["mots"]]
+
+
+def test_la_vraie_api_refuse_un_mauvais_mot_de_passe(vraie_api, monkeypatch):
+    # Seul le client est trompé : l'API attend toujours le bon mot de passe.
+    envoyer = client_api_modele.requests.post
+
+    def avec_un_faux_mot_de_passe(url, **contenu):
+        contenu["data"] = {"username": "testeur", "password": "faux"}
+        return envoyer(url, **contenu)
+
+    monkeypatch.setattr(client_api_modele.requests, "post", avec_un_faux_mot_de_passe)
+    # Le client de test lève HTTPStatusError là où requests lèverait HTTPError.
+    with pytest.raises(HTTPStatusError, match="401"):
+        client_api_modele.proposer_des_ministeres("Police municipale")

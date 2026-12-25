@@ -57,7 +57,7 @@ si `DATABASE_URL` est donnée. Sans elle, pytest les saute.
 | `tests/test_blocage.py` | Le blocage des connexions | Le compteur d'essais par adresse et par identifiant : le seuil de cinq, les 15 minutes, la remise à zéro, les essais en même temps, la mémoire, le journal | Unitaire, avec une fausse horloge | 24 |
 | `tests/test_base_de_donnees.py` | La connexion à la base | L'adresse lue dans l'environnement, le délai de 3 secondes | Unitaire | 2 |
 | `tests/test_chaine_du_modele.py` | Les deux gardes de la chaîne du modèle | Le contrôle des données avant l'entraînement, la validation du score après, la comparaison avec l'ancien modèle | Unitaire et simulé | 24 |
-| `tests/test_client_api_modele.py` | L'appel de l'application à l'API du modèle | `POST /token` puis `POST /predire`, avec le jeton ; réseau en panne ; mauvais mot de passe ; vingt jetons de suite pendant qu'un intrus se bloque | Simulé : les appels HTTP sont remplacés | 5 |
+| `tests/test_client_api_modele.py` | L'appel de l'application à l'API du modèle | `POST /token` puis `POST /predire`, avec le jeton ; réseau en panne ; mauvais mot de passe ; vingt jetons de suite pendant qu'un intrus se bloque ; le client face à la vraie API et à un petit modèle, avec et sans texte, puis avec un mauvais mot de passe | Simulé pour les quatre premiers ; les suivants appellent la vraie API, sans réseau | 8 |
 | `tests/test_collecte.py` | La collecte du fichier CSV | L'API de data.gouv.fr, le téléchargement, le nettoyage (dont les questions de rappel écartées), les périmètres | Simulé : le réseau est remplacé | 13 |
 | `tests/test_collecte_base_senat.py` | La troisième source | La requête (sans l'auteur), la lecture par lots, la lecture seule, les erreurs | Simulé : les connexions sont remplacées | 14 |
 | `tests/test_comptes_base.py` | Les rôles et l'inscription sur une vraie base | La colonne `role` ajoutée sans rien effacer, le schéma rejoué, le `CHECK`, l'email en double, le changement de rôle, la suppression avec l'historique, le dernier administrateur, deux changements au même instant, le journal sans email ; l'inscription qui crée un `utilisateur` malgré un champ `role` forgé, puis la connexion, le 403 de l'administration et la seconde inscription refusée | Intégration | 15 |
@@ -320,9 +320,12 @@ L'application utilise deux routes de l'API du modèle, `POST /token` et
 jeton dans l'en-tête et le texte envoyé. Il vérifie aussi le réseau en panne
 et un mauvais mot de passe du service.
 
-Ces tests simulent le réseau. L'appel réel, de l'application à l'API du
-modèle sur la pile lancée, est montré dans `docs/executions/2026-12-08-owasp.md`
-(section API1).
+Ces tests simulent les réponses de l'API. Trois autres lancent la vraie API
+dans le programme du test, avec un petit modèle entraîné sur des titres
+inventés. Si l'API change le nom d'un champ que le client envoie ou lit, un de
+ces tests échoue. Il n'y a pas de réseau entre les deux : l'appel de
+l'application à l'API du modèle sur la pile lancée est montré dans
+`docs/executions/2026-12-08-owasp.md` (section API1).
 
 ### Les composants métier et la gestion des accès
 
