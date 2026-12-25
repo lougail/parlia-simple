@@ -8,7 +8,8 @@ PostgreSQL 18 jetable. Les comptes et les questions sont inventés.
 
 J'ai créé les tables avec le schéma d'avant (celui de `main` au commit
 `4f8a24f`), posé une question, puis rejoué le nouveau
-`schema_application.sql` deux fois. La colonne s'ajoute, la question reste :
+`schema_application.sql` deux fois. Avant, l'accueil répond 500 : la colonne
+manque. Après, il répond 200, et la question reste :
 
 ```
        titre       | perimetre_propose | perimetre_choisi

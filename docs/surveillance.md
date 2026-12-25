@@ -43,8 +43,8 @@ Trois autres mesures servent au tableau de bord, sans alerte :
   proposé, le deuxième ou le troisième, ou aucun des trois. C'est la seule
   mesure qui dit si l'outil aide vraiment. Elle ne dit pas qui a choisi. Ce
   choix est un avis : le ministère qui répondra peut être un autre. Le
-  tableau montre les sept derniers jours ; pour toute la période, la requête
-  est dans `docs/requetes-sql.md`.
+  tableau montre les sept derniers jours ; pour les douze derniers mois, la
+  requête est dans `docs/requetes-sql.md`.
 
 **D'où viennent les mesures.** `http_requests_total` et
 `http_request_duration_seconds` viennent de la bibliothèque
@@ -111,7 +111,8 @@ Pour changer un seuil : modifier `alertes.yml`, puis `docker compose restart pro
 - **Voir les courbes** : Grafana, dossier « ParlIA », tableau « ParlIA ·
   surveillance ». Il montre les services en marche, les requêtes par seconde,
   le temps de réponse, les erreurs 5xx, le score moyen du modèle, les
-  prédictions par ministère et les ministères sans périmètre.
+  prédictions par ministère, les ministères sans périmètre et le ministère que
+  les personnes retiennent.
 
 Essai du 8 décembre 2026 : l'alerte `MinistereSansPerimetre` a été
 déclenchée dans un Prometheus jetable. La capture est dans

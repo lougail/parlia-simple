@@ -444,6 +444,7 @@ ses dix dernières questions.
 | `embedding_question_pkey` | `embedding_question` | La clé primaire | `ON CONFLICT (reference)` au calcul des vecteurs, et le `LEFT JOIN` qui trouve les questions sans vecteur |
 | `reponse_pkey` | `reponse` | La clé primaire | `ON CONFLICT (reference)` à la collecte, et la jointure avec `question` |
 | `ministere_nom_key` | `ministere` | `UNIQUE` sur `nom` | `ON CONFLICT (nom)` à la collecte |
+| `prediction_pkey` | `prediction` | La clé primaire | Trouver la question dont on garde le choix |
 | `utilisateur_email_key` | `utilisateur` | `UNIQUE` sur `email` | La connexion et l'historique |
 
 ## Accessibilité du document

@@ -387,7 +387,8 @@ docker compose exec -T db psql -U parlia -d parlia < bloc1_donnees/schema.sql
 
 Rejouer aussi `schema_application.sql`. Sur une base plus ancienne, cela ajoute
 la colonne `role` des comptes et la colonne `perimetre_choisi` de l'historique,
-sans rien effacer.
+sans rien effacer. À faire avant de relancer l'application : sans ces colonnes,
+l'accueil ne s'ouvre pas.
 
 ```bash
 docker compose exec -T db psql -U parlia -d parlia < bloc3_application/schema_application.sql
@@ -569,7 +570,7 @@ uv run pytest --cov
 Chaque fichier de tests, ce qu'il vise et la lecture du dernier passage :
 `docs/plan-de-tests.md`.
 
-Les tests simulent le réseau et la base. Les 41 tests marqués `integration`
+Les tests simulent le réseau et la base. Les 43 tests marqués `integration`
 utilisent une vraie base : ils tournent quand `DATABASE_URL` est donnée, et sur
 GitHub Actions.
 
