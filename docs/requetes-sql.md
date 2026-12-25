@@ -201,12 +201,13 @@ Fonction `ranger_la_reponse()`, dans `bloc1_donnees/collecte.py`, appelée par
 INSERT INTO reponse (reference, date_publication, texte)
 VALUES (%s, %s, %s)
 ON CONFLICT (reference) DO UPDATE
-SET date_publication = EXCLUDED.date_publication,
+SET date_publication = COALESCE(EXCLUDED.date_publication, reponse.date_publication),
     texte = EXCLUDED.texte
 ```
 
 La référence de la question est la clé de la réponse. Relancer la collecte
-remplace donc la réponse, sans la copier deux fois. Le fichier CSV n'a pas de
+remplace donc la réponse, sans la copier deux fois. Une date vide n'efface pas
+celle qui est déjà rangée (`COALESCE`). Le fichier CSV n'a pas de
 réponse : il n'y touche pas.
 
 ## 2. L'API de données
