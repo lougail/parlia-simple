@@ -4,7 +4,8 @@ J'ai dessiné les écrans de l'application avant de recoder ses pages, le
 11 décembre 2026. Une fois le code relu, j'ai repris les maquettes pour
 qu'elles montrent exactement ce qui est construit. Le 23 décembre, j'y ai
 ajouté les mots qui ont le plus compté et leur poids, sous chaque ministère, et la page
-« Interroger les réponses », avec son lien dans le menu. Une maquette est ici une page HTML sans serveur : le
+« Interroger les réponses », avec son lien dans le menu. Le 25 décembre, j'y
+ai ajouté les boutons qui gardent le ministère retenu. Une maquette est ici une page HTML sans serveur : le
 contenu est écrit à la main, rien ne s'envoie, et les adresses e-mail sont
 inventées. Les questions, les ministères et les scores montrés sont réels.
 La réponse des ministres aussi : elle vient d'un essai du 11 décembre
@@ -48,7 +49,7 @@ première visite, puis après une question.
 
 ### Accueil, après une question
 
-![Maquette de l'accueil après une question : le formulaire à gauche, les trois ministères proposés à droite avec une barre par score, les mots qui ont le plus compté et leur poids pour les deux premiers, et l'historique dessous](apercu-adresser.png)
+![Maquette de l'accueil après une question : le formulaire à gauche, les trois ministères proposés à droite avec une barre par score, les mots qui ont le plus compté et leur poids pour les deux premiers, un bouton pour retenir chacun, et l'historique dessous](apercu-adresser.png)
 
 Sur un téléphone, les trois zones passent l'une sous l'autre :
 

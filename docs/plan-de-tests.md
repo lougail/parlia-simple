@@ -5,9 +5,9 @@ ce qu'il vise, ce qu'il couvre et comment il s'y prend. Elle dit ensuite
 comment installer l'environnement de test, lancer les tests, calculer la
 couverture, et lire le résultat d'un passage.
 
-Le dernier passage complet date du 25 décembre 2026 : 615 tests réussis,
+Le dernier passage complet date du 25 décembre 2026 : 627 tests réussis,
 aucun échec, 98 % du code couvert (`docs/executions/2026-12-25-tests.md`).
-Sans base, 574 tests réussissent et les 41 tests d'intégration sont écartés.
+Sans base, 584 tests réussissent et les 43 tests d'intégration sont écartés.
 
 ## Les mots utilisés dans cette page
 
@@ -52,8 +52,8 @@ si `DATABASE_URL` est donnée. Sans elle, pytest les saute.
 |---|---|---|---|---:|
 | `tests/test_administration.py` | Les rôles et la page d'administration | Les quatre routes de l'administration : non connecté (303), utilisateur (403), administrateur (200) ; créer, changer le rôle, supprimer, avec leurs refus (400, 404, 422) ; le rôle lu à chaque requête ; le lien du menu ; la base en panne (503) ; les règles de `comptes.py` vérifiées avant d'ouvrir la base ; la commande avec et sans `--admin` | Simulé : la base est remplacée | 48 |
 | `tests/test_api_donnees.py` | L'API de données | Ses routes : `/sante`, `/questions` (avec `limite` et `decalage`), `/questions/{reference}` (avec et sans texte), `/metrics` ; 401, 404, 422 | Simulé : la lecture en base est remplacée | 17 |
-| `tests/test_application.py` | L'application web et les comptes | Connexion, blocage après cinq échecs, cookie, déconnexion, accueil, question posée, mots qui ont compté et leur poids, historique, erreurs ; hachage bcrypt ; en-têtes de sécurité | Simulé : la base et l'API du modèle sont remplacées | 50 |
-| `tests/test_base.py` | Le SQL sur une vraie base | Collecte puis relecture par l'API, rattachement des ministères, troisième source, comptes et historique, tri RGPD, caractère nul refusé (400) | Intégration | 18 |
+| `tests/test_application.py` | L'application web et les comptes | Connexion, blocage après cinq échecs, cookie, déconnexion, accueil, question posée, mots qui ont compté et leur poids, ministère retenu, historique, erreurs ; hachage bcrypt ; en-têtes de sécurité | Simulé : la base et l'API du modèle sont remplacées | 60 |
+| `tests/test_base.py` | Le SQL sur une vraie base | Collecte puis relecture par l'API, rattachement des ministères, troisième source, comptes et historique, ministère retenu, tri RGPD, caractère nul refusé (400) | Intégration | 20 |
 | `tests/test_blocage.py` | Le blocage des connexions | Le compteur d'essais par adresse et par identifiant : le seuil de cinq, les 15 minutes, la remise à zéro, les essais en même temps, la mémoire, le journal | Unitaire, avec une fausse horloge | 24 |
 | `tests/test_base_de_donnees.py` | La connexion à la base | L'adresse lue dans l'environnement, le délai de 3 secondes | Unitaire | 2 |
 | `tests/test_chaine_du_modele.py` | Les deux gardes de la chaîne du modèle | Le contrôle des données avant l'entraînement, la validation du score après, la comparaison avec l'ancien modèle | Unitaire et simulé | 24 |
@@ -285,6 +285,7 @@ un passage plus ancien.
 | `POST /inscription` | dans `test_inscription.py` : compte créé (303 vers `/connexion?compte=cree`), champ `role` forgé, sept refus (400), email déjà pris (400, message général), email gardé et échappé, déjà connecté (303), base en panne (503), le journal, le frein (429) ; sur une vraie base, `test_comptes_base.py` |
 | `GET /` | sans cookie, cookie abîmé, jeton des API, compte supprimé entre-temps : retour à la connexion ; connecté, avec et sans historique ; le lien « Administration » pour un administrateur seulement (`test_administration.py`) |
 | `POST /` | question posée, avec le texte, les mots qui ont compté et leur poids, titre trop court, texte trop long, retour à la ligne, sans connexion, API du modèle en panne ou en 503 |
+| `POST /choix` | le premier, un autre des trois ou aucun (303, gardé et compté), un second choix ou la question d'un autre compte (409), un ministère hors de la liste (400), sans connexion (303) ; sur une vraie base, `test_base.py` |
 | `GET /reponses` | dans `test_reponses.py` : sans connexion (303), les deux rôles, le formulaire et ses limites, le lien actif du menu, la phrase sur l'envoi à Mistral, les trois exemples |
 | `POST /reponses` | dans `test_reponses.py` : sans connexion (303), réponse et sources, « je ne sais pas », question vide, trop courte, trop longue ou absente (400), service d'IA en panne, sans clé ou sans vecteurs (503), base en panne (503), HTML échappé, le journal ; la limite (429) : la 20e question passe, la 21e est refusée sans appeler `repondre()`, un autre compte n'est pas gêné, une question hors longueur ne compte pas, le compte repasse après une heure |
 | `GET /administration` | dans `test_administration.py` : sans connexion (303), utilisateur (403, et la ligne du journal), administrateur (200, le tableau et les labels), le rôle relu à chaque requête, compte supprimé entre-temps ; base en panne (503), pour cette route et les trois suivantes |
@@ -400,7 +401,7 @@ base, après ruff, bandit et pip-audit (`docs/ci-cd.md`).
 ## Lire un passage
 
 Le dernier passage date du 25 décembre 2026
-(`docs/executions/2026-12-25-tests.md`) : 615 tests réussis, et 98 % de
+(`docs/executions/2026-12-25-tests.md`) : 627 tests réussis, et 98 % de
 couverture, soit 26 lignes non couvertes sur 1 677. Sans base, 574
 réussissent et les 41 tests d'intégration sont écartés.
 

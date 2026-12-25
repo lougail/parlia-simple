@@ -149,7 +149,8 @@ questions. De l'autre, celles de l'application.
     `utilisateur`, toujours celui-là. À la connexion, elle vérifie le compte dans
     `utilisateur`. Le mot de passe ne voyage que pour être calculé en
     empreinte, ou comparé à elle. Après une proposition, elle range le titre, le premier
-    périmètre et son score dans `prediction`. Le texte n'est pas gardé. À
+    périmètre et son score dans `prediction`. Le texte n'est pas gardé. Quand la
+    personne retient un ministère, elle ajoute ce choix à la même ligne. À
     chaque page, elle lit aussi le rôle du compte, `utilisateur` ou
     `administrateur`. Un administrateur lit la liste des comptes (email et
     rôle) sur la page « Administration », et y crée, change ou supprime des
