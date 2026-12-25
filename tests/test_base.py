@@ -16,7 +16,7 @@ from fastapi.testclient import TestClient
 from psycopg import conninfo
 
 from bloc1_donnees import api_donnees, collecte, collecte_base_senat, mettre_a_jour_base_senat
-from bloc2_modele import entrainer, verifier_les_donnees
+from bloc2_modele import comparer_aux_reponses, entrainer, verifier_les_donnees
 from bloc3_application import app as application
 from bloc3_application import comptes, tri_des_donnees
 from commun.base_de_donnees import connexion
@@ -247,6 +247,17 @@ def test_la_collecte_range_la_reponse_une_seule_fois(base_propre, fausse_base_du
             "SELECT count(*) FROM reponse WHERE reference LIKE 'SEQTEST%'"
         ).fetchone()[0]
     assert nombre == 1  # ni la question orale, ni une deuxième copie
+
+
+def test_la_comparaison_ne_lit_que_les_reponses_d_apres_l_entrainement(
+    base_propre, fausse_base_du_senat
+):
+    collecte_base_senat.collecter(fausse_base_du_senat)  # une réponse, parue le 1er février 2099
+    lue = comparer_aux_reponses.lire_les_reponses(datetime.date(2099, 1, 24))
+    assert list(lue["repondant"]) == ["Transports"]
+    assert list(lue["depot"]) == ["Transports"]
+    # Une semaine plus tôt tout juste : le modèle a pu l'apprendre, elle est écartée.
+    assert comparer_aux_reponses.lire_les_reponses(datetime.date(2099, 1, 25)).empty
 
 
 def test_le_fichier_csv_n_efface_pas_la_reponse(base_propre, fausse_base_du_senat):
