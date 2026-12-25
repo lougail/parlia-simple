@@ -5,9 +5,9 @@ ce qu'il vise, ce qu'il couvre et comment il s'y prend. Elle dit ensuite
 comment installer l'environnement de test, lancer les tests, calculer la
 couverture, et lire le résultat d'un passage.
 
-Le dernier passage complet date du 25 décembre 2026 : 629 tests réussis,
+Le dernier passage complet date du 25 décembre 2026 : 639 tests réussis,
 aucun échec, 98 % du code couvert (`docs/executions/2026-12-25-tests.md`).
-Sans base, 586 tests réussissent et les 43 tests d'intégration sont écartés.
+Sans base, 595 tests réussissent et les 44 tests d'intégration sont écartés.
 
 ## Les mots utilisés dans cette page
 
@@ -53,7 +53,7 @@ si `DATABASE_URL` est donnée. Sans elle, pytest les saute.
 | `tests/test_administration.py` | Les rôles et la page d'administration | Les quatre routes de l'administration : non connecté (303), utilisateur (403), administrateur (200) ; créer, changer le rôle, supprimer, avec leurs refus (400, 404, 422) ; le rôle lu à chaque requête ; le lien du menu ; la base en panne (503) ; les règles de `comptes.py` vérifiées avant d'ouvrir la base ; la commande avec et sans `--admin` | Simulé : la base est remplacée | 48 |
 | `tests/test_api_donnees.py` | L'API de données | Ses routes : `/sante`, `/questions` (avec `limite` et `decalage`), `/questions/{reference}` (avec et sans texte), `/metrics` ; 401, 404, 422 | Simulé : la lecture en base est remplacée | 17 |
 | `tests/test_application.py` | L'application web et les comptes | Connexion, blocage après cinq échecs, cookie, déconnexion, accueil, question posée, mots qui ont compté et leur poids, ministère retenu, historique, erreurs ; hachage bcrypt ; en-têtes de sécurité | Simulé : la base et l'API du modèle sont remplacées | 62 |
-| `tests/test_base.py` | Le SQL sur une vraie base | Collecte puis relecture par l'API, rattachement des ministères, troisième source, comptes et historique, ministère retenu, tri RGPD, caractère nul refusé (400) | Intégration | 20 |
+| `tests/test_base.py` | Le SQL sur une vraie base | Collecte puis relecture par l'API, rattachement des ministères, troisième source, comptes et historique, ministère retenu, réponses lues pour la comparaison du modèle, tri RGPD, caractère nul refusé (400) | Intégration | 21 |
 | `tests/test_blocage.py` | Le blocage des connexions | Le compteur d'essais par adresse et par identifiant : le seuil de cinq, les 15 minutes, la remise à zéro, les essais en même temps, la mémoire, le journal | Unitaire, avec une fausse horloge | 24 |
 | `tests/test_base_de_donnees.py` | La connexion à la base | L'adresse lue dans l'environnement, le délai de 3 secondes | Unitaire | 2 |
 | `tests/test_chaine_du_modele.py` | Les deux gardes de la chaîne du modèle | Le contrôle des données avant l'entraînement, la validation du score après, la comparaison avec l'ancien modèle | Unitaire et simulé | 24 |
@@ -65,6 +65,7 @@ si `DATABASE_URL` est donnée. Sans elle, pytest les saute.
 | `tests/test_mettre_a_jour_base_senat.py` | La mise à jour de la base du Sénat | Téléchargement (réseau en panne, 404), archive sans `questions.sql`, abîmée ou tronquée, restauration ratée, table vide ou absente, ordre des étapes, effacement de la copie et des fichiers même en cas d'erreur, base du projet refusée comme copie, code de sortie 1 | Simulé : le réseau, `docker compose` et les connexions sont remplacés | 34 |
 | `tests/test_journaux.py` | Les journaux des trois services | Ce qu'ils écrivent, et jamais un titre, un email ou un nom essayé ; les connexions refusées et les blocages ; une valeur refusée par la base (400) | Simulé | 10 |
 | `tests/test_modele.py` | Le modèle et son API | Entraînement, scores, `/predire`, les mots qui ont compté et leur poids, `/token` et son blocage, `/sante`, `/metrics` | Unitaire, sur un petit modèle entraîné dans le test | 25 |
+| `tests/test_comparer_aux_reponses.py` | La comparaison du modèle aux réponses arrivées depuis | Le compte en premier et dans les trois, la semaine laissée après l'entraînement, les questions réadressées, aucune réponse nouvelle, modèle absent, date absente ou illisible | Unitaire et simulé : la base est remplacée | 9 |
 | `tests/test_openapi.py` | Les schémas OpenAPI de `docs/openapi/` | Égaux à ce que le code produit, pour les trois services | Unitaire | 3 |
 | `tests/test_preparer_texte.py` | La préparation du texte | Le retrait de la formule d'ouverture | Unitaire | 19 |
 | `tests/test_remaniement.py` | L'incident du remaniement | Un ministère inconnu signalé, la mesure pour Prometheus, l'alerte | Simulé | 8 |
@@ -147,6 +148,26 @@ score réel. Le score réel se mesure à part, sur les vraies données
 | `test_predire_compte_dans_metrics` | Surveillance | La prédiction compte dans `/metrics` |
 | `test_sante_dit_si_le_modele_est_charge` | Surveillance | `/sante` dit si le modèle est chargé |
 | `test_token_de_l_api_du_modele` | Accès | `/token` rend un jeton, ou 401 |
+
+### La comparaison aux réponses, `tests/test_comparer_aux_reponses.py`
+
+**Partie visée.** `bloc2_modele/comparer_aux_reponses.py`, lancé avant de
+refaire le modèle.
+
+**Stratégie.** Unitaire et simulé : un faux modèle ou un petit modèle entraîné
+dans le test, et une fausse base. Un test de plus, dans `tests/test_base.py`,
+lance la requête sur une vraie base.
+
+| Cas | Ce qu'il vérifie |
+|---|---|
+| `test_compter_les_bonnes_propositions` | Un ministère premier, troisième, quatrième, puis inconnu du modèle : un seul en premier, deux dans les trois |
+| `test_lire_les_reponses_laisse_passer_une_semaine` | La requête reçoit le jour de l'entraînement plus sept jours, et le texte perd sa formule |
+| `test_main_ecrit_le_total_puis_les_questions_readressees` | Deux lignes de résultat ; un dépôt inconnu ne compte pas comme réadressé |
+| `test_main_sans_question_readressee_n_ecrit_que_le_total` | Aucune question réadressée : une seule ligne |
+| `test_main_sans_reponse_nouvelle_le_dit` | Cas limite : aucune réponse nouvelle |
+| `test_main_sans_modele_s_arrete` | Cas limite : modèle absent, code de sortie 1 |
+| `test_main_refuse_une_date_absente_ou_illisible` | Cas limites : date absente ou illisible, code de sortie 2 |
+| `test_la_comparaison_ne_lit_que_les_reponses_d_apres_l_entrainement` (`test_base.py`) | Une réponse parue huit jours après est lue, une réponse parue sept jours après est écartée |
 
 ### Les gardes de la chaîne du modèle, `tests/test_chaine_du_modele.py`
 
@@ -401,9 +422,9 @@ base, après ruff, bandit et pip-audit (`docs/ci-cd.md`).
 ## Lire un passage
 
 Le dernier passage date du 25 décembre 2026
-(`docs/executions/2026-12-25-tests.md`) : 629 tests réussis, et 98 % de
-couverture, soit 26 lignes non couvertes sur 1 709. Sans base, 586
-réussissent et les 43 tests d'intégration sont écartés.
+(`docs/executions/2026-12-25-tests.md`) : 639 tests réussis, et 98 % de
+couverture, soit 27 lignes non couvertes sur 1 759. Sans base, 595
+réussissent et les 44 tests d'intégration sont écartés.
 
 La lecture ci-dessous porte sur un passage plus ancien, celui du 8 décembre
 2026, avec une base jetable (`docs/executions/2026-12-08-tests.md`) :

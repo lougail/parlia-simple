@@ -46,6 +46,12 @@ Trois autres mesures servent au tableau de bord, sans alerte :
   tableau montre les sept derniers jours ; pour les douze derniers mois, la
   requête est dans `docs/requetes-sql.md`.
 
+**Le modèle a-t-il raison ?** Aucune de ces mesures ne le dit : le ministère qui
+répond n'est connu que plus tard. Une fois par mois, avant de refaire le modèle,
+`bloc2_modele/comparer_aux_reponses.py` compare ses propositions aux réponses
+arrivées depuis son entraînement. La commande est dans
+`docs/chaine-du-modele.md`, « Quand refaire le modèle complet ».
+
 **D'où viennent les mesures.** `http_requests_total` et
 `http_request_duration_seconds` viennent de la bibliothèque
 `prometheus-fastapi-instrumentator`, avec une ligne par service.

@@ -92,6 +92,18 @@ on la relance d'abord :
 ./planification/collecte.sh
 ```
 
+On regarde ensuite ce que vaut le modèle en place. La commande prend le jour de
+son entraînement. Elle compare ses propositions au ministère qui a répondu,
+pour les réponses arrivées depuis :
+
+```bash
+uv run --env-file .env python -m bloc2_modele.comparer_aux_reponses 2026-12-09
+```
+
+Il faut la lancer avant de refaire le modèle : le nouveau aura appris ces
+réponses. Le premier résultat est dans
+`docs/executions/2026-12-25-comparaison-aux-reponses.md`.
+
 Puis on refait le modèle, entre ses deux contrôles :
 
 ```bash

@@ -34,7 +34,7 @@ depuis 2017, sous Licence Ouverte. Le modèle apprend sur les questions écrites
 | Bloc | Dossier | Ce qu'il fait | Fichiers à lire |
 |---|---|---|---|
 | 1 · Les données | `bloc1_donnees/` | Collecte des trois sources, base PostgreSQL, API de données | `collecte.py`, `collecte_base_senat.py`, `schema.sql`, `api_donnees.py` |
-| 2 · Le modèle d'IA | `bloc2_modele/`, `bloc2_service_ia/` | Préparation du texte, entraînement, API du modèle, prototype Streamlit, service d'IA du marché | `preparer_texte.py`, `entrainer.py`, `api_modele.py`, `prototype_streamlit.py`, `client_mistral.py` |
+| 2 · Le modèle d'IA | `bloc2_modele/`, `bloc2_service_ia/` | Préparation du texte, entraînement, API du modèle, prototype Streamlit, service d'IA du marché | `preparer_texte.py`, `entrainer.py`, `comparer_aux_reponses.py`, `api_modele.py`, `prototype_streamlit.py`, `client_mistral.py` |
 | 3 · L'application | `bloc3_application/`, `monitoring/` | Application web, comptes, Prometheus, Grafana | `app.py`, `comptes.py`, `monitoring/alertes.yml` |
 | Partagé | `commun/` | La connexion à la base, la sécurité JWT, le blocage des connexions, la limite de questions, l'appel à l'API du modèle | `securite.py`, `blocage.py`, `limite_de_questions.py` |
 
@@ -222,6 +222,13 @@ Quand le sénateur a déjà choisi un ministère, son choix est le meilleur
 premier rang. Le modèle apporte alors les deux autres propositions. Ces
 mesures sont dans `notebooks/02-entrainer-et-comparer.ipynb`, sections 6, 10
 et 14, avec leurs sorties gardées.
+
+**La mesure, sur les réponses arrivées depuis** (`comparer_aux_reponses.py`).
+Quand une réponse paraît, on sait enfin quel ministère a répondu. Le script
+compare ce ministère aux trois propositions du modèle, pour des questions qu'il
+n'a jamais apprises. Le 25 décembre, sur 157 questions, le bon ministère était
+premier 114 fois et dans les trois 150 fois
+(`docs/executions/2026-12-25-comparaison-aux-reponses.md`).
 
 **L'API du modèle** (`api_modele.py`) : `POST /predire` reçoit un titre, et un
 texte facultatif. Elle rend trois ministères, avec pour chacun les mots de la
@@ -527,8 +534,16 @@ rm ~/Library/LaunchAgents/parlia.collecte.plist
 ```
 
 Un seul geste reste à la main : refaire **le vrai modèle**, une fois par mois
-ou quand une alerte sonne. Ce sont les trois étapes de la partie « Entraîner
-le modèle », plus haut. On relit ses scores, puis on le met en service avec
+ou quand une alerte sonne. On regarde d'abord ce que vaut le modèle en place,
+sur les réponses arrivées depuis son entraînement. La date à donner est celle
+de cet entraînement :
+
+```bash
+uv run --env-file .env python -m bloc2_modele.comparer_aux_reponses 2026-12-09
+```
+
+On suit ensuite les trois étapes de la partie « Entraîner le modèle », plus
+haut. On relit ses scores, puis on le met en service avec
 `docker compose restart api-modele`.
 
 La chaîne GitHub du modèle est programmée chaque lundi, sur le fichier CSV
@@ -570,7 +585,7 @@ uv run pytest --cov
 Chaque fichier de tests, ce qu'il vise et la lecture du dernier passage :
 `docs/plan-de-tests.md`.
 
-Les tests simulent le réseau et la base. Les 43 tests marqués `integration`
+Les tests simulent le réseau et la base. Les 44 tests marqués `integration`
 utilisent une vraie base : ils tournent quand `DATABASE_URL` est donnée, et sur
 GitHub Actions.
 
