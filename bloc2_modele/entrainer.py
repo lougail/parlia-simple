@@ -11,6 +11,9 @@ Le modèle tient en deux pièces, mises bout à bout dans un Pipeline :
    fort s'il est fréquent dans ce document et rare dans les autres ;
 2. une régression logistique apprend, pour chaque périmètre, quels mots
    le font monter ou descendre, et rend une probabilité par périmètre.
+
+Un nouveau modèle nettement moins bon que celui du dossier modele/ n'est pas
+enregistré : l'ancien reste en place, et le script s'arrête avec le code 1.
 """
 
 import json
@@ -34,6 +37,10 @@ log = logging.getLogger("entrainer")
 
 DOSSIER_MODELE = Path("modele")
 MINIMUM_PAR_PERIMETRE = 10  # en dessous, trop peu d'exemples pour apprendre
+# La baisse acceptée, un point sur cent. D'un entraînement à l'autre, les questions
+# du test changent un peu : sur 6 457 questions, le hasard seul fait bouger le score
+# d'environ un demi-point.
+BAISSE_ACCEPTEE = 0.01
 
 # Les exemples : le titre et le texte de chaque question écrite (QE), et le
 # périmètre du ministère qui a répondu. La jointure ne garde que les questions
@@ -112,6 +119,15 @@ def entrainer_et_evaluer(exemples: pd.DataFrame) -> tuple[Pipeline, dict]:
     return modele, scores
 
 
+def moins_bon_que_l_ancien(scores: dict, chemin_ancien: Path) -> bool:
+    """Compare au modèle en place, sur le score que voit l'utilisateur : dans les trois."""
+    if not chemin_ancien.exists():
+        return False  # premier entraînement : rien à comparer
+    ancien = json.loads(chemin_ancien.read_text(encoding="utf-8"))
+    baisse = ancien["exactitude_top_3"] - scores["exactitude_top_3"]
+    return round(baisse, 3) > BAISSE_ACCEPTEE
+
+
 def main() -> None:
     """Lit les exemples, entraîne, mesure, puis enregistre le modèle et ses scores."""
     configurer_le_journal()
@@ -120,6 +136,9 @@ def main() -> None:
         sys.exit("Aucun exemple dans la base : lancez d'abord la collecte.")
     log.info("%s exemples, %s périmètres", len(exemples), exemples["perimetre"].nunique())
     modele, scores = entrainer_et_evaluer(exemples)
+    if moins_bon_que_l_ancien(scores, DOSSIER_MODELE / "scores.json"):
+        log.error("Modèle refusé, moins bon que celui en place, qui reste : %s", scores)
+        sys.exit(1)
     DOSSIER_MODELE.mkdir(exist_ok=True)
     joblib.dump(modele, DOSSIER_MODELE / "modele.joblib")
     (DOSSIER_MODELE / "scores.json").write_text(json.dumps(scores, indent=2), encoding="utf-8")

@@ -1,7 +1,8 @@
 # Intégration et livraison continues : à chaque pull request, et à chaque envoi
 # sur main, GitHub vérifie le code et lance les tests sur une vraie base.
 # Sur une pull request, il construit ensuite l'image. Sur main, il la publie
-# sur ghcr.io/lougail/parlia-simple. Le détail : docs/ci-cd.md.
+# sur ghcr.io/lougail/parlia-simple. Chaque lundi, il refait les vérifications,
+# car une faille peut être publiée sans que le code change. Le détail : docs/ci-cd.md.
 
 name: CI
 
@@ -9,6 +10,8 @@ on:
   pull_request:
   push:
     branches: [main]
+  schedule:
+    - cron: "0 5 * * 1"  # chaque lundi à 5 h (UTC)
 
 # Par défaut, le jeton de GitHub ne peut que lire le code. Un job (une suite d'étapes)
 # qui a besoin de plus le demande lui-même (voir « publier »).
@@ -47,6 +50,10 @@ jobs:
         run: uv run ruff check . && uv run ruff format --check .
       - name: Sécurité du code (bandit)
         run: uv run bandit -q -r commun bloc1_donnees bloc2_modele bloc2_service_ia bloc3_application
+      - name: Failles connues des bibliothèques (pip-audit)
+        # CVE-2026-137940 (pillow) : aucune version corrigée le 24 décembre 2026. Elle touche
+        # ImageMath, que ni ParlIA ni Streamlit n'utilisent. À retirer dès qu'elle est corrigée.
+        run: uv run pip-audit --ignore-vuln CVE-2026-137940
       - name: Tests, avec 80 % de couverture au moins
         run: uv run pytest --cov --cov-fail-under=80
 

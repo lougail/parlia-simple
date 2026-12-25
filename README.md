@@ -415,11 +415,19 @@ fichier CSV. Elles passent après, car le fichier est plus récent que le dump.
 uv run --env-file .env python -m bloc1_donnees.collecte
 ```
 
-Entraîner le modèle :
+Entraîner le modèle, en trois étapes : contrôler les données, entraîner, puis
+comparer le score au seuil. « && » arrête tout à la première étape refusée :
 
 ```bash
-uv run --env-file .env python -m bloc2_modele.entrainer
+uv run --env-file .env python -m bloc2_modele.verifier_les_donnees \
+  && uv run --env-file .env python -m bloc2_modele.entrainer \
+  && uv run python -m bloc2_modele.valider_le_modele
 ```
+
+Si un modèle est déjà en place, le nouveau ne le remplace que s'il ne perd
+pas plus d'un point sur cent. Sinon, l'ancien reste. Si c'est la dernière
+étape qui refuse, sous le seuil de 0,65, il faut effacer `modele/modele.joblib`
+et `modele/scores.json` : ce modèle-là est déjà enregistré.
 
 L'entraînement occupe un peu plus de 3 Go de mémoire. Sur une machine de
 4 Go, Linux l'arrête sans message : je l'ai vu en préproduction
@@ -510,9 +518,9 @@ rm ~/Library/LaunchAgents/parlia.collecte.plist
 
 Deux gestes restent à la main après une collecte :
 
-- **le vrai modèle** (`bloc2_modele.entrainer`, puis
-  `docker compose restart api-modele`), une fois par mois ou quand une alerte
-  sonne : on relit ses scores avant de le mettre en service ;
+- **le vrai modèle**, une fois par mois ou quand une alerte sonne : les trois
+  étapes de la partie « Entraîner le modèle », plus haut. On relit ses scores,
+  puis on le met en service avec `docker compose restart api-modele` ;
 - **les vecteurs des nouvelles réponses**
   (`bloc2_service_ia.calculer_les_embeddings`) : cette commande appelle un
   service payant.
@@ -560,8 +568,9 @@ Les tests simulent le réseau et la base. Les 41 tests marqués `integration`
 utilisent une vraie base : ils tournent quand `DATABASE_URL` est donnée, et sur
 GitHub Actions.
 
-**Sur GitHub.** À chaque pull request, GitHub lance aussi ruff (le style) et
-bandit (la sécurité du code), puis construit l'image Docker
+**Sur GitHub.** À chaque pull request, GitHub lance aussi ruff (le style),
+bandit (la sécurité du code) et pip-audit (les failles connues des
+bibliothèques), puis construit l'image Docker
 (`.github/workflows/ci.yml`). Après chaque fusion sur `main`, et seulement si
 les tests passent, il publie l'image sur `ghcr.io/lougail/parlia-simple`. Elle
 porte deux étiquettes : `latest` et le numéro du commit. Les étapes, les
