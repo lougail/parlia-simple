@@ -10,9 +10,10 @@ Après la connexion, le navigateur garde un jeton JWT dans un cookie « session 
 L'application ne contient pas le modèle : elle appelle l'API du modèle (bloc 2).
 
 Deux pages pour toute personne connectée. L'accueil (/) propose trois ministères
-pour une question écrite, et garde celui que la personne retient. « Interroger les réponses » (/reponses) répond à une
-question à partir des réponses publiées des ministres, avec ses sources : elle
-appelle le service d'IA de Mistral (bloc2_service_ia/repondre.py) et ne garde rien.
+pour une question écrite, et garde celui que la personne retient. « Interroger les
+réponses » (/reponses) répond à une question à partir des réponses publiées des
+ministres, avec ses sources : elle appelle le service d'IA de Mistral
+(bloc2_service_ia/repondre.py) et ne garde rien.
 Un compte y pose 20 questions par heure au plus (commun/limite_de_questions.py).
 
 Après cinq mots de passe faux d'affilée pour un même email, depuis une même
@@ -464,7 +465,14 @@ def poser_une_question(request: Request, titre: str = Form(...), texte: str = Fo
     return pages.TemplateResponse(request, "accueil.html", contexte, status_code=code)
 
 
-@app.post("/choix", response_class=HTMLResponse)
+@app.post(
+    "/choix",
+    response_class=HTMLResponse,
+    responses={
+        400: {"description": "Ministère hors de la liste"},
+        409: {"description": "Question qui a déjà un choix, ou d'un autre compte"},
+    },
+)
 def retenir_un_ministere(request: Request, prediction: int = Form(...), choix: str = Form(...)):
     """Garde le ministère que la personne retient, puis revient à l'accueil."""
     compte = compte_connecte(request)

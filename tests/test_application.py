@@ -330,6 +330,21 @@ def test_retenir_un_ministere_sans_connexion(choix_gardes):
     assert choix_gardes == []
 
 
+def test_un_choix_incomplet_est_refuse(choix_gardes):
+    assert client.post("/choix", data={"prediction": 7}).status_code == 422
+    assert client.post("/choix", data={"choix": "Transports"}).status_code == 422
+    assert choix_gardes == []
+
+
+def test_un_choix_quand_la_base_ne_repond_pas(base_simulee, monkeypatch):
+    def panne(identifiant, prediction, choix):
+        raise psycopg.OperationalError("connection refused")
+
+    monkeypatch.setattr(application, "enregistrer_le_choix", panne)
+    connecter()
+    assert client.post("/choix", data={"prediction": 7, "choix": "Transports"}).status_code == 503
+
+
 def test_poser_une_question_avec_son_texte(base_simulee, monkeypatch):
     recus = []
 

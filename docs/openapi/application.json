@@ -316,6 +316,12 @@
               }
             }
           },
+          "400": {
+            "description": "Ministère hors de la liste"
+          },
+          "409": {
+            "description": "Question qui a déjà un choix, ou d'un autre compte"
+          },
           "422": {
             "description": "Validation Error",
             "content": {
