@@ -30,10 +30,9 @@ quel moyen.
 
 Ce diagramme suit une question, de sa source à l'écran. Du service d'IA du
 marché, il montre ce que fait la page « Interroger les réponses ». Il ne montre
-pas deux autres échanges avec Mistral : la proposition d'un périmètre, lancée à
-la main, avec sa table `proposition_service_ia`, et le calcul des vecteurs, à la
-fin de la collecte du vendredi. Ils sont décrits dans
-`docs/service-ia.md` et aux traitements 7 et 7 ter de `docs/rgpd.md`.
+pas un autre échange avec Mistral : le calcul des vecteurs, à la fin de la
+collecte du vendredi. Il est décrit dans `docs/service-ia.md` et au
+traitement 8 de `docs/rgpd.md`.
 
 ```mermaid
 flowchart TB
@@ -195,7 +194,7 @@ questions. De l'autre, celles de l'application.
 | 3 à 5, 9 | Le nom de l'auteur, au début du texte | Gardé en base tel que publié ; rendu tel quel par l'API de données, avec une question demandée seule ; retiré avant le modèle |
 | 10 et 11 | L'email, le mot de passe, le titre, le ministère retenu | Email gardé ; mot de passe haché ; titre et ministère retenu gardés 12 mois |
 | 12 | Le titre et le texte | Envoyés à l'API du modèle, jamais écrits dans un journal |
-| 18 | La question tapée, si la personne y écrit quelque chose sur elle ; les personnes citées dans les extraits | Envoyés à Mistral, dans l'Union européenne et l'AELE ; ParlIA ne garde ni la question ni la réponse (`docs/rgpd.md`, traitement 7 bis) |
+| 18 | La question tapée, si la personne y écrit quelque chose sur elle ; les personnes citées dans les extraits | Envoyés à Mistral, dans l'Union européenne et l'AELE ; ParlIA ne garde ni la question ni la réponse (`docs/rgpd.md`, traitement 7) |
 
 Le registre complet et les procédures de tri sont dans `docs/rgpd.md`.
 

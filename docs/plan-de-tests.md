@@ -5,9 +5,10 @@ ce qu'il vise, ce qu'il couvre et comment il s'y prend. Elle dit ensuite
 comment installer l'environnement de test, lancer les tests, calculer la
 couverture, et lire le résultat d'un passage.
 
-Le dernier passage complet date du 26 décembre 2026 : 648 tests réussis,
+Le dernier passage complet date du 26 décembre 2026 : 606 tests réussis,
 aucun échec, 99 % du code couvert
-(`docs/executions/2026-12-26-surveillance-du-modele.md`, partie 5). Sans base, 604 tests réussissent et les 44 tests d'intégration sont écartés.
+(`docs/executions/2026-12-26-tests-du-projet.md`). Sans base, 565 tests
+réussissent et les 41 tests d'intégration sont écartés.
 
 ## Les mots utilisés dans cette page
 
@@ -75,11 +76,8 @@ si `DATABASE_URL` est donnée. Sans elle, pytest les saute.
 | `tests/test_repondre_base.py` | Les vecteurs et la recherche sur une vraie base | Un vecteur rangé une seule fois par question, recalculé quand le modèle change, la recherche de la question de même sens, un vecteur abîmé ignoré | Intégration : les vecteurs sont inventés, la base est vraie | 5 |
 | `tests/test_planification.py` | La collecte du vendredi | L'ordre des étapes, l'arrêt et la notification en cas d'échec, le jour et l'heure | Simulé : docker, uv et les commandes du Mac sont remplacés | 5 |
 | `tests/test_securite.py` | Les jetons JWT | Création, lecture, refus (expiré, abîmé, autre secret, autre audience, champ manquant), `/token` et son blocage après cinq échecs | Unitaire et simulé | 23 |
-| `tests/test_service_ia.py` | Le service d'IA : sa configuration et son client | Les réglages, le message envoyé, la réponse lue, les erreurs du service | Simulé : `requests.post` est remplacé, la clé est une valeur d'essai | 57 |
+| `tests/test_service_ia.py` | Le service d'IA : sa configuration et son client | Les réglages, le message envoyé, la réponse lue, les erreurs du service | Simulé : `requests.post` est remplacé, la clé est une valeur d'essai | 41 |
 | `tests/test_service_ia_acces.py` | La vérification de l'accès au service d'IA | La clé, la liste des modèles, les refus | Simulé : `requests.get` est remplacé | 16 |
-| `tests/test_service_ia_base.py` | Le service d'IA sur une vraie base | Étiqueter, puis valider | Intégration : le service est simulé, la base est vraie | 3 |
-| `tests/test_service_ia_etiquetage.py` | L'étiquetage et la validation | Les propositions rangées, validées ou refusées | Simulé : la base et le service sont remplacés | 10 |
-| `tests/test_service_ia_mesure.py` | La mesure du service d'IA | La mesure de bout en bout, contre une API simulée | Simulé : la base est remplacée par de petites tables inventées | 13 |
 | `tests/test_tri_des_donnees.py` | Le tri RGPD | Les requêtes, les arguments, le journal sans email, la base en panne | Simulé : la connexion est remplacée | 13 |
 
 `tests/conftest.py` prépare chaque test. Il lui donne un secret et un compte
@@ -431,9 +429,9 @@ base, après ruff, bandit et pip-audit (`docs/ci-cd.md`).
 ## Lire un passage
 
 Le dernier passage date du 26 décembre 2026
-(`docs/executions/2026-12-26-surveillance-du-modele.md`, partie 5) : 648 tests réussis, et 99 % de
-couverture, soit 23 lignes non couvertes sur 1 783. Sans base, 604
-réussissent et les 44 tests d'intégration sont écartés.
+(`docs/executions/2026-12-26-tests-du-projet.md`) : 606 tests réussis, et 99 % de
+couverture, soit 19 lignes non couvertes sur 1 551. Sans base, 565
+réussissent et les 41 tests d'intégration sont écartés.
 
 La lecture ci-dessous porte sur un passage plus ancien, celui du 8 décembre
 2026, avec une base jetable (`docs/executions/2026-12-08-tests.md`) :

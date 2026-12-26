@@ -119,15 +119,13 @@ avec les fonctions de `collecte.py` : les deux sources suivent la même règle.
 Le détail : `docs/collecte-et-nettoyage.md` (les commandes, l'enchaînement, le
 nettoyage) et `docs/requetes-sql.md` (chaque requête et ses index).
 
-**La base** (`schema.sql`) a cinq tables. Les deux premières sont dans le
+**La base** (`schema.sql`) a quatre tables. Les deux premières sont dans le
 schéma ci-dessous. Une question est déposée auprès d'un ministère. Elle reçoit
 sa réponse d'un ministère, parfois d'un autre. Le texte vient de la base du
 Sénat : il reste vide pour les questions qui n'y sont pas encore. La table
 `reponse` garde le texte de la réponse du ministre, lui aussi venu de la base
 du Sénat. La table `embedding_question` garde le vecteur de chaque question
-qui a une réponse, pour la chercher par le sens. La table
-`proposition_service_ia` garde les propositions du service d'IA du marché
-(`docs/service-ia.md`).
+qui a une réponse, pour la chercher par le sens.
 
 ```mermaid
 erDiagram
@@ -253,11 +251,6 @@ uv run --env-file .env python -m bloc2_service_ia.repondre "Que fait l'État con
 La collecte du vendredi relance la première commande en dernier : elle ne
 calcule que les questions qui n'ont pas encore de vecteur. Sans cela,
 `repondre` ne verrait pas les réponses arrivées depuis.
-
-Le service sait aussi proposer un périmètre pour les questions sans réponse,
-qu'une personne valide ensuite avec `valider`. Deux commandes l'appellent pour
-cela. `mesurer` a tourné une fois contre le vrai service, le 10 décembre 2026,
-sur 24 questions. `etiqueter` n'a tourné que contre un faux service.
 
 Sa clé est `MISTRAL_API_KEY`. Tout est dans `docs/service-ia.md`.
 
