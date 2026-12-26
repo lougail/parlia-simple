@@ -13,12 +13,14 @@ La clé est lue dans la variable d'environnement MISTRAL_API_KEY, jamais écrite
 dans le code (C8.1 : le service est accessible, avec authentification).
 
 Les erreurs, et ce qu'on en fait :
-- 401, 402, 403, 404, ou une autre erreur 4xx : inutile de continuer, chaque
-  question échouerait de la même façon (clé fausse ou expirée, crédit épuisé,
-  droit manquant, adresse ou modèle inconnu) : ServiceInutilisable ;
+- 401, 402, 403, 404, ou une autre erreur 4xx : le service refuse, et
+  réessayer ne changerait rien (clé fausse ou expirée, crédit épuisé, droit
+  manquant, adresse ou modèle inconnu) : ServiceInutilisable ;
 - 429 (trop de requêtes) : on attend, puis on réessaie une fois ;
-- 5xx, délai dépassé, réseau coupé, réponse illisible : cette question échoue,
-  les suivantes sont tentées : ErreurServiceIA.
+- 5xx, délai dépassé, réseau coupé, réponse illisible : la panne peut
+  passer : ErreurServiceIA.
+Les deux arrêtent l'appel. La page choisit son message selon l'erreur : prévenir
+un administrateur, ou réessayer dans un instant.
 
 Le monitorage (C8.3) : chaque appel écrit une ligne dans le journal et dans
 resultats/appels-service-ia.csv, avec la durée, les jetons, le coût et le
@@ -50,11 +52,11 @@ PARTICULES = {"de", "du", "des", "d'", "d’", "la", "le"}
 
 
 class ErreurServiceIA(Exception):
-    """Le service n'a pas donné de réponse pour cette question. Les suivantes peuvent marcher."""
+    """Le service n'a pas donné de réponse cette fois-ci : on peut réessayer plus tard."""
 
 
 class ServiceInutilisable(ErreurServiceIA):
-    """Le service refuse tous les appels (clé, crédit, droit, adresse) : on arrête tout."""
+    """Le service refuse tous les appels (clé, crédit, droit, adresse) : réessayer ne sert à rien."""
 
 
 @dataclass

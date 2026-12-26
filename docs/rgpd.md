@@ -209,8 +209,12 @@ docker compose exec -T db psql -U parlia -d parlia -c "DELETE FROM question WHER
 ```
 
 **Ensuite.** On relance l'entraînement, pour que le modèle ne la lise plus.
-Ces commandes n'effacent rien chez Mistral, ni dans le dossier
-`resultats/` du poste : voir les limites connues.
+Ces commandes n'effacent rien chez Mistral, qui garde les envois 30 jours.
+
+**Une base créée avant le 26 décembre 2026** garde une ancienne table,
+`proposition_service_ia`, qui ne sert plus. Si elle a une ligne pour cette
+question, PostgreSQL refuse aussi de l'effacer : on retire d'abord cette ligne,
+de la même façon.
 
 ## Les essais
 
@@ -222,11 +226,7 @@ Le 8 décembre 2026, sur une base jetable
 - l'effacement d'un compte a retiré le compte. Relancé, il répond « Aucun
   compte à cet email » ;
 - `DROP DATABASE senat_source` et `DELETE FROM question` ont fait ce qu'on
-  attend ;
-- pour une question qui a une proposition du service d'IA, PostgreSQL a
-  refusé `DELETE FROM question` seul. La proposition puis la question : les
-  deux sont parties (`docs/executions/2026-12-08-corrections-bloc1.md`,
-  section 4).
+  attend.
 
 Les tests : `tests/test_tri_des_donnees.py` (sans base, 13 tests) et deux
 tests sur une vraie base dans `tests/test_base.py`.

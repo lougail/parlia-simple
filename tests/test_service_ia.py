@@ -296,6 +296,3 @@ def test_la_duree_ne_compte_pas_l_attente_apres_un_429(monkeypatch):
     simuler(monkeypatch, FausseReponse(429), FausseReponse(200, {}))
     _, duree = client_mistral.envoyer({}, "cle-de-test")
     assert duree == 0.5
-
-
-# --- Le bilan d'un passage ---

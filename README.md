@@ -252,7 +252,7 @@ La collecte du vendredi relance la première commande en dernier : elle ne
 calcule que les questions qui n'ont pas encore de vecteur. Sans cela,
 `repondre` ne verrait pas les réponses arrivées depuis.
 
-Sa clé est `MISTRAL_API_KEY`. Tout est dans `docs/service-ia.md`.
+La clé du service est `MISTRAL_API_KEY`. Tout est dans `docs/service-ia.md`.
 
 ## Bloc 3 · L'application
 
@@ -583,7 +583,7 @@ uv run pytest --cov
 Chaque fichier de tests, ce qu'il vise et la lecture du dernier passage :
 `docs/plan-de-tests.md`.
 
-Les tests simulent le réseau et la base. Les 44 tests marqués `integration`
+Les tests simulent le réseau et la base. Les 41 tests marqués `integration`
 utilisent une vraie base : ils tournent quand `DATABASE_URL` est donnée, et sur
 GitHub Actions.
 

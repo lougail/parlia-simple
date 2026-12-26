@@ -1,5 +1,5 @@
--- Bloc 1 — Le modèle physique des données : deux tables (et, en fin de fichier,
--- celle des propositions du service d'IA, bloc 2).
+-- Bloc 1 — Le modèle physique des données : quatre tables, pour les ministères,
+-- les questions, les réponses des ministres et les vecteurs des questions.
 --
 -- Le modèle conceptuel (Merise), en une phrase : une QUESTION est déposée
 -- auprès d'un MINISTERE, et reçoit sa réponse d'un MINISTERE, parfois un autre.

@@ -13,8 +13,6 @@ citées ici ont été lues le 8 décembre 2026.
 | Mot | Ce qu'il veut dire |
 |---|---|
 | Service d'IA du marché | Un modèle d'IA vendu par une entreprise, ici Mistral, et appelé à distance |
-| Modèle maison | Le modèle de classement entraîné par ParlIA, dans `bloc2_modele/` |
-| Périmètre | Un ministère d'aujourd'hui avec tous ses anciens noms. Il y en a 24 |
 | API | Une interface de programmation : la porte par laquelle un programme en appelle un autre |
 | Point d'accès | L'adresse web précise où un programme envoie sa demande à l'API |
 | Clé d'API | Un code secret qui prouve que l'appel vient d'un compte autorisé |
@@ -25,8 +23,6 @@ citées ici ont été lues le 8 décembre 2026.
 | Inférence | Le calcul par lequel le modèle produit sa réponse |
 | Température | Le réglage du hasard dans la réponse. À 0, il y en a le moins possible |
 | Erreur 4xx, erreur 5xx | Les codes de réponse du web. Un code 4xx dit que la demande est en cause, un code 5xx que le serveur a un problème |
-| Exactitude | La part des questions rangées dans le bon périmètre |
-| F1 macro | Un score par périmètre, puis leur moyenne. Il est expliqué dans la partie « Le test » |
 | Conservation nulle (ZDR) | Une option de Mistral : les questions et les réponses ne sont pas gardées après la réponse. ZDR veut dire « zero data retention » |
 
 ## Ce que fait le service, et pourquoi

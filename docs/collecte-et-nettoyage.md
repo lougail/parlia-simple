@@ -244,6 +244,9 @@ pas.
 L'API de données ne sert plus les rappels non plus. La question d'origine,
 avec le même titre, y est.
 
+Une base remplie avant le 9 décembre 2026 garde les rappels déjà rangés : la
+collecte ajoute et met à jour, mais n'efface jamais.
+
 ### Les doublons entre sources
 
 **Le problème.** Une question de l'année écoulée est à la fois dans le
