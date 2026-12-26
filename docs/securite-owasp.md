@@ -28,8 +28,8 @@ le 10 décembre. Ils ont aussi leur essai,
 ajoutée le même jour. Son essai est
 `docs/executions/2026-12-10-page-inscription.md`, appelé plus bas « essai de
 l'inscription ». La page « Interroger les réponses » (`/reponses`) a été
-ajoutée le 23 décembre. Son essai, avec un service d'IA simulé, est
-`docs/executions/2026-12-23-page-des-reponses.md`.
+ajoutée le 23 décembre. Son essai, avec un service d'IA simulé puis avec le vrai
+service (partie 11), est `docs/executions/2026-12-23-page-des-reponses.md`.
 
 ## Les mots utilisés dans cette page
 

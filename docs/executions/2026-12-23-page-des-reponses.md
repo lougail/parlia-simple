@@ -5,10 +5,11 @@ question. La page affiche une réponse tirée des réponses publiées des minist
 puis ses sources, ou dit qu'elle ne sait pas. Un compte y pose 20 questions par
 heure au plus.
 
-**Mistral est simulé ici.** Cet essai montre la page, pas le service d'IA. La
+**Mistral est simulé jusqu'à la partie 10.** Ces parties montrent la page, pas le
+service d'IA. L'essai réel, dans le navigateur, est dans la partie 11. Ici, la
 fonction `repondre()` est remplacée par une fausse, qui rend la réponse et les
-cinq sources d'un vrai essai du 11 décembre. La preuve que le service répond
-vraiment est dans cet essai-là, partie 5 :
+cinq sources d'un vrai essai du 11 décembre, fait avec la commande (partie 5 de
+cet essai-là) :
 `docs/executions/2026-12-11-recherche-par-embeddings-essais-reels.md`. Le script
 vérifie que la réponse et les sources y sont mot pour mot.
 
@@ -395,9 +396,42 @@ $ uv run pytest -q
 556 passed, 40 skipped, 2 warnings in 18.66s
 ```
 
+## 11. L'essai réel du 23 décembre
+
+Le même jour, une fois les liens ajoutés, j'ai posé deux vraies questions depuis la
+page. L'application était lancée par `docker compose`, avec la clé de Mistral et ma
+base complète (32 285 vecteurs). Ce qui suit est ce que j'ai vu dans le navigateur,
+pas la sortie d'une commande.
+
+**« Fermeture des maternités en zone rurale ».** La réponse est arrivée après 5 à
+10 secondes. Elle a quatre points datés (2019, 2023, 2023 et 2025), chacun avec sa
+référence entre crochets. Elle finit par : « Aucun extrait ne mentionne de mesures
+concrètes récentes pour éviter spécifiquement la fermeture des maternités en zone
+rurale. » Dessous, cinq sources, chacune avec ses dates et son lien vers le site du
+Sénat :
+
+- SEQ190309589
+- SEQ230305832
+- SEQ230607131
+- SEQ250504540
+- SEQ250203074
+
+Quatre sources sur cinq parlent de maternités, comme à l'essai du 11 décembre. La
+cinquième, « Fermeture de classes dans la ruralité », est hors sujet.
+
+**La même question, plus tôt le même jour.** Je l'avais déjà posée avant l'ajout
+des liens. La page avait montré les cinq mêmes sources, mais une réponse rédigée
+autrement. Le texte varie donc d'un appel à l'autre ; les sources, elles, n'ont pas
+changé.
+
+**« Quelle est la meilleure recette de tarte aux pommes ? »** La page a répondu :
+« Je ne sais pas : aucune question écrite du Sénat ayant reçu une réponse n'est assez
+proche de la vôtre. » Elle n'a montré aucune liste de sources.
+
 ## Ce que l'essai ne couvre pas
 
-- Aucune question n'est partie chez Mistral depuis la page. L'essai réel reste à
-  faire, avec la clé, sur l'application lancée par Docker.
-- Le temps d'attente dans le navigateur n'est pas mesuré.
+- L'essai réel tient en deux questions différentes. Je n'ai relevé ni leur coût, ni la
+  similarité des sources.
+- Le temps d'attente dans le navigateur n'est pas mesuré précisément : 5 à
+  10 secondes est un ordre de grandeur.
 - La page n'a pas été écoutée avec un lecteur d'écran, ni essayée au clavier.

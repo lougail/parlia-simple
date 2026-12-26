@@ -70,7 +70,7 @@ si `DATABASE_URL` est donnée. Sans elle, pytest les saute.
 | `tests/test_preparer_texte.py` | La préparation du texte | Le retrait de la formule d'ouverture | Unitaire | 19 |
 | `tests/test_remaniement.py` | L'incident du remaniement | Un ministère inconnu signalé, la mesure pour Prometheus, l'alerte | Simulé | 8 |
 | `tests/test_embeddings.py` | Les vecteurs du service d'IA | La demande de vecteurs à Mistral, ses erreurs, et la commande qui calcule les vecteurs manquants par lots | Simulé : `requests.post` et la base sont remplacés, la clé est une valeur d'essai | 25 |
-| `tests/test_repondre.py` | La commande `repondre` | La recherche des questions proches, le seuil, la réponse « je ne sais pas », le message envoyé, les sources citées et l'adresse de leur page, les erreurs | Simulé : la recherche en base et `requests.post` sont remplacés | 47 |
+| `tests/test_repondre.py` | La fonction `repondre()`, appelée par la page et par la commande | La recherche des questions proches, le seuil, la réponse « je ne sais pas », le message envoyé, les sources citées et l'adresse de leur page, les erreurs | Simulé : la recherche en base et `requests.post` sont remplacés | 47 |
 | `tests/test_reponses.py` | La page « Interroger les réponses » | Non connecté en GET et en POST (303), les deux rôles, la page vide et ses exemples, la réponse et ses sources (avec et sans dates), le lien de chaque source (adresse connue de la base, déduite de la référence, ou impossible à déduire), « je ne sais pas », les longueurs refusées (400), le service d'IA en panne, sans clé ou sans vecteurs (503), la base en panne, la limite de 20 questions par heure et par compte (429), le HTML échappé, le journal sans la question ni la réponse | Simulé : la base et `repondre()` sont remplacées, avec une fausse horloge | 39 |
 | `tests/test_repondre_base.py` | Les vecteurs et la recherche sur une vraie base | Un vecteur rangé une seule fois par question, recalculé quand le modèle change, la recherche de la question de même sens, un vecteur abîmé ignoré | Intégration : les vecteurs sont inventés, la base est vraie | 5 |
 | `tests/test_planification.py` | La collecte du vendredi | L'ordre des étapes, l'arrêt et la notification en cas d'échec, le jour et l'heure | Simulé : docker, uv et les commandes du Mac sont remplacés | 5 |
@@ -325,7 +325,9 @@ dans le programme du test, avec un petit modèle entraîné sur des titres
 inventés. Si l'API change le nom d'un champ que le client envoie ou lit, un de
 ces tests échoue. Il n'y a pas de réseau entre les deux : l'appel de
 l'application à l'API du modèle sur la pile lancée est montré dans
-`docs/executions/2026-12-08-owasp.md` (section API1).
+`docs/executions/2026-12-08-owasp.md` (section API1). Les
+vraies questions posées à Mistral depuis la page « Interroger les réponses »
+sont dans `docs/executions/2026-12-23-page-des-reponses.md` (partie 11).
 
 ### Les composants métier et la gestion des accès
 
