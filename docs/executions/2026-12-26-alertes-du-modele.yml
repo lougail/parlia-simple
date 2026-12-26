@@ -1,0 +1,86 @@
+# Les essais des deux alertes du modèle, joués par promtool, l'outil de test de Prometheus.
+# La commande et la sortie sont dans 2026-12-26-surveillance-du-modele.md.
+#
+# Une série « 157x240 » répète 157 : une valeur toutes les 15 secondes, pendant une heure.
+
+rule_files: [alertes.yml]
+evaluation_interval: 15s
+
+tests:
+  - name: 150 bonnes propositions sur 157, le résultat du 25 décembre, ne sonne pas
+    interval: 15s
+    input_series:
+      - series: 'parlia_reponses_comparees{job="api-modele"}'
+        values: "157x240"
+      - series: 'parlia_reponses_dans_les_trois{job="api-modele"}'
+        values: "150x240"
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: ModeleSeTrompe
+        exp_alerts: []
+
+  - name: 126 bonnes propositions sur 157, soit 80 sur 100, sonne
+    interval: 15s
+    input_series:
+      - series: 'parlia_reponses_comparees{job="api-modele"}'
+        values: "157x240"
+      - series: 'parlia_reponses_dans_les_trois{job="api-modele"}'
+        values: "126x240"
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: ModeleSeTrompe
+        exp_alerts:
+          - exp_labels: { gravite: haute, job: api-modele }
+            exp_annotations:
+              resume: "Le bon ministère n'est plus dans les trois propositions que 80.25% du temps : regarder s'il faut refaire le modèle."
+
+  - name: 40 bonnes propositions sur 50, trop peu de réponses pour juger, ne sonne pas
+    interval: 15s
+    input_series:
+      - series: 'parlia_reponses_comparees{job="api-modele"}'
+        values: "50x240"
+      - series: 'parlia_reponses_dans_les_trois{job="api-modele"}'
+        values: "40x240"
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: ModeleSeTrompe
+        exp_alerts: []
+
+  - name: aucune réponse, juste après un entraînement, ne sonne pas
+    interval: 15s
+    input_series:
+      - series: 'parlia_reponses_comparees{job="api-modele"}'
+        values: "0x240"
+      - series: 'parlia_reponses_dans_les_trois{job="api-modele"}'
+        values: "0x240"
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: ModeleSeTrompe
+        exp_alerts: []
+
+  - name: une seule question hésitante, à 0,15, ne sonne plus
+    interval: 15s
+    input_series:
+      - series: 'parlia_confiance_sum{job="api-modele"}'
+        values: "0x20 0.15x300"
+      - series: 'parlia_confiance_count{job="api-modele"}'
+        values: "0x20 1x300"
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: ConfianceDuModeleBasse
+        exp_alerts: []
+
+  - name: trente questions hésitantes, à 0,15 en moyenne, sonnent
+    interval: 15s
+    input_series:
+      - series: 'parlia_confiance_sum{job="api-modele"}'
+        values: "0x20 0.15+0.15x29 4.5x300"
+      - series: 'parlia_confiance_count{job="api-modele"}'
+        values: "0x20 1+1x29 30x300"
+    alert_rule_test:
+      - eval_time: 60m
+        alertname: ConfianceDuModeleBasse
+        exp_alerts:
+          - exp_labels: { gravite: moyenne, job: api-modele }
+            exp_annotations:
+              resume: "Le score moyen du modèle est sous 0,20 sur les 7 derniers jours."

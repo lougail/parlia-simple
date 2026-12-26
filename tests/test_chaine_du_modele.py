@@ -1,6 +1,7 @@
 """Tests des deux gardes de la chaîne du modèle : le contrôle des données et la validation."""
 
 import json
+from datetime import date
 
 import pandas as pd
 import pytest
@@ -171,6 +172,18 @@ def test_moins_bon_que_l_ancien(tmp_path, ancien, nouveau, refuse):
 def test_le_premier_modele_n_a_pas_d_ancien(tmp_path):
     scores = {"exactitude_top_3": 0.7}
     assert not entrainer.moins_bon_que_l_ancien(scores, tmp_path / "absent.json")
+
+
+def test_le_jour_de_l_entrainement_est_ecrit_avec_les_scores(tmp_path, monkeypatch):
+    exemples = pd.DataFrame({"document": ["gare"] * 10, "perimetre": ["Transports"] * 10})
+    monkeypatch.setattr(entrainer, "DOSSIER_MODELE", tmp_path)
+    monkeypatch.setattr(entrainer, "lire_les_exemples", lambda: exemples)
+    monkeypatch.setattr(
+        entrainer, "entrainer_et_evaluer", lambda _: ("le modèle", {"exactitude_top_3": 0.9})
+    )
+    entrainer.main()
+    scores = json.loads((tmp_path / "scores.json").read_text(encoding="utf-8"))
+    assert scores == {"exactitude_top_3": 0.9, "entraine_le": date.today().isoformat()}
 
 
 def test_un_moins_bon_modele_ne_remplace_pas_l_ancien(tmp_path, monkeypatch):

@@ -23,21 +23,40 @@ groups:
         annotations:
           resume: "{{ $labels.job }} renvoie des erreurs 5xx."
 
+      # Le modèle se trompe trop souvent. Chaque vendredi, ses propositions sont
+      # comparées aux vraies réponses du Sénat (bloc2_modele/comparer_aux_reponses.py).
+      # Le seuil : à l'entraînement, le bon ministère est dans les trois 95 fois sur
+      # 100. Sous 90, il a perdu trop de terrain, et il faut penser à le refaire.
+      # Au moins 100 réponses : avec moins, quelques erreurs suffiraient à la faire sonner.
+      - alert: ModeleSeTrompe
+        expr: >
+          parlia_reponses_dans_les_trois / parlia_reponses_comparees < 0.90
+          and parlia_reponses_comparees >= 100
+        for: 1m
+        labels:
+          gravite: haute
+        annotations:
+          resume: >-
+            Le bon ministère n'est plus dans les trois propositions que
+            {{ $value | humanizePercentage }} du temps : regarder s'il faut refaire le modèle.
+
       # Le modèle hésite : son score moyen baisse. C'est le signe qu'on lui
       # envoie des questions qu'il connaît mal, par exemple après un remaniement.
       # Le seuil vient de la mesure (docs/executions/2026-12-08-base-senat-et-modele.md) :
       # sur le jeu de test, le score moyen du premier ministère proposé vaut 0,438
       # avec le texte de la question, et 0,306 avec le titre seul. L'application
       # accepte une question sans texte : le seuil reste sous le niveau du titre
-      # seul. L'alerte sonne quand le score moyen tombe sous 0,20 pendant 10 minutes.
+      # seul. La moyenne porte sur 7 jours, avec au moins 20 questions : une seule
+      # question difficile ne doit pas la faire sonner.
       - alert: ConfianceDuModeleBasse
         expr: >
-          rate(parlia_confiance_sum[1h]) / rate(parlia_confiance_count[1h]) < 0.20
+          rate(parlia_confiance_sum[7d]) / rate(parlia_confiance_count[7d]) < 0.20
+          and increase(parlia_confiance_count[7d]) >= 20
         for: 10m
         labels:
           gravite: moyenne
         annotations:
-          resume: "Le score moyen du modèle est sous 0,20 depuis 10 minutes."
+          resume: "Le score moyen du modèle est sous 0,20 sur les 7 derniers jours."
 
       # Un ministère n'a pas de périmètre : après un remaniement, son nom n'est
       # pas encore dans bloc1_donnees/perimetres.csv, et ses questions sont
