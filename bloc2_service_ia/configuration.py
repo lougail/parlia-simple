@@ -4,26 +4,21 @@ Tous les réglages du service sont ici, à un seul endroit, pour qu'on puisse le
 lire et les expliquer d'un coup d'œil (critère C8.2 : le service est configuré
 pour répondre au besoin et aux contraintes du projet).
 
-Le besoin : proposer un des 24 périmètres de perimetres.csv pour une question
-écrite. Les contraintes, et le réglage qui y répond :
+Le besoin : répondre à une question à partir des réponses déjà publiées par les
+ministres (repondre.py). Les contraintes, et le réglage qui y répond :
 
 - traiter les questions en Europe : le point d'accès européen api.eu.mistral.ai ;
 - toujours la même réponse pour la même question : température 0, et le mode de
   réflexion coupé (reasoning_effort « none ») ;
-- une réponse qu'un programme sait lire, et jamais hors de la liste : un schéma
-  JSON strict, dont la seule valeur permise est un des 24 périmètres ;
 - un modèle figé : mistral-small-2603, et non « mistral-small-latest », qui
   peut changer de version sans prévenir.
 
-Un second besoin, en fin de fichier : répondre à une question à partir des
-réponses déjà publiées par les ministres (repondre.py). Ses réglages disent
-combien de sources envoyer, à partir de quel score une question est assez
-proche, et où couper les extraits.
+En fin de fichier, les réglages de la recherche : combien de sources envoyer, à
+partir de quel score une question est assez proche, et où couper les extraits.
 
 Les sources, lues le 8 décembre 2026 sur docs.mistral.ai : la fiche du modèle
-(models/mistral-small-4-0-26-03), l'inférence régionale (inference/regional-inference),
-les sorties structurées (inference/conversations/structured-output/custom) et la
-réflexion (inference/conversations/reasoning).
+(models/mistral-small-4-0-26-03), l'inférence régionale (inference/regional-inference)
+et la réflexion (inference/conversations/reasoning).
 """
 
 import csv
@@ -49,23 +44,14 @@ MODELE = "mistral-small-2603"
 TEMPERATURE = 0
 
 # Mistral Small 4 peut « réfléchir » avant de répondre, en écrivant des jetons
-# qu'on paie. Pour choisir dans une liste, on coupe cette réflexion.
+# qu'on paie. Pour résumer cinq extraits, on coupe cette réflexion.
 REFLEXION = "none"
-
-# La réponse attendue tient en quelques jetons : {"perimetre": "..."}.
-JETONS_MAX_EN_SORTIE = 50
 
 # Au-delà de 30 secondes sans réponse, on abandonne cette question.
 DELAI_MAX_EN_SECONDES = 30
 
 # Après un refus pour trop de requêtes (429), on attend, puis on réessaie une fois.
 ATTENTE_APRES_429_EN_SECONDES = 10
-
-# La consigne : un fichier texte versionné. Si un mot change, on crée
-# consigne-v2.txt et on refait la mesure : chaque proposition garde le nom du
-# fichier qui l'a produite.
-FICHIER_CONSIGNE = DOSSIER / "consigne-v1.txt"
-VERSION_CONSIGNE = FICHIER_CONSIGNE.stem  # « consigne-v1 »
 
 # --- Les embeddings : le sens d'un texte, en 1 024 nombres (repondre.py) ---
 #
@@ -107,7 +93,8 @@ PRIX_EMBEDDINGS_PAR_MILLION = 0.10 * 1.1
 PRIX_ENTREE_PAR_MILLION = 0.15 * 1.1
 PRIX_SORTIE_PAR_MILLION = 0.60 * 1.1
 
-# La liste fermée des périmètres : la même que celle du modèle maison (bloc 1).
+# La liste des périmètres, celle du modèle maison (bloc 1) : l'application s'en sert
+# pour vérifier le choix de l'utilisateur.
 FICHIER_PERIMETRES = RACINE / "bloc1_donnees" / "perimetres.csv"
 
 
@@ -118,30 +105,9 @@ def lire_les_perimetres(chemin: Path = FICHIER_PERIMETRES) -> list[str]:
         return sorted({ligne["perimetre"] for ligne in lignes})
 
 
-def lire_la_consigne(chemin: Path = FICHIER_CONSIGNE) -> str:
+def lire_la_consigne(chemin: Path) -> str:
     """Le texte de la consigne, envoyé au service avant chaque question."""
     return chemin.read_text(encoding="utf-8").strip()
-
-
-def format_de_reponse(perimetres: list[str]) -> dict:
-    """Le schéma JSON imposé à la réponse : un seul champ, dont la valeur est dans la liste.
-
-    « strict » demande au service de suivre le schéma à la lettre. On vérifie
-    quand même chaque réponse : un service peut se tromper, ou changer.
-    """
-    return {
-        "type": "json_schema",
-        "json_schema": {
-            "name": "perimetre",
-            "strict": True,
-            "schema": {
-                "type": "object",
-                "properties": {"perimetre": {"type": "string", "enum": perimetres}},
-                "required": ["perimetre"],
-                "additionalProperties": False,
-            },
-        },
-    }
 
 
 def cout_estime(jetons_entree: int, jetons_sortie: int, modele: str = MODELE) -> float:
@@ -156,8 +122,9 @@ def cout_estime(jetons_entree: int, jetons_sortie: int, modele: str = MODELE) ->
 
 # --- Répondre à une question à partir des réponses déjà publiées (repondre.py) ---
 
-# La consigne de cette commande, à part de celle des périmètres : elle demande
-# une réponse en texte, tirée seulement des extraits envoyés.
+# La consigne : un fichier texte versionné, qui demande une réponse tirée
+# seulement des extraits envoyés. Si un mot change, on crée un fichier v2 : le
+# fichier des appels garde le nom de la consigne utilisée.
 FICHIER_CONSIGNE_REPONSE = DOSSIER / "consigne-reponse-v1.txt"
 VERSION_CONSIGNE_REPONSE = FICHIER_CONSIGNE_REPONSE.stem  # « consigne-reponse-v1 »
 

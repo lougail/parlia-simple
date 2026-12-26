@@ -16,7 +16,7 @@ La collecte du vendredi la lance en dernier (planification/collecte.sh) : elle
 ne calcule alors que les questions nouvellement répondues.
 
 Ce qui part chez Mistral : le titre et le début du texte de chaque question,
-sans la formule d'ouverture ni le nom de l'auteur, comme pour les périmètres.
+sans la formule d'ouverture ni le nom de l'auteur, comme dans repondre.py.
 """
 
 import argparse

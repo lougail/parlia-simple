@@ -5,7 +5,6 @@ fonction, et la clé est une valeur d'essai.
 """
 
 import csv
-import json
 
 import pytest
 import requests
@@ -69,29 +68,6 @@ def simuler(monkeypatch, *reponses):
 def test_vingt_quatre_perimetres():
     assert len(PERIMETRES) == 24
     assert "Intérieur" in PERIMETRES
-
-
-def test_la_consigne_decrit_chaque_perimetre_une_fois():
-    consigne = configuration.lire_la_consigne()
-    for perimetre in PERIMETRES:
-        assert consigne.count(f"- {perimetre} : ") == 1, perimetre
-
-
-def test_la_consigne_ne_nomme_aucun_ministre():
-    assert "M. " not in configuration.lire_la_consigne()
-    assert "Mme " not in configuration.lire_la_consigne()
-
-
-def test_la_version_de_la_consigne_vient_du_nom_du_fichier():
-    assert configuration.VERSION_CONSIGNE == "consigne-v1"
-
-
-def test_le_format_de_reponse_ferme_la_liste():
-    format_ = configuration.format_de_reponse(PERIMETRES)
-    schema = format_["json_schema"]["schema"]
-    assert format_["json_schema"]["strict"] is True
-    assert schema["properties"]["perimetre"]["enum"] == PERIMETRES
-    assert schema["additionalProperties"] is False
 
 
 def test_le_point_d_acces_est_europeen_et_le_modele_fige():
@@ -170,97 +146,51 @@ def test_le_message_d_une_question_sans_texte():
     assert message == "Titre : Gare fermée\nTexte : (pas de texte)"
 
 
-def test_la_requete_porte_les_reglages():
-    corps = client_mistral.construire_la_requete("Titre : x", "La consigne", PERIMETRES)
+# --- L'appel complet, et les erreurs ---
+
+
+def demander() -> Reponse:
+    """Un appel ordinaire, avec une consigne et un message d'essai."""
+    return client_mistral.demander_un_texte("La consigne", "Le message", "consigne-essai")
+
+
+def test_la_requete_porte_les_reglages(monkeypatch):
+    appels = simuler(monkeypatch, FausseReponse(200, reponse_de_mistral("Une réponse.")))
+    assert demander() == Reponse("réponse", "Une réponse.", 1200, 9, 0.0, "abc123")
+    assert appels[0]["adresse"] == "https://api.eu.mistral.ai/v1/chat/completions"
+    assert appels[0]["headers"] == {"Authorization": "Bearer cle-de-test"}
+    assert appels[0]["timeout"] == 30
+    corps = appels[0]["json"]
     assert corps["model"] == "mistral-small-2603"
     assert corps["temperature"] == 0
     assert corps["reasoning_effort"] == "none"
     assert corps["messages"][0] == {"role": "system", "content": "La consigne"}
-    assert corps["messages"][1] == {"role": "user", "content": "Titre : x"}
-    assert corps["response_format"]["type"] == "json_schema"
+    assert corps["messages"][1] == {"role": "user", "content": "Le message"}
 
 
-# --- Lire la réponse ---
-
-
-def test_classer_une_etiquette():
-    assert client_mistral.classer('{"perimetre": "Culture"}', PERIMETRES) == (
-        "étiquette",
-        "Culture",
-    )
-
-
-def test_classer_une_reponse_hors_liste():
-    assert client_mistral.classer('{"perimetre": "Ministère de la Magie"}', PERIMETRES) == (
-        "hors liste",
-        None,
-    )
-
-
-@pytest.mark.parametrize(
-    "contenu",
-    ["", "Je ne peux pas répondre.", '{"autre": "Culture"}', '["Culture"]', "null"],
-)
-def test_classer_un_refus(contenu):
-    assert client_mistral.classer(contenu, PERIMETRES) == ("refus", None)
-
-
-def test_lire_la_reponse():
-    donnees = reponse_de_mistral('{"perimetre": "Transports"}', entree=1500, sortie=8)
-    reponse = client_mistral.lire_la_reponse(donnees, 0.4321, PERIMETRES)
-    assert reponse == Reponse(
-        statut="étiquette",
-        perimetre="Transports",
-        brut='{"perimetre": "Transports"}',
-        jetons_entree=1500,
-        jetons_sortie=8,
-        duree=0.432,
-        identifiant="abc123",
-    )
-
-
-def test_lire_une_reponse_vide():
-    reponse = client_mistral.lire_la_reponse({}, 0.1, PERIMETRES)
-    assert reponse.statut == "refus"
+@pytest.mark.parametrize("donnees", [{}, {"choices": ["Culture"]}])
+def test_une_reponse_sans_contenu_est_vide(monkeypatch, donnees):
+    simuler(monkeypatch, FausseReponse(200, donnees))
+    reponse = demander()
+    assert reponse.statut == "vide"
     assert reponse.jetons_entree == 0
-    assert reponse.identifiant == ""
 
 
-def test_lire_une_reponse_aux_choix_inattendus():
-    reponse = client_mistral.lire_la_reponse({"choices": ["Culture"]}, 0.1, PERIMETRES)
-    assert reponse.statut == "refus"
-
-
-def test_lire_une_reponse_en_morceaux():
+def test_une_reponse_en_morceaux_est_gardee(monkeypatch):
     donnees = reponse_de_mistral("")
     donnees["choices"][0]["message"]["content"] = [{"type": "text", "text": "Culture"}]
-    reponse = client_mistral.lire_la_reponse(donnees, 0.1, PERIMETRES)
-    assert reponse.statut == "refus"
-    assert "Culture" in reponse.brut
-
-
-# --- L'appel complet, et les erreurs ---
-
-
-def test_proposer_un_perimetre(monkeypatch):
-    appels = simuler(
-        monkeypatch, FausseReponse(200, reponse_de_mistral('{"perimetre": "Culture"}'))
-    )
-    reponse = client_mistral.proposer_un_perimetre("Musées fermés", None)
-    assert reponse.perimetre == "Culture"
-    assert appels[0]["adresse"] == "https://api.eu.mistral.ai/v1/chat/completions"
-    assert appels[0]["headers"] == {"Authorization": "Bearer cle-de-test"}
-    assert appels[0]["timeout"] == 30
+    simuler(monkeypatch, FausseReponse(200, donnees))
+    assert "Culture" in demander().brut
 
 
 def test_chaque_appel_est_note_sans_le_texte(monkeypatch, caplog):
-    simuler(monkeypatch, FausseReponse(200, reponse_de_mistral('{"perimetre": "Culture"}')))
+    simuler(monkeypatch, FausseReponse(200, reponse_de_mistral("Une réponse.")))
     caplog.set_level("INFO")
-    client_mistral.proposer_un_perimetre("Titre secret", "Texte secret", commande="mesurer")
+    client_mistral.demander_un_texte("La consigne", "Titre secret", "consigne-essai")
     with client_mistral.FICHIER_DES_APPELS.open(encoding="utf-8") as fichier:
         lignes = list(csv.DictReader(fichier))
-    assert lignes[0]["commande"] == "mesurer"
-    assert lignes[0]["statut"] == "étiquette"
+    assert lignes[0]["commande"] == "repondre"
+    assert lignes[0]["statut"] == "réponse"
     assert lignes[0]["jetons_entree"] == "1200"
     assert lignes[0]["modele"] == "mistral-small-2603"
     journal = caplog.text + client_mistral.FICHIER_DES_APPELS.read_text(encoding="utf-8")
@@ -269,10 +199,10 @@ def test_chaque_appel_est_note_sans_le_texte(monkeypatch, caplog):
 
 
 def test_le_fichier_des_appels_garde_une_seule_entete(monkeypatch):
-    contenu = reponse_de_mistral('{"perimetre": "Culture"}')
+    contenu = reponse_de_mistral("Une réponse.")
     simuler(monkeypatch, FausseReponse(200, contenu), FausseReponse(200, contenu))
-    client_mistral.proposer_un_perimetre("Un", None)
-    client_mistral.proposer_un_perimetre("Deux", None)
+    demander()
+    demander()
     lignes = client_mistral.FICHIER_DES_APPELS.read_text(encoding="utf-8").splitlines()
     assert len(lignes) == 3
     assert lignes[0].startswith("date,commande")
@@ -282,7 +212,7 @@ def test_sans_cle_on_n_appelle_pas(monkeypatch):
     monkeypatch.delenv("MISTRAL_API_KEY")
     appels = simuler(monkeypatch)
     with pytest.raises(ServiceInutilisable, match="MISTRAL_API_KEY"):
-        client_mistral.proposer_un_perimetre("Titre", None)
+        demander()
     assert appels == []
 
 
@@ -290,13 +220,13 @@ def test_sans_cle_on_n_appelle_pas(monkeypatch):
 def test_une_erreur_4xx_arrete_tout(monkeypatch, code):
     simuler(monkeypatch, FausseReponse(code))
     with pytest.raises(ServiceInutilisable, match=str(code)):
-        client_mistral.proposer_un_perimetre("Titre", None)
+        demander()
 
 
 def test_le_message_d_erreur_ne_montre_pas_la_cle(monkeypatch):
     simuler(monkeypatch, FausseReponse(401))
     with pytest.raises(ServiceInutilisable) as erreur:
-        client_mistral.proposer_un_perimetre("Titre", None)
+        demander()
     assert "cle-de-test" not in str(erreur.value)
 
 
@@ -304,7 +234,7 @@ def test_le_message_d_erreur_ne_montre_pas_la_cle(monkeypatch):
 def test_une_erreur_5xx_ne_touche_que_cette_question(monkeypatch, code):
     simuler(monkeypatch, FausseReponse(code))
     with pytest.raises(ErreurServiceIA) as erreur:
-        client_mistral.proposer_un_perimetre("Titre", None)
+        demander()
     assert not isinstance(erreur.value, ServiceInutilisable)
 
 
@@ -314,9 +244,9 @@ def test_429_on_attend_puis_on_reessaie_une_fois(monkeypatch):
     appels = simuler(
         monkeypatch,
         FausseReponse(429),
-        FausseReponse(200, reponse_de_mistral('{"perimetre": "Justice"}')),
+        FausseReponse(200, reponse_de_mistral("Une réponse.")),
     )
-    assert client_mistral.proposer_un_perimetre("Titre", None).perimetre == "Justice"
+    assert demander().brut == "Une réponse."
     assert len(appels) == 2
     assert attentes == [10]
 
@@ -324,7 +254,7 @@ def test_429_on_attend_puis_on_reessaie_une_fois(monkeypatch):
 def test_429_deux_fois_la_question_echoue(monkeypatch):
     appels = simuler(monkeypatch, FausseReponse(429), FausseReponse(429))
     with pytest.raises(ErreurServiceIA, match="429") as erreur:
-        client_mistral.proposer_un_perimetre("Titre", None)
+        demander()
     assert not isinstance(erreur.value, ServiceInutilisable)
     assert len(appels) == 2
 
@@ -335,25 +265,25 @@ def test_429_deux_fois_la_question_echoue(monkeypatch):
 def test_erreur_reseau(monkeypatch, panne):
     simuler(monkeypatch, panne)
     with pytest.raises(ErreurServiceIA, match=type(panne).__name__):
-        client_mistral.proposer_un_perimetre("Titre", None)
+        demander()
 
 
 def test_une_reponse_qui_n_est_pas_du_json(monkeypatch):
     simuler(monkeypatch, FausseReponse(200, None))
     with pytest.raises(ErreurServiceIA, match="JSON"):
-        client_mistral.proposer_un_perimetre("Titre", None)
+        demander()
 
 
 def test_une_reponse_json_qui_n_est_pas_un_objet(monkeypatch):
     simuler(monkeypatch, FausseReponse(200, ["Culture"]))
     with pytest.raises(ErreurServiceIA, match="objet"):
-        client_mistral.proposer_un_perimetre("Titre", None)
+        demander()
 
 
 def test_un_appel_en_echec_laisse_aussi_sa_ligne(monkeypatch):
     simuler(monkeypatch, FausseReponse(503))
     with pytest.raises(ErreurServiceIA):
-        client_mistral.proposer_un_perimetre("Titre", None, commande="etiqueter")
+        demander()
     with client_mistral.FICHIER_DES_APPELS.open(encoding="utf-8") as fichier:
         lignes = list(csv.DictReader(fichier))
     assert lignes[0]["statut"] == "erreur"
@@ -366,33 +296,3 @@ def test_la_duree_ne_compte_pas_l_attente_apres_un_429(monkeypatch):
     simuler(monkeypatch, FausseReponse(429), FausseReponse(200, {}))
     _, duree = client_mistral.envoyer({}, "cle-de-test")
     assert duree == 0.5
-
-
-def test_une_reponse_hors_liste_n_est_pas_une_etiquette(monkeypatch):
-    contenu = json.dumps({"perimetre": "Ministère de la Magie"})
-    simuler(monkeypatch, FausseReponse(200, reponse_de_mistral(contenu)))
-    reponse = client_mistral.proposer_un_perimetre("Titre", None)
-    assert reponse.statut == "hors liste"
-    assert reponse.perimetre is None
-
-
-# --- Le bilan d'un passage ---
-
-
-def test_bilan():
-    reponses = [
-        Reponse("étiquette", "Culture", "", 1000, 10, 0.5, "a"),
-        Reponse("hors liste", None, "", 1000, 10, 0.5, "b"),
-        Reponse("refus", None, "", 1000, 0, 1.0, "c"),
-    ]
-    resultat = client_mistral.bilan(reponses, erreurs=2)
-    assert resultat["appels_reussis"] == 3
-    assert resultat["appels_en_erreur"] == 2
-    assert (resultat["etiquettes"], resultat["hors_liste"], resultat["refus"]) == (1, 1, 1)
-    assert resultat["jetons_entree"] == 3000
-    assert resultat["duree_totale_s"] == 2.0
-    assert resultat["cout_estime_dollars"] == round(configuration.cout_estime(3000, 20), 4)
-
-
-def test_bilan_vide():
-    assert client_mistral.bilan([], erreurs=0)["appels_reussis"] == 0

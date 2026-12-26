@@ -1,5 +1,5 @@
--- Bloc 1 — Le modèle physique des données : deux tables (et, en fin de fichier,
--- celle des propositions du service d'IA, bloc 2).
+-- Bloc 1 — Le modèle physique des données : quatre tables, pour les ministères,
+-- les questions, les réponses des ministres et les vecteurs des questions.
 --
 -- Le modèle conceptuel (Merise), en une phrase : une QUESTION est déposée
 -- auprès d'un MINISTERE, et reçoit sa réponse d'un MINISTERE, parfois un autre.
@@ -54,20 +54,4 @@ CREATE TABLE IF NOT EXISTS embedding_question (
     reference TEXT PRIMARY KEY REFERENCES question (reference),
     modele    TEXT NOT NULL,   -- par exemple mistral-embed-2312
     vecteur   BYTEA NOT NULL   -- 4 096 octets
-);
-
--- Bloc 2 — Les propositions du service d'IA du marché (Mistral Small 4, bloc2_service_ia/).
--- Le service propose un périmètre pour une question écrite encore sans réponse ;
--- une personne valide ou refuse chaque proposition (bloc2_service_ia/valider.py).
--- La table est ici, à côté de question, parce que chaque proposition porte sur une question.
-CREATE TABLE IF NOT EXISTS proposition_service_ia (
-    id               SERIAL PRIMARY KEY,
-    reference        TEXT NOT NULL UNIQUE REFERENCES question (reference),  -- une proposition par question
-    perimetre        TEXT NOT NULL,   -- un des 24 périmètres de perimetres.csv
-    modele           TEXT NOT NULL,   -- le modèle appelé, par exemple mistral-small-2603
-    version_consigne TEXT NOT NULL,   -- le fichier de consigne utilisé, par exemple consigne-v1
-    propose_le       TIMESTAMPTZ NOT NULL DEFAULT now(),
-    statut           TEXT NOT NULL DEFAULT 'à valider'
-                     CHECK (statut IN ('à valider', 'validée', 'refusée')),
-    decide_le        TIMESTAMPTZ      -- vide tant que personne n'a décidé
 );

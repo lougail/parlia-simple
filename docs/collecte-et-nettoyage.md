@@ -244,22 +244,8 @@ pas.
 L'API de données ne sert plus les rappels non plus. La question d'origine,
 avec le même titre, y est.
 
-**Une base remplie avant le 9 décembre 2026.** Elle garde les rappels déjà
-rangés, car la collecte ajoute et met à jour, mais n'efface jamais. Sans la
-base du Sénat, on ne sait pas les retrouver tous. Le texte d'un rappel
-(« … les termes de sa question n° … ») en rate une trentaine, et une question
-venue du fichier CSV seul n'a pas de texte. Pour repartir d'une base propre,
-on vide une fois les questions **qui n'ont pas de proposition du service
-d'IA**, puis on relance les deux collectes :
-
-```bash
-docker compose exec -T db psql -U parlia -d parlia -c "DELETE FROM question AS q WHERE NOT EXISTS (SELECT 1 FROM proposition_service_ia AS p WHERE p.reference = q.reference)"
-```
-
-Il ne faut pas vider la table `proposition_service_ia`. Elle garde les
-propositions du service d'IA qu'une personne a validées ou refusées, et
-aucune collecte ne les recrée. Les rappels qui ont une proposition restent
-donc en base. On les reconnaît à la main, à leur texte, si besoin.
+Une base remplie avant le 9 décembre 2026 garde les rappels déjà rangés : la
+collecte ajoute et met à jour, mais n'efface jamais.
 
 ### Les doublons entre sources
 
