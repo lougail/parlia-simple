@@ -24,13 +24,12 @@ log = logging.getLogger("valider_le_modele")
 FICHIER_SCORES = Path("modele/scores.json")
 
 # Le score suivi : la part des questions où le bon ministère est dans les trois
-# propositions, ce que voit l'utilisateur. Son origine : le premier modèle
-# publié (7 décembre 2026, titre seul, un an de questions, orales comprises)
-# faisait 0,653 (docs/executions/2026-12-07-essai-complet.md). C'est le plancher,
-# arrondi à 0,65 : un nouveau modèle qui fait moins bien que le premier est refusé.
-# Pour comparaison, le 8 décembre, sur les seules questions écrites : 0,74 avec
-# le fichier d'un an (la chaîne), 0,937 avec la base complète (l'ordinateur du développeur).
-SEUIL_TOP_3 = 0.65
+# propositions, ce que voit l'utilisateur. Le modèle en service fait 0,946.
+# Le seuil est le même que celui de l'alerte ModeleSeTrompe (monitoring/alertes.yml) :
+# sous 0,90, on demande de refaire le modèle, donc on n'en accepte pas un nouveau.
+# Il valait 0,65 jusqu'au 26 décembre 2026, quand la chaîne n'apprenait que sur les
+# titres d'un an de questions.
+SEUIL_TOP_3 = 0.90
 
 
 def lire_les_scores(chemin: Path = FICHIER_SCORES) -> dict[str, float]:

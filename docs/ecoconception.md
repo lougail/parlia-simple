@@ -113,8 +113,8 @@ clavier et avec un lecteur d'écran.
 - **Une prédiction répond en 2 à 5 millisecondes** (cinq appels mesurés
   sur le modèle d'essai),
   sans appel à un service extérieur.
-- **Un petit fichier.** Le modèle d'essai du 8 décembre, appris sur 1 979
-  questions, pèse 902 124 octets (moins de 1 Mo).
+- **Un fichier de 86 Mo**, à l'échelle d'un ordinateur ordinaire. Il tient en
+  mémoire dans une machine de 4 Go.
 - **Le modèle est chargé une fois**, au démarrage de l'API, pas à chaque appel.
 
 ### Les données et les machines
@@ -137,8 +137,8 @@ extérieurs sont peu nombreux, et choisis parce qu'ils sont déjà là.
 
 | Service | Usage | Pourquoi c'est sobre |
 |---|---|---|
-| data.gouv.fr et data.senat.fr | Les données, publiques | Aucune copie de plus : on lit à la source, une fois par semaine, et les fichiers téléchargés sont effacés |
-| GitHub Actions | Les deux chaînes : vérifier, publier, réentraîner | Elles tournent seulement sur une pull request, après une fusion, et une fois par semaine pour le modèle. La machine est prêtée le temps du travail, puis rendue |
+| data.gouv.fr et data.senat.fr | Les données, publiques | On lit à la source le vendredi sur le poste, et le lundi sur GitHub. Les fichiers téléchargés sont effacés |
+| GitHub Actions | Les deux chaînes : vérifier, publier, réentraîner | Les tests tournent sur une pull request, après une fusion et le lundi. Le modèle est refait le lundi, après une fusion qui le touche, ou à la main. La machine est prêtée le temps du travail, puis rendue |
 | ghcr.io | Le registre de l'image | Lié au dépôt : pas de service ni de compte de plus |
 | Azure | La machine de préproduction | Une seule petite machine (2 cœurs, 4 Go), qui s'éteint seule chaque soir à 23 heures et que j'arrête entre deux usages. Elle n'entraîne pas le modèle : elle le reçoit |
 
@@ -199,8 +199,9 @@ Ce que le projet fait de son côté pour moins solliciter ces prestataires :
   Depuis le nouveau style, le gain ne serait plus négligeable : compressée,
   la feuille de style passerait de 10,8 Ko à 3,4 Ko. C'est la première
   amélioration à faire.
-- **La chaîne du modèle réentraîne chaque lundi**, même si les données n'ont
-  pas changé.
+- **La chaîne du modèle réentraîne chaque lundi** : 285 Mo à télécharger et
+  moins de dix minutes de calcul. Une fois par mois suffirait pour le modèle
+  lui-même ; chaque semaine, on vérifie que tout le chemin marche encore.
 
 ## Accessibilité du document
 

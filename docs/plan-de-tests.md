@@ -184,13 +184,13 @@ simulée.
 | Cas | Ce qu'il vérifie |
 |---|---|
 | `test_des_donnees_valides_ne_donnent_aucun_probleme` | De bonnes données passent |
-| `test_trop_peu_d_exemples`, `test_une_base_vide` | Moins de 1 000 exemples, ou aucun : refusé |
+| `test_trop_peu_d_exemples`, `test_une_base_vide` | Moins de 30 000 exemples, ou aucun : refusé |
 | `test_un_titre_vide` | Un titre vide est signalé |
 | `test_un_ministere_sans_perimetre_est_nomme` | Le ministère est nommé dans le message |
-| `test_trop_peu_de_perimetres_ont_assez_d_exemples` | Moins de 20 périmètres assez fournis : refusé |
+| `test_trop_peu_de_perimetres_ont_assez_d_exemples` | Un des 24 périmètres a trop peu d'exemples : refusé |
 | `test_main_s_arrete_quand_les_donnees_sont_mauvaises`, `test_main_passe_quand_les_donnees_sont_bonnes` | Le script arrête la chaîne, ou la laisse passer |
 | `test_le_controle_compte_les_memes_exemples_que_l_entrainement` | Le contrôle et l'entraînement lisent les mêmes lignes |
-| `test_le_modele_au_seuil_est_accepte`, `test_le_modele_sous_le_seuil_est_refuse` | Le seuil de 0,65 dans les trois propositions |
+| `test_le_modele_au_seuil_est_accepte`, `test_le_modele_sous_le_seuil_est_refuse` | Le seuil de 0,90 dans les trois propositions |
 | `test_le_seuil_vient_du_code_par_defaut`, `test_le_seuil_peut_etre_force`, `test_le_seuil_force_ne_peut_pas_baisser` | Le seuil forcé pour un essai ne peut que monter |
 | `test_main_accepte_un_bon_modele`, `test_main_refuse_un_modele_sous_le_seuil_force` | Le script accepte ou refuse le modèle |
 | `test_main_refuse_un_seuil_qui_n_est_pas_un_nombre`, `test_main_sans_scores_s_arrete` | Cas limites : seuil illisible, scores absents |

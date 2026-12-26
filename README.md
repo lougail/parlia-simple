@@ -442,7 +442,7 @@ uv run --env-file .env python -m bloc2_modele.verifier_les_donnees \
 
 Si un modèle est déjà en place, le nouveau ne le remplace que s'il ne perd
 pas plus d'un point sur cent. Sinon, l'ancien reste. Si c'est la dernière
-étape qui refuse, sous le seuil de 0,65, il faut effacer `modele/modele.joblib`
+étape qui refuse, sous le seuil de 0,90, il faut effacer `modele/modele.joblib`
 et `modele/scores.json` : ce modèle-là est déjà enregistré.
 
 L'entraînement occupe un peu plus de 3 Go de mémoire. Sur une machine de
@@ -551,9 +551,9 @@ haut. On relit ses scores, puis on le met en service avec
 `docker compose restart api-modele`. On relance enfin la comparaison, avec la
 même commande : elle repart de zéro, et l'alerte de l'ancien modèle s'éteint.
 
-La chaîne GitHub du modèle est programmée chaque lundi, sur le fichier CSV
-seul, dans une base jetable (voir « La chaîne du modèle », plus bas). Elle
-vérifie que le chemin marche encore. Elle ne touche pas à la base du projet.
+Chaque lundi, une chaîne GitHub refait aussi le modèle complet, dans une base
+jetable (voir « La chaîne du modèle », plus bas). Elle montre ce que vaudrait un
+nouveau modèle. Elle ne remplace pas celui qui est en service.
 
 ### 5. La préproduction
 
@@ -608,15 +608,15 @@ déclencheurs, les permissions et la façon de tester la chaîne :
 Une deuxième chaîne GitHub (`.github/workflows/modele.yml`) refait le chemin du
 modèle sur une machine neuve :
 
-1. la collecte du fichier CSV ;
+1. la collecte de la base complète du Sénat, puis du fichier CSV ;
 2. le contrôle des données (`bloc2_modele/verifier_les_donnees.py`) ;
 3. l'entraînement ;
 4. la validation contre un seuil fixé à l'avance
    (`bloc2_modele/valider_le_modele.py`) ;
 5. le modèle et ses scores, gardés 30 jours.
 
-Elle se lance à la main, par un calendrier réglé sur chaque lundi, et quand
-le code du modèle ou `perimetres.csv` change. Le détail :
+Elle prend moins de dix minutes. Elle se lance chaque lundi, à la main, et
+quand une fusion dans `main` change le modèle ou la collecte. Le détail :
 `docs/chaine-du-modele.md`.
 
 ## Les limites connues

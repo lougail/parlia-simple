@@ -129,7 +129,7 @@ questions. De l'autre, celles de l'application.
    sa formule d'ouverture (`preparer_texte.py`).
 6. **L'entraînement vers les fichiers du modèle.** Le modèle est écrit dans
    `modele/modele.joblib`, ses scores dans `modele/scores.json`. La chaîne du
-   modèle, sur GitHub, refait les étapes 1, 2, 4, 5 et 6. Elle garde ces deux
+   modèle, sur GitHub, refait les étapes 1 à 6. Elle garde ces deux
    fichiers 30 jours (`docs/chaine-du-modele.md`).
 7. **Les fichiers vers l'API du modèle.** L'API charge le modèle une fois, au
    démarrage. Le dossier lui est prêté en lecture seule. Chaque vendredi,
