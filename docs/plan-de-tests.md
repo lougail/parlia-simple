@@ -5,9 +5,9 @@ ce qu'il vise, ce qu'il couvre et comment il s'y prend. Elle dit ensuite
 comment installer l'environnement de test, lancer les tests, calculer la
 couverture, et lire le résultat d'un passage.
 
-Le dernier passage complet date du 26 décembre 2026 : 642 tests réussis,
-aucun échec, 98 % du code couvert (`docs/executions/2026-12-25-tests.md`,
-partie 6). Sans base, 598 tests réussissent et les 44 tests d'intégration sont écartés.
+Le dernier passage complet date du 26 décembre 2026 : 648 tests réussis,
+aucun échec, 99 % du code couvert
+(`docs/executions/2026-12-26-surveillance-du-modele.md`, partie 5). Sans base, 604 tests réussissent et les 44 tests d'intégration sont écartés.
 
 ## Les mots utilisés dans cette page
 
@@ -56,7 +56,7 @@ si `DATABASE_URL` est donnée. Sans elle, pytest les saute.
 | `tests/test_base.py` | Le SQL sur une vraie base | Collecte puis relecture par l'API, rattachement des ministères, troisième source, comptes et historique, ministère retenu, réponses lues pour la comparaison du modèle, tri RGPD, caractère nul refusé (400) | Intégration | 21 |
 | `tests/test_blocage.py` | Le blocage des connexions | Le compteur d'essais par adresse et par identifiant : le seuil de cinq, les 15 minutes, la remise à zéro, les essais en même temps, la mémoire, le journal | Unitaire, avec une fausse horloge | 24 |
 | `tests/test_base_de_donnees.py` | La connexion à la base | L'adresse lue dans l'environnement, le délai de 3 secondes | Unitaire | 2 |
-| `tests/test_chaine_du_modele.py` | Les deux gardes de la chaîne du modèle | Le contrôle des données avant l'entraînement, la validation du score après, la comparaison avec l'ancien modèle | Unitaire et simulé | 24 |
+| `tests/test_chaine_du_modele.py` | Les deux gardes de la chaîne du modèle | Le contrôle des données avant l'entraînement, la validation du score après, la comparaison avec l'ancien modèle, le jour de l'entraînement | Unitaire et simulé | 25 |
 | `tests/test_client_api_modele.py` | L'appel de l'application à l'API du modèle | `POST /token` puis `POST /predire`, avec le jeton ; réseau en panne ; mauvais mot de passe ; vingt jetons de suite pendant qu'un intrus se bloque ; le client face à la vraie API et à un petit modèle, avec et sans texte, puis avec un mauvais mot de passe | Simulé pour les quatre premiers ; les suivants appellent la vraie API, sans réseau | 8 |
 | `tests/test_collecte.py` | La collecte du fichier CSV | L'API de data.gouv.fr, le téléchargement, le nettoyage (dont les questions de rappel écartées), les périmètres | Simulé : le réseau est remplacé | 13 |
 | `tests/test_collecte_base_senat.py` | La troisième source | La requête (sans l'auteur), la lecture par lots, la lecture seule, les erreurs | Simulé : les connexions sont remplacées | 14 |
@@ -64,8 +64,8 @@ si `DATABASE_URL` est donnée. Sans elle, pytest les saute.
 | `tests/test_inscription.py` | La page « Créer un compte » | Le formulaire (labels, `autocomplete`, aides, aucun champ de rôle, les liens), la phrase sur les données gardées ; la création d'un `utilisateur`, même avec un champ `role` forgé ; les refus (formulaire vide ou incomplet, mots de passe différents, trop court, trop long, email invalide, caractère nul, email déjà pris avec un message général) en 400, l'email gardé, jamais le mot de passe ; la personne déjà connectée ; la base en panne (503) ; le journal sans email ; le frein de cinq envois (429), à part du compteur de la connexion | Simulé : la base est remplacée | 30 |
 | `tests/test_mettre_a_jour_base_senat.py` | La mise à jour de la base du Sénat | Téléchargement (réseau en panne, 404), archive sans `questions.sql`, abîmée ou tronquée, restauration ratée, table vide ou absente, ordre des étapes, effacement de la copie et des fichiers même en cas d'erreur, base du projet refusée comme copie, code de sortie 1 | Simulé : le réseau, `docker compose` et les connexions sont remplacés | 34 |
 | `tests/test_journaux.py` | Les journaux des trois services | Ce qu'ils écrivent, et jamais un titre, un email ou un nom essayé ; les connexions refusées et les blocages ; une valeur refusée par la base (400) | Simulé | 10 |
-| `tests/test_modele.py` | Le modèle et son API | Entraînement, scores, `/predire`, les mots qui ont compté et leur poids, `/token` et son blocage, `/sante`, `/metrics` | Unitaire, sur un petit modèle entraîné dans le test | 25 |
-| `tests/test_comparer_aux_reponses.py` | La comparaison du modèle aux réponses arrivées depuis | Le compte en premier et dans les trois, la semaine laissée après l'entraînement, les questions réadressées, aucune réponse nouvelle, modèle absent, date absente ou illisible | Unitaire et simulé : la base est remplacée | 9 |
+| `tests/test_modele.py` | Le modèle et son API | Entraînement, scores, `/predire`, les mots qui ont compté et leur poids, `/token` et son blocage, `/sante`, `/metrics` et la dernière comparaison | Unitaire, sur un petit modèle entraîné dans le test | 30 |
+| `tests/test_comparer_aux_reponses.py` | La comparaison du modèle aux réponses arrivées depuis | Le compte en premier et dans les trois, la semaine laissée après l'entraînement, les questions réadressées, aucune réponse nouvelle, le fichier du résultat, modèle, scores ou jour d'entraînement absent | Unitaire et simulé : la base est remplacée | 9 |
 | `tests/test_openapi.py` | Les schémas OpenAPI de `docs/openapi/` | Égaux à ce que le code produit, pour les trois services | Unitaire | 3 |
 | `tests/test_preparer_texte.py` | La préparation du texte | Le retrait de la formule d'ouverture | Unitaire | 19 |
 | `tests/test_remaniement.py` | L'incident du remaniement | Un ministère inconnu signalé, la mesure pour Prometheus, l'alerte | Simulé | 8 |
@@ -146,13 +146,15 @@ score réel. Le score réel se mesure à part, sur les vraies données
 | `test_predire_sans_titre_renvoie_422` | Entrée | Titre absent : 422 |
 | `test_predire_un_texte_trop_long_renvoie_422` | Entrée | Plus de 10 000 caractères : 422 |
 | `test_predire_compte_dans_metrics` | Surveillance | La prédiction compte dans `/metrics` |
+| `test_metrics_publie_la_derniere_comparaison` | Surveillance | Les nombres de `comparaison.json` et sa date sont dans `/metrics` |
+| `test_sans_comparaison_lisible_la_mesure_est_inconnue`, `test_sans_comparaison_la_date_est_inconnue` | Cas limite | Fichier absent, vide ou incomplet : la mesure vaut NaN, et `/metrics` répond |
 | `test_sante_dit_si_le_modele_est_charge` | Surveillance | `/sante` dit si le modèle est chargé |
 | `test_token_de_l_api_du_modele` | Accès | `/token` rend un jeton, ou 401 |
 
 ### La comparaison aux réponses, `tests/test_comparer_aux_reponses.py`
 
-**Partie visée.** `bloc2_modele/comparer_aux_reponses.py`, lancé avant de
-refaire le modèle.
+**Partie visée.** `bloc2_modele/comparer_aux_reponses.py`, lancé chaque
+vendredi après la collecte.
 
 **Stratégie.** Unitaire et simulé : un faux modèle ou un petit modèle entraîné
 dans le test, et une fausse base. Un test de plus, dans `tests/test_base.py`,
@@ -162,11 +164,12 @@ lance la requête sur une vraie base.
 |---|---|
 | `test_compter_les_bonnes_propositions` | Un ministère premier, troisième, quatrième, puis inconnu du modèle : un seul en premier, deux dans les trois |
 | `test_lire_les_reponses_laisse_passer_une_semaine` | La requête reçoit le jour de l'entraînement plus sept jours, et le texte perd sa formule |
-| `test_main_ecrit_le_total_puis_les_questions_readressees` | Deux lignes de résultat ; un dépôt inconnu ne compte pas comme réadressé |
+| `test_main_ecrit_le_total_puis_les_questions_readressees` | Deux lignes de résultat, et le fichier `comparaison.json` ; un dépôt inconnu ne compte pas comme réadressé |
+| `test_main_lit_le_jour_d_entrainement_dans_les_scores` | Le jour vient de `scores.json` |
 | `test_main_sans_question_readressee_n_ecrit_que_le_total` | Aucune question réadressée : une seule ligne |
-| `test_main_sans_reponse_nouvelle_le_dit` | Cas limite : aucune réponse nouvelle |
-| `test_main_sans_modele_s_arrete` | Cas limite : modèle absent, code de sortie 1 |
-| `test_main_refuse_une_date_absente_ou_illisible` | Cas limites : date absente ou illisible, code de sortie 2 |
+| `test_main_sans_reponse_nouvelle_efface_l_ancien_resultat` | Cas limite : aucune réponse nouvelle, le résultat de l'ancien modèle est remis à zéro |
+| `test_main_sans_modele_ou_sans_scores_previent` | Cas limite : un des deux fichiers absent, un avertissement, et la collecte continue |
+| `test_main_sans_date_d_entrainement_previent` | Cas limite : `scores.json` sans le jour de l'entraînement, un avertissement |
 | `test_la_comparaison_ne_lit_que_les_reponses_d_apres_l_entrainement` (`test_base.py`) | Une réponse parue huit jours après est lue, une réponse parue sept jours après est écartée |
 
 ### Les gardes de la chaîne du modèle, `tests/test_chaine_du_modele.py`
@@ -193,6 +196,7 @@ simulée.
 | `test_main_refuse_un_seuil_qui_n_est_pas_un_nombre`, `test_main_sans_scores_s_arrete` | Cas limites : seuil illisible, scores absents |
 | `test_lire_les_scores` | La lecture de `scores.json` |
 | `test_moins_bon_que_l_ancien`, `test_le_premier_modele_n_a_pas_d_ancien` | Plus d'un point de moins que l'ancien : refusé ; sans ancien, rien à comparer |
+| `test_le_jour_de_l_entrainement_est_ecrit_avec_les_scores` | `scores.json` garde le jour de l'entraînement |
 | `test_un_moins_bon_modele_ne_remplace_pas_l_ancien` | Le modèle refusé n'est pas enregistré, l'ancien fichier reste |
 
 ## Les tests du blocage des connexions, cas par cas
@@ -292,7 +296,7 @@ un passage plus ancien.
 | API du modèle | `GET /sante` | `test_modele.py`, `test_sante_dit_si_le_modele_est_charge` |
 | API du modèle | `POST /token` | `test_modele.py`, `test_token_de_l_api_du_modele`, `test_token_de_l_api_du_modele_bloque_apres_cinq_echecs` |
 | API du modèle | `POST /predire` | `test_modele.py` : 13 cas (200, 401, 422, 503) |
-| API du modèle | `GET /metrics` | `test_modele.py`, `test_predire_compte_dans_metrics` |
+| API du modèle | `GET /metrics` | `test_modele.py`, `test_predire_compte_dans_metrics`, `test_metrics_publie_la_derniere_comparaison`, `test_sans_comparaison_lisible_la_mesure_est_inconnue`, `test_sans_comparaison_la_date_est_inconnue` |
 
 ### L'application, et son usage de l'API du modèle
 
@@ -427,8 +431,8 @@ base, après ruff, bandit et pip-audit (`docs/ci-cd.md`).
 ## Lire un passage
 
 Le dernier passage date du 26 décembre 2026
-(`docs/executions/2026-12-25-tests.md`, partie 6) : 642 tests réussis, et 98 % de
-couverture, soit 27 lignes non couvertes sur 1 759. Sans base, 598
+(`docs/executions/2026-12-26-surveillance-du-modele.md`, partie 5) : 648 tests réussis, et 99 % de
+couverture, soit 23 lignes non couvertes sur 1 783. Sans base, 604
 réussissent et les 44 tests d'intégration sont écartés.
 
 La lecture ci-dessous porte sur un passage plus ancien, celui du 8 décembre

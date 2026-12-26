@@ -198,6 +198,32 @@ def test_predire_compte_dans_metrics(petit_modele):
     assert "parlia_confiance_count" in texte
 
 
+def test_metrics_publie_la_derniere_comparaison(tmp_path, monkeypatch):
+    fichier = tmp_path / "comparaison.json"
+    monkeypatch.setattr(api_modele, "CHEMIN_COMPARAISON", fichier)
+    fichier.write_text('{"questions": 157, "premier": 114, "dans_les_trois": 150}')
+    texte = client.get("/metrics").text
+    assert "parlia_reponses_comparees 157.0" in texte
+    assert "parlia_reponses_dans_les_trois 150.0" in texte
+    assert api_modele.dater_la_comparaison() == fichier.stat().st_mtime
+
+
+def test_sans_comparaison_la_date_est_inconnue(tmp_path, monkeypatch):
+    monkeypatch.setattr(api_modele, "CHEMIN_COMPARAISON", tmp_path / "absent.json")
+    assert "parlia_comparaison_date_seconds NaN" in client.get("/metrics").text
+
+
+@pytest.mark.parametrize("contenu", [None, "", "{}"])
+def test_sans_comparaison_lisible_la_mesure_est_inconnue(tmp_path, monkeypatch, contenu):
+    fichier = tmp_path / "comparaison.json"
+    if contenu is not None:
+        fichier.write_text(contenu)
+    monkeypatch.setattr(api_modele, "CHEMIN_COMPARAISON", fichier)
+    reponse = client.get("/metrics")
+    assert reponse.status_code == 200
+    assert "parlia_reponses_comparees NaN" in reponse.text
+
+
 def test_sante_dit_si_le_modele_est_charge(petit_modele):
     assert client.get("/sante").json() == {"statut": "ok", "modele_charge": True}
 

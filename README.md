@@ -304,9 +304,10 @@ de l'application marche.
 **La surveillance** :
 
 - chaque service publie ses mesures sur `/metrics` ;
-- **Prometheus** lit ces mesures toutes les 15 secondes. Il vérifie quatre
+- **Prometheus** lit ces mesures toutes les 15 secondes. Il vérifie cinq
   alertes (`monitoring/alertes.yml`) : un service arrêté, des erreurs 5xx, un
-  modèle dont le score moyen baisse, un ministère sans périmètre ;
+  modèle qui se trompe trop souvent, un modèle qui hésite, un ministère sans
+  périmètre ;
 - **Grafana** les affiche dans le tableau de bord « ParlIA · surveillance » ;
 - chaque service écrit son **journal** (`logging`, même format partout, défini
   dans `commun/journal.py`). Il note le démarrage, une base injoignable, une
@@ -499,7 +500,8 @@ la base si besoin, puis lit les trois sources :
 
 Une question déjà en base est complétée, une nouvelle est ajoutée. Le script
 efface ensuite l'historique de l'application qui a plus de 12 mois
-(`docs/rgpd.md`, procédure 1). Pour finir, il calcule chez Mistral le vecteur
+(`docs/rgpd.md`, procédure 1), puis compare les propositions du modèle aux
+réponses arrivées depuis son entraînement (`docs/surveillance.md`). Pour finir, il calcule chez Mistral le vecteur
 des nouvelles réponses, pour que la page « Interroger les réponses » les
 trouve. Ce service est payant : moins d'un centime de dollar par semaine, mais
 environ 1,40 $ et une demi-heure la première fois, quand aucun vecteur n'est
@@ -536,19 +538,18 @@ rm ~/Library/LaunchAgents/parlia.collecte.plist
 ```
 
 Un seul geste reste à la main : refaire **le vrai modèle**, une fois par mois
-ou quand une alerte sonne. On regarde d'abord ce que vaut le modèle en place,
-sur les réponses arrivées depuis son entraînement. La date à donner est le jour
-de cet entraînement. Elle change donc à chaque nouveau modèle : c'est la date du
-fichier `modele/modele.joblib`, que montre `ls -l modele/modele.joblib`. Pour le
-modèle du 9 décembre :
+ou quand une alerte sonne. On regarde d'abord dans Grafana ce que vaut le modèle
+en place, sur les réponses arrivées depuis son entraînement. Pour refaire cette
+comparaison sans attendre vendredi :
 
 ```bash
-uv run --env-file .env python -m bloc2_modele.comparer_aux_reponses 2026-12-09
+uv run --env-file .env python -m bloc2_modele.comparer_aux_reponses
 ```
 
 On suit ensuite les trois étapes de la partie « Entraîner le modèle », plus
 haut. On relit ses scores, puis on le met en service avec
-`docker compose restart api-modele`.
+`docker compose restart api-modele`. On relance enfin la comparaison, avec la
+même commande : elle repart de zéro, et l'alerte de l'ancien modèle s'éteint.
 
 La chaîne GitHub du modèle est programmée chaque lundi, sur le fichier CSV
 seul, dans une base jetable (voir « La chaîne du modèle », plus bas). Elle

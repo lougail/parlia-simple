@@ -1,21 +1,20 @@
 """Bloc 2 — Comparer les propositions du modèle aux réponses arrivées après son entraînement.
 
-Lancement :  uv run --env-file .env python -m bloc2_modele.comparer_aux_reponses 2026-12-09
-La date est le jour où le modèle en place a été entraîné.
+Lancement :  uv run --env-file .env python -m bloc2_modele.comparer_aux_reponses
+Résultat :   modele/comparaison.json, que l'API du modèle publie pour Prometheus
 
 Quand on pose une question, on ne sait pas encore quel ministère répondra. On
 le sait plus tard, quand la réponse paraît. Ce script reprend ces questions-là,
 que le modèle n'a jamais apprises, lui demande ses trois propositions, et compte
 combien de fois le ministère qui a répondu en fait partie.
 
-On le lance avant de refaire le modèle, une fois par mois : après, le nouveau
-modèle aura appris ces réponses, et la comparaison ne voudrait plus rien dire.
+La collecte du vendredi le lance (planification/collecte.sh). Si le modèle se
+trompe trop souvent, l'alerte ModeleSeTrompe sonne (monitoring/alertes.yml).
 Le script lit la base, il n'y écrit rien.
 """
 
-import argparse
+import json
 import logging
-import sys
 from datetime import date, timedelta
 
 import joblib
@@ -86,27 +85,33 @@ def ecrire_le_resultat(nom: str, compte: dict[str, int]) -> None:
     )
 
 
-def main(arguments: list[str] | None = None) -> None:
+def lire_le_jour_d_entrainement() -> date:
+    """Lit dans scores.json le jour où le modèle en place a été entraîné."""
+    scores = json.loads((DOSSIER_MODELE / "scores.json").read_text(encoding="utf-8"))
+    return date.fromisoformat(scores["entraine_le"])
+
+
+def main() -> None:
     """Compare sur toutes les questions, puis sur celles qui ont changé de ministère."""
     configurer_le_journal()
-    lecteur = argparse.ArgumentParser(description="Compare le modèle aux réponses reçues depuis.")
-    lecteur.add_argument(
-        "jour_entrainement",
-        type=date.fromisoformat,
-        help="le jour où le modèle en place a été entraîné, par exemple 2026-12-09",
-    )
-    jour_entrainement = lecteur.parse_args(arguments).jour_entrainement
+    try:
+        modele = joblib.load(DOSSIER_MODELE / "modele.joblib")
+        jour_entrainement = lire_le_jour_d_entrainement()
+    except (FileNotFoundError, KeyError):
+        # Un avertissement, pas une erreur : la collecte du vendredi doit continuer.
+        log.warning("Pas de comparaison : il manque le modèle, ou entraine_le dans scores.json")
+        return
 
-    chemin = DOSSIER_MODELE / "modele.joblib"
-    if not chemin.exists():
-        log.error("%s manque : lancez d'abord l'entraînement", chemin)
-        sys.exit(1)
+    fichier = DOSSIER_MODELE / "comparaison.json"
     questions = lire_les_reponses(jour_entrainement)
     if questions.empty:
+        # Juste après un entraînement. On écrit zéro, pour effacer le résultat de l'ancien modèle.
+        fichier.write_text('{"questions": 0, "premier": 0, "dans_les_trois": 0}', encoding="utf-8")
         log.info("Aucune réponse nouvelle depuis cet entraînement : rien à comparer")
         return
-    modele = joblib.load(chemin)
-    ecrire_le_resultat("Questions", compter_les_bonnes_propositions(modele, questions))
+    compte = compter_les_bonnes_propositions(modele, questions)
+    fichier.write_text(json.dumps(compte), encoding="utf-8")
+    ecrire_le_resultat("Questions", compte)
 
     # Celles que l'outil veut éviter : un autre ministère que celui du dépôt a répondu.
     readressees = questions[

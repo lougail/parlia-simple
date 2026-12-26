@@ -81,8 +81,8 @@ reste au-dessus du seuil. Elle ne remplace pas le modèle complet.
 **Quand refaire le modèle complet.** Sur le poste, à deux moments :
 
 - une fois par mois, et avant une démonstration ;
-- quand une alerte de la surveillance sonne : `ConfianceDuModeleBasse`, ou
-  `MinistereSansPerimetre` une fois le nouveau nom rangé dans
+- quand une alerte de la surveillance sonne : `ModeleSeTrompe`,
+  `ConfianceDuModeleBasse`, ou `MinistereSansPerimetre` une fois le nouveau nom rangé dans
   `perimetres.csv`.
 
 La collecte du vendredi a déjà mis la base à jour. Pour les données du jour,
@@ -94,17 +94,16 @@ on la relance d'abord :
 
 On regarde ensuite ce que vaut le modèle en place. La commande compare ses
 propositions au ministère qui a répondu, pour les réponses arrivées depuis son
-entraînement. Elle prend le jour de cet entraînement, qui change à chaque
-nouveau modèle : c'est la date du fichier, que montre
-`ls -l modele/modele.joblib`. Avec une date trop ancienne, elle compterait des
-réponses déjà apprises, et le score serait trop beau. Pour le modèle du
-9 décembre :
+entraînement. Le jour de l'entraînement est écrit dans `modele/scores.json`
+(`entraine_le`). Un modèle entraîné avant le 26 décembre 2026 n'a pas cette ligne :
+il faut l'y ajouter, sinon la comparaison ne se fait pas et le journal le dit. La collecte du vendredi la lance déjà : son résultat est dans
+Grafana. À la main :
 
 ```bash
-uv run --env-file .env python -m bloc2_modele.comparer_aux_reponses 2026-12-09
+uv run --env-file .env python -m bloc2_modele.comparer_aux_reponses
 ```
 
-Il faut la lancer avant de refaire le modèle : le nouveau aura appris ces
+On la regarde avant de refaire le modèle : le nouveau aura appris ces
 réponses. Le premier résultat est dans
 `docs/executions/2026-12-25-comparaison-aux-reponses.md`.
 
@@ -121,6 +120,10 @@ S'il est accepté, on le met en service :
 ```bash
 docker compose restart api-modele
 ```
+
+On relance enfin la comparaison : elle repart de zéro avec le nouveau modèle, et
+l'alerte de l'ancien s'éteint. Elle peut sonner à nouveau dès que 100 réponses
+sont arrivées.
 
 ### Le contrôle des données (étape 4)
 

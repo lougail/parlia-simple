@@ -88,7 +88,7 @@ le problème, c'est le silence.
    `/metrics` répond quand même.
 4. **Prometheus sonne.** La règle `MinistereSansPerimetre` passe à
    « firing » quand la mesure dépasse 0 pendant 1 minute. Grafana gagne un
-   panneau « ministères sans périmètre (0 attendu) ».
+   panneau « Ministères sans périmètre ».
 5. **On vérifie.** Les 8 tests passent. Rejouée, la reproduction écrit
    l'avertissement. Dans un Prometheus jetable, l'alerte est passée à
    « firing » ; la capture de son API est dans

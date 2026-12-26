@@ -10,18 +10,19 @@ Lancement :  uv run --env-file .env uvicorn bloc2_modele.api_modele:app --port 8
 Documentation interactive : http://localhost:8001/docs
 
 La route /predire demande un jeton JWT (voir commun/securite.py).
-Deux mesures sur le modèle s'ajoutent à /metrics, pour Prometheus (bloc 3).
+Cinq mesures sur le modèle s'ajoutent à /metrics, pour Prometheus (bloc 3).
 Le journal dit si le modèle est chargé, et chaque prédiction faite : le
 périmètre et son score, jamais le titre ni le texte de la question.
 """
 
+import json
 import logging
 import os
 from pathlib import Path
 
 import joblib
 from fastapi import Depends, FastAPI, HTTPException
-from prometheus_client import Counter, Histogram
+from prometheus_client import Counter, Gauge, Histogram
 from prometheus_fastapi_instrumentator import Instrumentator
 from pydantic import BaseModel, Field
 from sklearn.pipeline import Pipeline
@@ -34,6 +35,8 @@ configurer_le_journal()
 log = logging.getLogger("api_modele")
 
 CHEMIN_MODELE = Path(os.environ.get("CHEMIN_MODELE", "modele/modele.joblib"))
+# Écrit chaque vendredi par comparer_aux_reponses.py, à côté du modèle.
+CHEMIN_COMPARAISON = CHEMIN_MODELE.parent / "comparaison.json"
 NOMBRE_DE_MOTS = 3  # au plus, pour chaque ministère proposé
 # En dessous, un mot ne pèse presque rien, et il n'est pas rendu. Sur une question
 # d'essai, « dans » pesait 0,01 quand « classes » pesait 1,00.
@@ -52,7 +55,7 @@ if modele is None:
 else:
     log.info("Modèle chargé : %s, %s périmètres", CHEMIN_MODELE, len(modele.classes_))
 
-# Les deux mesures du modèle, lues par Prometheus.
+# Les mesures du modèle, lues par Prometheus. D'abord, ce qu'il répond.
 PREDICTIONS = Counter(
     "parlia_predictions_total",
     "Nombre de prédictions, par périmètre proposé en premier",
@@ -63,6 +66,52 @@ CONFIANCE = Histogram(
     "Score du premier périmètre proposé",
     buckets=[0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.8, 1.0],
 )
+
+
+def lire_la_comparaison(nom: str) -> float:
+    """Lit un nombre de comparaison.json.
+
+    Prometheus appelle cette fonction à chaque lecture de /metrics : après la
+    comparaison du vendredi, le nouveau résultat est publié sans redémarrer l'API.
+    Sans fichier lisible, la mesure vaut NaN, « inconnue », et aucune alerte ne sonne.
+    """
+    try:
+        return float(json.loads(CHEMIN_COMPARAISON.read_text(encoding="utf-8"))[nom])
+    except (OSError, ValueError, KeyError):
+        return float("nan")
+
+
+# Ensuite, s'il a raison : ses propositions face aux vraies réponses du Sénat.
+# L'alerte ModeleSeTrompe divise la seconde mesure par la première.
+REPONSES_COMPAREES = Gauge(
+    "parlia_reponses_comparees",
+    "Réponses du Sénat arrivées depuis l'entraînement du modèle, et comparées à ses propositions",
+)
+REPONSES_COMPAREES.set_function(lambda: lire_la_comparaison("questions"))
+REPONSES_DANS_LES_TROIS = Gauge(
+    "parlia_reponses_dans_les_trois",
+    "Parmi elles, celles où le ministère qui a répondu est dans les trois propositions",
+)
+REPONSES_DANS_LES_TROIS.set_function(lambda: lire_la_comparaison("dans_les_trois"))
+
+
+def dater_la_comparaison() -> float:
+    """Le moment où comparaison.json a été écrit, en secondes. NaN s'il n'existe pas.
+
+    Le fichier est refait chaque vendredi : une date ancienne veut dire que la collecte
+    ou la comparaison n'a pas marché.
+    """
+    try:
+        return CHEMIN_COMPARAISON.stat().st_mtime
+    except OSError:
+        return float("nan")
+
+
+DATE_DE_COMPARAISON = Gauge(
+    "parlia_comparaison_date_seconds",
+    "Date de la dernière comparaison aux réponses du Sénat (secondes depuis 1970)",
+)
+DATE_DE_COMPARAISON.set_function(dater_la_comparaison)
 
 app = FastAPI(
     title="ParlIA · API du modèle",

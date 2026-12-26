@@ -360,8 +360,8 @@ la formule qui la contient.
 
 | Quoi | Quand | Commande |
 |---|---|---|
-| Les trois sources : la base complète du Sénat, puis l'API et le fichier CSV. Ensuite, le tri de l'historique et les vecteurs des nouvelles réponses | Chaque vendredi à 7 h 30, automatiquement (`planification/collecte.plist`), et avant une démonstration | `./planification/collecte.sh` |
-| Le vrai modèle | Une fois par mois, et quand une alerte de la surveillance sonne | D'abord la comparaison aux réponses, puis les trois étapes de `docs/chaine-du-modele.md`, « Quand refaire le modèle complet », et `docker compose restart api-modele` |
+| Les trois sources : la base complète du Sénat, puis l'API et le fichier CSV. Ensuite, le tri de l'historique, la comparaison du modèle aux réponses et les vecteurs des nouvelles réponses | Chaque vendredi à 7 h 30, automatiquement (`planification/collecte.plist`), et avant une démonstration | `./planification/collecte.sh` |
+| Le vrai modèle | Une fois par mois, et quand une alerte de la surveillance sonne | Lire d'abord la comparaison aux réponses dans Grafana, puis les trois étapes de `docs/chaine-du-modele.md`, « Quand refaire le modèle complet », `docker compose restart api-modele`, et la comparaison relancée |
 
 **Pourquoi le vendredi.** Le Sénat met ses fichiers à jour chaque nuit, mais
 les questions écrites paraissent au Journal officiel le jeudi : une collecte
@@ -379,9 +379,10 @@ une notification. La base garde ce qu'elle
 avait, et la collecte suivante rattrape tout.
 
 **Quand refaire le modèle.** À la main, pour relire ses scores avant de le
-mettre en service. Deux alertes demandent aussi de le refaire
+mettre en service. Trois alertes demandent aussi de le refaire
 (`docs/surveillance.md`) :
 
+- `ModeleSeTrompe` : le bon ministère est moins souvent dans les trois proposés ;
 - `ConfianceDuModeleBasse` : le score moyen du premier choix baisse ;
 - `MinistereSansPerimetre` : une fois le nouveau nom rangé dans
   `perimetres.csv` et la collecte relancée.

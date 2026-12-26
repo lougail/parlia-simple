@@ -23,7 +23,7 @@ les journaux des trois services.
 ## Ce qu'on surveille
 
 Chaque service publie ses mesures sur sa page `/metrics`. Prometheus les lit
-toutes les 15 secondes et vérifie quatre règles (`monitoring/alertes.yml`).
+toutes les 15 secondes et vérifie cinq règles (`monitoring/alertes.yml`).
 Une alerte passe à « firing » quand sa condition reste vraie pendant la durée
 indiquée.
 
@@ -31,32 +31,47 @@ indiquée.
 |---|---|---|---|---|---|
 | `up` | Prometheus lui-même | 1 si le service répond, 0 sinon | `ServiceArrete` (critique) | `== 0` pendant 1 minute | Un service arrêté ne rend plus rien. Une minute laisse passer un redémarrage normal. |
 | `http_requests_total{status="5xx"}` | les trois services | le nombre de réponses en erreur serveur | `ErreursServeur` (haute) | plus de 0 par seconde sur 5 minutes, pendant 2 minutes | Une erreur 5xx veut dire qu'un service ne peut pas répondre (plantage, base, modèle ou service d'IA indisponible). Aucune n'est normale. |
-| `parlia_confiance` (histogramme) | l'API du modèle | le score du premier ministère proposé | `ConfianceDuModeleBasse` (moyenne) | score moyen sur 1 heure `< 0,20` pendant 10 minutes | Mesuré sur le jeu de test : 0,438 avec le texte, 0,306 avec le titre seul. L'application accepte un titre seul, donc le seuil reste en dessous (`docs/executions/2026-12-08-base-senat-et-modele.md`). |
+| `parlia_reponses_dans_les_trois`, `parlia_reponses_comparees` | l'API du modèle | sur les réponses du Sénat arrivées depuis l'entraînement, combien de fois le bon ministère était dans les trois proposés | `ModeleSeTrompe` (haute) | moins de 90 fois sur 100, avec 100 réponses au moins, pendant 1 minute | À l'entraînement, c'est 95 sur 100. Si le modèle reste aussi bon, le hasard seul ne descend sous 90 que quelques fois sur 100 au plus. Avec moins de 100 réponses, quelques erreurs suffiraient. |
+| `parlia_confiance` (histogramme) | l'API du modèle | le score du premier ministère proposé | `ConfianceDuModeleBasse` (moyenne) | score moyen sur 7 jours `< 0,20`, avec 20 questions au moins, pendant 10 minutes | Mesuré sur le jeu de test : 0,438 avec le texte, 0,306 avec le titre seul. L'application accepte un titre seul, donc le seuil reste en dessous (`docs/executions/2026-12-08-base-senat-et-modele.md`). |
 | `parlia_ministeres_sans_perimetre` | l'API de données | le nombre de ministères de la base sans périmètre (`perimetre` vide). Leur nom manquait dans `perimetres.csv` à la dernière collecte | `MinistereSansPerimetre` (moyenne) | `> 0` pendant 1 minute | Un seul ministère sans périmètre suffit à perdre ses questions à l'entraînement. C'est l'incident du remaniement (`docs/incidents/2026-12-remaniement.md`). |
 
-Trois autres mesures servent au tableau de bord, sans alerte :
+Quatre autres mesures servent au tableau de bord, sans alerte :
 
 - `http_request_duration_seconds` : le temps de réponse de chaque route ;
 - `parlia_predictions_total` : le nombre de prédictions, par ministère proposé
   en premier. Si un ministère disparaît des propositions, on le voit ici ;
+- `parlia_comparaison_date_seconds` : la date de la dernière comparaison. Si elle
+  a plus de 8 jours, la collecte ou la comparaison du vendredi n'a pas marché ;
 - `parlia_choix_total` : ce que les personnes retiennent, le premier ministère
-  proposé, le deuxième ou le troisième, ou aucun des trois. C'est la seule
-  de ces mesures qui dit si l'outil aide vraiment. Elle ne dit pas qui a choisi. Ce
+  proposé, le deuxième ou le troisième, ou aucun des trois. Elle dit si l'outil
+  aide vraiment. Elle ne dit pas qui a choisi. Ce
   choix est un avis : le ministère qui répondra peut être un autre. Le
   tableau montre les sept derniers jours ; pour les douze derniers mois, la
   requête est dans `docs/requetes-sql.md`.
 
-**Le modèle a-t-il raison ?** Aucune de ces mesures ne le dit : le ministère qui
-répond n'est connu que plus tard. Une fois par mois, avant de refaire le modèle,
-`bloc2_modele/comparer_aux_reponses.py` compare ses propositions aux réponses
-arrivées depuis son entraînement. La commande est dans
-`docs/chaine-du-modele.md`, « Quand refaire le modèle complet ».
+**Le modèle a-t-il raison ?** On ne le sait pas au moment de la question : le
+ministère qui répond n'est connu que plus tard. Chaque vendredi, après la
+collecte, `bloc2_modele/comparer_aux_reponses.py` reprend les questions qui ont
+reçu leur réponse depuis l'entraînement. Il demande au modèle ses trois
+propositions, et compte combien de fois le bon ministère y est. Il écrit le
+résultat dans `modele/comparaison.json`, et l'API du modèle le publie.
+
+C'est la mesure principale : elle ne dépend pas du nombre de personnes qui
+utilisent l'application, car le Sénat publie des réponses toute l'année. La
+confiance reste un second signe : elle dit que le modèle hésite, pas qu'il se
+trompe. Elle porte sur 7 jours et 20 questions au moins, car une seule question
+difficile suffisait avant à faire sonner l'alerte.
+
+**Quand une des deux alertes sonne**, on refait le modèle à la main, après avoir
+lu le résultat : `docs/chaine-du-modele.md`, « Quand refaire le modèle complet ».
+`ModeleSeTrompe` s'éteint dès que la comparaison est relancée.
+`ConfianceDuModeleBasse` peut durer encore, au plus 7 jours : les anciennes
+questions comptent dans sa moyenne.
 
 **D'où viennent les mesures.** `http_requests_total` et
 `http_request_duration_seconds` viennent de la bibliothèque
 `prometheus-fastapi-instrumentator`, avec une ligne par service.
-`parlia_confiance`, `parlia_predictions_total`, `parlia_choix_total` et
-`parlia_ministeres_sans_perimetre` sont écrites dans le code
+Toutes celles qui commencent par `parlia_` sont écrites dans le code
 (`bloc2_modele/api_modele.py`, `bloc3_application/app.py`,
 `bloc1_donnees/api_donnees.py`).
 
@@ -66,7 +81,8 @@ ne répond pas, elle vaut NaN (« inconnue »), et `/metrics` répond quand mêm
 La connexion abandonne en effet après 3 secondes (`commun/base_de_donnees.py`),
 avant que Prometheus ne renonce (10 secondes). L'alerte `ServiceArrete` ne
 sonne donc pas à tort pour l'API de données, et son journal dit que la base
-est injoignable.
+est injoignable. De même, sans fichier de comparaison, les mesures de
+`ModeleSeTrompe` valent NaN, et l'alerte ne sonne pas.
 
 ## Pourquoi Prometheus et Grafana
 
@@ -99,10 +115,10 @@ Les ports ne sont ouverts qu'à cet ordinateur (`127.0.0.1`).
 | Fichier | Ce qu'il règle |
 |---|---|
 | `monitoring/prometheus.yml` | lire `/metrics` toutes les 15 secondes sur `api-donnees:8000`, `api-modele:8001` et `application:8002` ; charger les règles |
-| `monitoring/alertes.yml` | les quatre règles d'alerte, chacune avec son seuil commenté |
+| `monitoring/alertes.yml` | les cinq règles d'alerte, chacune avec son seuil commenté |
 | `monitoring/grafana/sources.yml` | Prometheus comme source de données de Grafana |
 | `monitoring/grafana/tableaux.yml` | charger les tableaux du dossier `/var/lib/grafana/tableaux` au démarrage |
-| `monitoring/grafana/parlia.json` | le tableau « ParlIA · surveillance », huit panneaux |
+| `monitoring/grafana/parlia.json` | le tableau « ParlIA · surveillance », onze panneaux rangés en quatre questions |
 
 Pour changer un seuil : modifier `alertes.yml`, puis `docker compose restart prometheus`.
 
@@ -115,14 +131,26 @@ Pour changer un seuil : modifier `alertes.yml`, puis `docker compose restart pro
 - **Les mêmes réponses, en texte**, par l'API de Prometheus :
   `curl -s localhost:9090/api/v1/alerts`.
 - **Voir les courbes** : Grafana, dossier « ParlIA », tableau « ParlIA ·
-  surveillance ». Il montre les services en marche, les requêtes par seconde,
-  le temps de réponse, les erreurs 5xx, le score moyen du modèle, les
-  prédictions par ministère, les ministères sans périmètre et le ministère que
-  les personnes retiennent.
+  surveillance ». Il se lit de haut en bas, comme quatre questions :
+
+  | Question | Ce qu'on regarde |
+  |---|---|
+  | 1. Est-ce que tout marche ? | les alertes qui sonnent (0 attendu), les trois services, les erreurs, le temps de réponse et les requêtes |
+  | 2. Est-ce que le modèle a raison ? | ses propositions face aux vraies réponses du Sénat, et son score moyen |
+  | 3. Est-ce que l'outil sert ? | le ministère que les personnes retiennent, et les ministères proposés en premier |
+  | 4. Est-ce que les données sont à jour ? | l'âge de la dernière comparaison du vendredi, et les ministères sans périmètre |
+
+  Le vert veut dire que tout va bien, le rouge qu'il faut regarder, le bleu est
+  un simple nombre. Le « i » à côté de chaque titre explique le panneau et son
+  seuil.
 
 Essai du 8 décembre 2026 : l'alerte `MinistereSansPerimetre` a été
 déclenchée dans un Prometheus jetable. La capture est dans
 `docs/executions/2026-12-08-incident-remaniement.md`.
+
+Essai du 26 décembre 2026 : l'alerte `ModeleSeTrompe` s'est déclenchée en un peu
+plus d'une minute avec un mauvais modèle, puis s'est éteinte avec le bon
+(`docs/executions/2026-12-26-surveillance-du-modele.md`).
 
 Essai du 23 décembre 2026 : l'alerte `ErreursServeur` s'est déclenchée après
 deux minutes d'erreurs, l'API du modèle arrêtée. La sortie est dans
@@ -177,6 +205,8 @@ Lancé à la main avec `uvicorn`, le journal s'affiche dans le terminal.
 
 - Les alertes s'affichent dans Prometheus, sans envoi de message. Il faudrait
   Alertmanager et une adresse où écrire, ce qui sort du projet.
+- `docker compose down` efface les mesures gardées par Prometheus : les moyennes
+  sur 7 jours repartent alors de zéro.
 - Les journaux restent dans Docker, sans outil pour les chercher sur plusieurs
   jours.
 

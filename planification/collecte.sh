@@ -8,7 +8,8 @@
 # 2. Lire la base complète du Sénat : les questions écrites, leur texte, les réponses.
 # 3. Lire le fichier CSV, trouvé par l'API : les questions orales et l'adresse des pages.
 # 4. Effacer l'historique de l'application qui a plus de 12 mois (docs/rgpd.md).
-# 5. Calculer le vecteur des nouvelles réponses, chez Mistral (docs/service-ia.md).
+# 5. Comparer les propositions du modèle aux réponses arrivées (docs/surveillance.md).
+# 6. Calculer le vecteur des nouvelles réponses, chez Mistral (docs/service-ia.md).
 #    En dernier : si Mistral ne répond pas, les données du Sénat sont déjà rangées.
 #
 # « && » veut dire : l'étape suivante ne part que si la précédente a réussi.
@@ -21,6 +22,7 @@ if docker compose up -d --wait db \
     && caffeinate -i uv run --env-file .env python -m bloc1_donnees.mettre_a_jour_base_senat \
     && uv run --env-file .env python -m bloc1_donnees.collecte \
     && uv run --env-file .env python -m bloc3_application.tri_des_donnees \
+    && uv run --env-file .env python -m bloc2_modele.comparer_aux_reponses \
     && uv run --env-file .env python -m bloc2_service_ia.calculer_les_embeddings
 then
     echo "=== Collecte réussie"

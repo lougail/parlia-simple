@@ -1,6 +1,7 @@
 """Tests de la comparaison du modèle avec les réponses arrivées après son entraînement."""
 
 import datetime
+import json
 import logging
 
 import joblib
@@ -8,8 +9,6 @@ import pandas as pd
 import pytest
 
 from bloc2_modele import comparer_aux_reponses, entrainer
-
-JOUR = "2026-12-09"
 
 
 class FauxModele:
@@ -50,6 +49,7 @@ def dossier_du_modele(tmp_path, petits_exemples, monkeypatch):
         petits_exemples["document"], petits_exemples["perimetre"]
     )
     joblib.dump(modele, tmp_path / "modele.joblib")
+    (tmp_path / "scores.json").write_text('{"entraine_le": "2026-12-09"}', encoding="utf-8")
     monkeypatch.setattr(comparer_aux_reponses, "DOSSIER_MODELE", tmp_path)
     return tmp_path
 
@@ -76,6 +76,10 @@ def test_lire_les_reponses_laisse_passer_une_semaine(monkeypatch):
     assert questions.loc[0, "repondant"] == "Transports"
 
 
+def lire_le_resultat(dossier):
+    return json.loads((dossier / "comparaison.json").read_text(encoding="utf-8"))
+
+
 def test_main_ecrit_le_total_puis_les_questions_readressees(monkeypatch, caplog, dossier_du_modele):
     prete_la_base(
         monkeypatch,
@@ -86,7 +90,7 @@ def test_main_ecrit_le_total_puis_les_questions_readressees(monkeypatch, caplog,
         ],
     )
     with caplog.at_level(logging.INFO):
-        comparer_aux_reponses.main([JOUR])
+        comparer_aux_reponses.main()
     # Le petit modèle répond Transports en premier ; Culture est plus bas dans ses trois.
     assert (
         "Questions : 3 ; bon ministère en premier 2 (67 %), dans les trois 3 (100 %)" in caplog.text
@@ -95,6 +99,18 @@ def test_main_ecrit_le_total_puis_les_questions_readressees(monkeypatch, caplog,
         "Dont réadressées : 1 ; bon ministère en premier 1 (100 %), dans les trois 1 (100 %)"
         in caplog.text
     )
+    # Le fichier que l'API du modèle publie.
+    assert lire_le_resultat(dossier_du_modele) == {
+        "questions": 3,
+        "premier": 2,
+        "dans_les_trois": 3,
+    }
+
+
+def test_main_lit_le_jour_d_entrainement_dans_les_scores(monkeypatch, dossier_du_modele):
+    connexion = prete_la_base(monkeypatch, [])
+    comparer_aux_reponses.main()
+    assert connexion.parametres == (datetime.date(2026, 12, 16),)
 
 
 def test_main_sans_question_readressee_n_ecrit_que_le_total(monkeypatch, caplog, dossier_du_modele):
@@ -102,28 +118,32 @@ def test_main_sans_question_readressee_n_ecrit_que_le_total(monkeypatch, caplog,
         monkeypatch, [("fermeture de la ligne de train", None, "Transports", "Transports")]
     )
     with caplog.at_level(logging.INFO):
-        comparer_aux_reponses.main([JOUR])
+        comparer_aux_reponses.main()
     assert "Questions : 1" in caplog.text
     assert "réadressées" not in caplog.text
 
 
-def test_main_sans_reponse_nouvelle_le_dit(monkeypatch, caplog, dossier_du_modele):
+def test_main_sans_reponse_nouvelle_efface_l_ancien_resultat(
+    monkeypatch, caplog, dossier_du_modele
+):
+    (dossier_du_modele / "comparaison.json").write_text('{"questions": 157}', encoding="utf-8")
     prete_la_base(monkeypatch, [])
     with caplog.at_level(logging.INFO):
-        comparer_aux_reponses.main([JOUR])
+        comparer_aux_reponses.main()
     assert "rien à comparer" in caplog.text
+    assert lire_le_resultat(dossier_du_modele)["questions"] == 0
 
 
-def test_main_sans_modele_s_arrete(monkeypatch, caplog, tmp_path):
-    monkeypatch.setattr(comparer_aux_reponses, "DOSSIER_MODELE", tmp_path)
-    with pytest.raises(SystemExit) as arret:
-        comparer_aux_reponses.main([JOUR])
-    assert arret.value.code == 1
-    assert "lancez d'abord l'entraînement" in caplog.text
+@pytest.mark.parametrize("absent", ["modele.joblib", "scores.json"])
+def test_main_sans_modele_ou_sans_scores_previent(caplog, dossier_du_modele, absent):
+    (dossier_du_modele / absent).unlink()
+    comparer_aux_reponses.main()  # ne s'arrête pas en erreur : la collecte continue
+    assert "Pas de comparaison" in caplog.text
+    assert not (dossier_du_modele / "comparaison.json").exists()
 
 
-@pytest.mark.parametrize("arguments", [[], ["hier"], ["09/12/2026"]])
-def test_main_refuse_une_date_absente_ou_illisible(arguments):
-    with pytest.raises(SystemExit) as arret:
-        comparer_aux_reponses.main(arguments)
-    assert arret.value.code == 2
+def test_main_sans_date_d_entrainement_previent(caplog, dossier_du_modele):
+    (dossier_du_modele / "scores.json").write_text('{"exactitude": 0.7}', encoding="utf-8")
+    comparer_aux_reponses.main()
+    assert "entraine_le" in caplog.text
+    assert not (dossier_du_modele / "comparaison.json").exists()

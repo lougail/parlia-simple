@@ -280,7 +280,7 @@ les plus probables, avec les mots de la question qui ont compté pour chacun.
 | `GET /sante` | non | aucun | 200 `{"statut": "ok", "modele_charge": true}` ; `false` si le modèle n'est pas encore entraîné |
 | `POST /token` | non | formulaire `username`, `password` | comme l'API de données |
 | `POST /predire` | oui | JSON : `titre`, de 5 à 500 caractères, obligatoire ; `texte`, 10 000 caractères au plus, facultatif (`null` ou absent : le modèle lit le titre seul) | 200 trois propositions ; 401 ; 422 si le titre ou le texte sort des limites ; 503 si le modèle n'est pas chargé |
-| `GET /metrics` | non | aucun | 200 les mesures, dont `parlia_confiance` et `parlia_predictions_total` |
+| `GET /metrics` | non | aucun | 200 les mesures, dont `parlia_confiance`, `parlia_predictions_total` et `parlia_reponses_comparees` |
 
 **La réponse de `POST /predire`.**
 `{"propositions": [{"perimetre": "...", "score": 0.0, "mots": [{"mot": "...", "poids": 0.0}]}, ...]}`. Elle donne

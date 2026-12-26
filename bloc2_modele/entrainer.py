@@ -19,6 +19,7 @@ enregistré : l'ancien reste en place, et le script s'arrête avec le code 1.
 import json
 import logging
 import sys
+from datetime import date
 from pathlib import Path
 
 import joblib
@@ -139,6 +140,8 @@ def main() -> None:
     if moins_bon_que_l_ancien(scores, DOSSIER_MODELE / "scores.json"):
         log.error("Modèle refusé, moins bon que celui en place, qui reste : %s", scores)
         sys.exit(1)
+    # Le jour de l'entraînement suit le modèle : comparer_aux_reponses.py en a besoin.
+    scores["entraine_le"] = date.today().isoformat()
     DOSSIER_MODELE.mkdir(exist_ok=True)
     joblib.dump(modele, DOSSIER_MODELE / "modele.joblib")
     (DOSSIER_MODELE / "scores.json").write_text(json.dumps(scores, indent=2), encoding="utf-8")

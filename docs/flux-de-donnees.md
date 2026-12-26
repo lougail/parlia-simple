@@ -52,7 +52,7 @@ flowchart TB
 
     subgraph bloc2["Bloc 2 · Le modèle"]
         entrainer["entrainer.py"]
-        fichier_modele["modele.joblib<br>scores.json"]
+        fichier_modele["modele.joblib<br>scores.json<br>comparaison.json"]
         api_modele["API du modèle"]
         prototype["Prototype Streamlit"]
     end
@@ -132,10 +132,10 @@ questions. De l'autre, celles de l'application.
    modèle, sur GitHub, refait les étapes 1, 2, 4, 5 et 6. Elle garde ces deux
    fichiers 30 jours (`docs/chaine-du-modele.md`).
 7. **Les fichiers vers l'API du modèle.** L'API charge le modèle une fois, au
-   démarrage. Le dossier lui est prêté en lecture seule. Une fois par mois,
+   démarrage. Le dossier lui est prêté en lecture seule. Chaque vendredi,
    `comparer_aux_reponses.py` lit aussi ce modèle et la base, pour comparer ses
    propositions aux réponses arrivées depuis. Il n'écrit que des nombres, dans
-   le journal.
+   le journal et dans `modele/comparaison.json`, que l'API publie.
 8. **La base vers l'API de données.** L'API lit les questions avec des
    requêtes SQL écrites à la main (`docs/requetes-sql.md`).
 9. **L'API de données vers un programme client.** Le client présente un
@@ -170,12 +170,13 @@ questions. De l'autre, celles de l'application.
     l'équipe, envoie un titre et un texte de la même façon.
 15. **Les trois services vers Prometheus.** Toutes les 15 secondes,
     Prometheus lit la page `/metrics` de chaque service. Il y trouve le nombre
-    d'appels, les erreurs, le temps de réponse, le score du modèle, les
-    choix des personnes et les ministères sans périmètre. Aucune donnée personnelle n'y passe
+    d'appels, les erreurs, le temps de réponse, le score du modèle, sa
+    comparaison aux vraies réponses, les choix des personnes et les ministères
+    sans périmètre. Aucune donnée personnelle n'y passe
     (`docs/surveillance.md`).
 16. **Prometheus vers Grafana.** Grafana demande les séries à Prometheus, en
     PromQL. Il les affiche dans le tableau de bord « ParlIA · surveillance ».
-    Prometheus vérifie aussi les quatre alertes.
+    Prometheus vérifie aussi les cinq alertes.
 17. **La base vers l'application, pour répondre à une question.** L'application
     lit le vecteur de chaque question qui a une réponse, dans
     `embedding_question`. Puis elle lit les cinq questions les plus proches au
