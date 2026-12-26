@@ -316,9 +316,9 @@ La première ligne fait un premier passage court, sur cent questions. La
 seconde calcule tout le reste. Elle envoie les questions par lots de seize,
 et range chaque lot aussitôt : si elle s'arrête en route, la relancer reprend
 là où elle s'était arrêtée. Après une nouvelle collecte, elle ne calcule que
-les questions nouvellement répondues. Il faut donc la relancer après chaque
-collecte : rien ne le fait tout seul, et une réponse sans vecteur n'est jamais
-proposée comme source. Le coût est faible, environ un demi-centime de dollar
+les questions nouvellement répondues. La collecte du vendredi la lance donc en
+dernier (`planification/collecte.sh`), car une réponse sans vecteur n'est
+jamais proposée comme source. Le coût est faible, environ un demi-centime de dollar
 pour cent questions. Une question déjà calculée dont le texte
 changerait garde son ancien vecteur : pour la recalculer, il faut effacer sa
 ligne d'`embedding_question` et relancer.
@@ -423,8 +423,8 @@ résumé chiffré va dans `mesure-<date>.md`, à recopier dans `docs/executions/
 ## Le monitorage
 
 **Pourquoi pas de mesure Prometheus à part.** La plupart des appels viennent
-de commandes lancées à la main : un compteur n'aurait rien à lire entre deux
-passages. La page « Interroger les réponses », elle, tourne dans
+de commandes lancées à la main ou par la collecte du vendredi : un compteur
+n'aurait rien à lire entre deux passages. La page « Interroger les réponses », elle, tourne dans
 l'application, que Prometheus surveille déjà : une panne de Mistral y donne
 un code 503, que compte l'alerte `ErreursServeur` (`docs/surveillance.md`). Le
 suivi des appels tient en trois niveaux.

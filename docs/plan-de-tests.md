@@ -5,10 +5,9 @@ ce qu'il vise, ce qu'il couvre et comment il s'y prend. Elle dit ensuite
 comment installer l'environnement de test, lancer les tests, calculer la
 couverture, et lire le résultat d'un passage.
 
-Le dernier passage complet date du 23 décembre 2026 : 598 tests réussis,
-aucun échec, 98 % du code couvert
-(`docs/executions/2026-12-23-pannes-visibles.md`, partie 4). Sans
-base, 557 tests réussissent et les 41 tests d'intégration sont écartés.
+Le dernier passage complet date du 25 décembre 2026 : 615 tests réussis,
+aucun échec, 98 % du code couvert (`docs/executions/2026-12-25-tests.md`).
+Sans base, 574 tests réussissent et les 41 tests d'intégration sont écartés.
 
 ## Les mots utilisés dans cette page
 
@@ -70,10 +69,10 @@ si `DATABASE_URL` est donnée. Sans elle, pytest les saute.
 | `tests/test_preparer_texte.py` | La préparation du texte | Le retrait de la formule d'ouverture | Unitaire | 19 |
 | `tests/test_remaniement.py` | L'incident du remaniement | Un ministère inconnu signalé, la mesure pour Prometheus, l'alerte | Simulé | 8 |
 | `tests/test_embeddings.py` | Les vecteurs du service d'IA | La demande de vecteurs à Mistral, ses erreurs, et la commande qui calcule les vecteurs manquants par lots | Simulé : `requests.post` et la base sont remplacés, la clé est une valeur d'essai | 25 |
-| `tests/test_repondre.py` | La commande `repondre` | La recherche des questions proches, le seuil, la réponse « je ne sais pas », le message envoyé, les sources citées et l'adresse de leur page, les erreurs | Simulé : la recherche en base et `requests.post` sont remplacés | 45 |
+| `tests/test_repondre.py` | La commande `repondre` | La recherche des questions proches, le seuil, la réponse « je ne sais pas », le message envoyé, les sources citées et l'adresse de leur page, les erreurs | Simulé : la recherche en base et `requests.post` sont remplacés | 47 |
 | `tests/test_reponses.py` | La page « Interroger les réponses » | Non connecté en GET et en POST (303), les deux rôles, la page vide et ses exemples, la réponse et ses sources (avec et sans dates), le lien de chaque source (adresse connue de la base, déduite de la référence, ou impossible à déduire), « je ne sais pas », les longueurs refusées (400), le service d'IA en panne, sans clé ou sans vecteurs (503), la base en panne, la limite de 20 questions par heure et par compte (429), le HTML échappé, le journal sans la question ni la réponse | Simulé : la base et `repondre()` sont remplacées, avec une fausse horloge | 39 |
 | `tests/test_repondre_base.py` | Les vecteurs et la recherche sur une vraie base | Un vecteur rangé une seule fois par question, recalculé quand le modèle change, la recherche de la question de même sens, un vecteur abîmé ignoré | Intégration : les vecteurs sont inventés, la base est vraie | 5 |
-| `tests/test_planification.py` | La collecte du vendredi | L'ordre des étapes, l'arrêt et la notification en cas d'échec, le jour et l'heure | Simulé : docker, uv et les commandes du Mac sont remplacés | 4 |
+| `tests/test_planification.py` | La collecte du vendredi | L'ordre des étapes, l'arrêt et la notification en cas d'échec, le jour et l'heure | Simulé : docker, uv et les commandes du Mac sont remplacés | 5 |
 | `tests/test_securite.py` | Les jetons JWT | Création, lecture, refus (expiré, abîmé, autre secret, autre audience, champ manquant), `/token` et son blocage après cinq échecs | Unitaire et simulé | 23 |
 | `tests/test_service_ia.py` | Le service d'IA : sa configuration et son client | Les réglages, le message envoyé, la réponse lue, les erreurs du service | Simulé : `requests.post` est remplacé, la clé est une valeur d'essai | 57 |
 | `tests/test_service_ia_acces.py` | La vérification de l'accès au service d'IA | La clé, la liste des modèles, les refus | Simulé : `requests.get` est remplacé | 16 |
@@ -400,10 +399,10 @@ base, après ruff, bandit et pip-audit (`docs/ci-cd.md`).
 
 ## Lire un passage
 
-Le dernier passage date du 23 décembre 2026
-(`docs/executions/2026-12-23-pannes-visibles.md`, partie 4) : 598 tests
-réussis, et 98 % de couverture, soit 29 lignes non couvertes sur 1 660. Sans
-base, 557 réussissent et les 41 tests d'intégration sont écartés.
+Le dernier passage date du 25 décembre 2026
+(`docs/executions/2026-12-25-tests.md`) : 615 tests réussis, et 98 % de
+couverture, soit 26 lignes non couvertes sur 1 677. Sans base, 574
+réussissent et les 41 tests d'intégration sont écartés.
 
 La lecture ci-dessous porte sur un passage plus ancien, celui du 8 décembre
 2026, avec une base jetable (`docs/executions/2026-12-08-tests.md`) :

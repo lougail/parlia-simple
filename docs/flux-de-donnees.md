@@ -30,8 +30,9 @@ quel moyen.
 
 Ce diagramme suit une question, de sa source à l'écran. Du service d'IA du
 marché, il montre ce que fait la page « Interroger les réponses ». Il ne montre
-pas les commandes lancées à part : la proposition d'un périmètre, avec sa table
-`proposition_service_ia`, et le calcul des vecteurs. Elles sont décrites dans
+pas deux autres échanges avec Mistral : la proposition d'un périmètre, lancée à
+la main, avec sa table `proposition_service_ia`, et le calcul des vecteurs, à la
+fin de la collecte du vendredi. Ils sont décrits dans
 `docs/service-ia.md` et aux traitements 7 et 7 ter de `docs/rgpd.md`.
 
 ```mermaid

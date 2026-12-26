@@ -243,9 +243,9 @@ uv run --env-file .env python -m bloc2_service_ia.calculer_les_embeddings
 uv run --env-file .env python -m bloc2_service_ia.repondre "Que fait l'État contre le frelon asiatique ?"
 ```
 
-Après chaque nouvelle collecte, la première commande se relance : elle ne
-calcule que les questions qui n'ont pas encore de vecteur. Rien ne le fait
-tout seul. Sans cela, `repondre` ne voit pas les réponses arrivées depuis.
+La collecte du vendredi relance la première commande en dernier : elle ne
+calcule que les questions qui n'ont pas encore de vecteur. Sans cela,
+`repondre` ne verrait pas les réponses arrivées depuis.
 
 La même réponse s'obtient dans l'application, sur la page « Interroger les
 réponses ».
@@ -348,8 +348,9 @@ COOKIE_SECURISE=0
 MISTRAL_API_KEY=
 ```
 
-`MISTRAL_API_KEY` peut rester vide : seuls la page « Interroger les réponses »
-et les commandes de `bloc2_service_ia/` en ont besoin. Pour créer la clé :
+`MISTRAL_API_KEY` peut rester vide : seuls la page « Interroger les réponses »,
+les commandes de `bloc2_service_ia/` et la dernière étape de la collecte en ont
+besoin. Sans clé, la collecte range les données, puis signale un échec. Pour créer la clé :
 `docs/service-ia.md`. Après l'avoir ajoutée, relancer l'application avec
 `docker compose up -d application`.
 
@@ -482,9 +483,13 @@ la base si besoin, puis lit les trois sources :
 2. l'API de data.gouv.fr, qui donne l'adresse du fichier CSV ;
 3. le fichier CSV : les questions orales, et l'adresse des pages du Sénat.
 
-Une question déjà en base est complétée, une nouvelle est ajoutée. Pour finir,
-le script efface l'historique de l'application qui a plus de 12 mois
-(`docs/rgpd.md`, procédure 1).
+Une question déjà en base est complétée, une nouvelle est ajoutée. Le script
+efface ensuite l'historique de l'application qui a plus de 12 mois
+(`docs/rgpd.md`, procédure 1). Pour finir, il calcule chez Mistral le vecteur
+des nouvelles réponses, pour que la page « Interroger les réponses » les
+trouve. Ce service est payant : moins d'un centime de dollar par semaine, mais
+environ 1,40 $ et une demi-heure la première fois, quand aucun vecteur n'est
+calculé.
 
 **L'installer**, une seule fois, depuis la racine du dépôt. La première
 commande crée le dossier du journal. La deuxième copie la programmation, avec
@@ -516,14 +521,10 @@ launchctl bootout gui/$(id -u)/parlia.collecte
 rm ~/Library/LaunchAgents/parlia.collecte.plist
 ```
 
-Deux gestes restent à la main après une collecte :
-
-- **le vrai modèle**, une fois par mois ou quand une alerte sonne : les trois
-  étapes de la partie « Entraîner le modèle », plus haut. On relit ses scores,
-  puis on le met en service avec `docker compose restart api-modele` ;
-- **les vecteurs des nouvelles réponses**
-  (`bloc2_service_ia.calculer_les_embeddings`) : cette commande appelle un
-  service payant.
+Un seul geste reste à la main : refaire **le vrai modèle**, une fois par mois
+ou quand une alerte sonne. Ce sont les trois étapes de la partie « Entraîner
+le modèle », plus haut. On relit ses scores, puis on le met en service avec
+`docker compose restart api-modele`.
 
 La chaîne GitHub du modèle est programmée chaque lundi, sur le fichier CSV
 seul, dans une base jetable (voir « La chaîne du modèle », plus bas). Elle

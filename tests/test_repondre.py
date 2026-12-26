@@ -183,6 +183,17 @@ def test_chercher_sous_le_seuil_ne_trouve_rien(monkeypatch):
     assert repondre.chercher_les_questions_proches("wifi", seuil=0.5) == []
 
 
+@pytest.mark.parametrize(
+    ("similarite", "gardee"),
+    [(0.797, False), (0.814, True)],  # les deux mesures qui encadrent le seuil
+)
+def test_le_seuil_ecarte_le_hors_sujet_et_garde_le_sujet(monkeypatch, similarite, gardee):
+    base_de_vecteurs(monkeypatch, ["SEQ1"], [vecteur(similarite, (1 - similarite**2) ** 0.5)])
+    simuler(monkeypatch, FausseReponse(200, reponse_de_vecteurs(vecteur(1, 0))))
+    sources = repondre.chercher_les_questions_proches("une question")  # le seuil par défaut
+    assert bool(sources) is gardee
+
+
 def test_chercher_sans_vecteur_en_base_n_appelle_pas_mistral(monkeypatch):
     monkeypatch.setattr(
         repondre, "lire_les_vecteurs", lambda: ([], np.zeros((0, configuration.DIMENSION)))
