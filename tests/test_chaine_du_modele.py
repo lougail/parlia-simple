@@ -10,9 +10,9 @@ from bloc2_modele import entrainer, valider_le_modele, verifier_les_donnees
 
 
 def bonnes_mesures() -> dict:
-    """Des mesures qui passent les quatre contrôles : 22 périmètres de 100 exemples."""
+    """Des mesures qui passent les quatre contrôles : 24 périmètres de 1 400 exemples."""
     return {
-        "exemples_par_perimetre": {f"Périmètre {i}": 100 for i in range(22)},
+        "exemples_par_perimetre": {f"Périmètre {i}": 1400 for i in range(24)},
         "titres_vides": 0,
         "ministeres_sans_perimetre": [],
     }
@@ -24,9 +24,9 @@ def test_des_donnees_valides_ne_donnent_aucun_probleme():
 
 def test_trop_peu_d_exemples():
     mesures = bonnes_mesures()
-    mesures["exemples_par_perimetre"] = {f"Périmètre {i}": 40 for i in range(22)}  # 880
+    mesures["exemples_par_perimetre"] = {f"Périmètre {i}": 100 for i in range(24)}  # 2 400
     problemes = verifier_les_donnees.trouver_les_problemes(mesures)
-    assert problemes == ["880 exemples, il en faut au moins 1000"]
+    assert problemes == ["2400 exemples, il en faut au moins 30000"]
 
 
 def test_une_base_vide():
@@ -51,11 +51,9 @@ def test_un_ministere_sans_perimetre_est_nomme():
 
 def test_trop_peu_de_perimetres_ont_assez_d_exemples():
     mesures = bonnes_mesures()
-    # 19 périmètres de 100 exemples, et 3 qui n'en ont que 5 : 19 < 20.
-    mesures["exemples_par_perimetre"] = {f"Grand {i}": 100 for i in range(19)}
-    mesures["exemples_par_perimetre"].update({f"Petit {i}": 5 for i in range(3)})
+    mesures["exemples_par_perimetre"]["Périmètre 0"] = 5  # les 23 autres en ont 1 400
     problemes = verifier_les_donnees.trouver_les_problemes(mesures)
-    assert problemes == ["19 périmètres ont au moins 10 exemples, il en faut au moins 20"]
+    assert problemes == ["23 périmètres ont au moins 10 exemples, il en faut au moins 24"]
 
 
 def test_main_s_arrete_quand_les_donnees_sont_mauvaises(monkeypatch):
@@ -75,12 +73,12 @@ def test_main_passe_quand_les_donnees_sont_bonnes(monkeypatch, caplog):
 
 
 def test_le_modele_au_seuil_est_accepte():
-    assert valider_le_modele.modele_accepte({"exactitude_top_3": 0.65}, 0.65)
-    assert valider_le_modele.modele_accepte({"exactitude_top_3": 0.94}, 0.65)
+    assert valider_le_modele.modele_accepte({"exactitude_top_3": 0.90}, 0.90)
+    assert valider_le_modele.modele_accepte({"exactitude_top_3": 0.94}, 0.90)
 
 
 def test_le_modele_sous_le_seuil_est_refuse():
-    assert not valider_le_modele.modele_accepte({"exactitude_top_3": 0.649}, 0.65)
+    assert not valider_le_modele.modele_accepte({"exactitude_top_3": 0.899}, 0.90)
 
 
 def test_le_seuil_vient_du_code_par_defaut(monkeypatch):
@@ -116,7 +114,7 @@ def test_le_controle_compte_les_memes_exemples_que_l_entrainement():
 def scores_ecrits(tmp_path, monkeypatch):
     """Écrit un fichier de scores d'essai, et le donne au script à la place du vrai."""
     chemin = tmp_path / "scores.json"
-    chemin.write_text(json.dumps({"exactitude_top_3": 0.74}), encoding="utf-8")
+    chemin.write_text(json.dumps({"exactitude_top_3": 0.946}), encoding="utf-8")
     monkeypatch.setattr(valider_le_modele, "FICHIER_SCORES", chemin)
     return chemin
 

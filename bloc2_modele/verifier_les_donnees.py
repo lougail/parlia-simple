@@ -25,13 +25,12 @@ from commun.journal import configurer_le_journal
 
 log = logging.getLogger("verifier_les_donnees")
 
-# Le fichier CSV d'un an donne environ 2 000 exemples (1 983 le 8 décembre 2026),
-# la base complète du Sénat 32 285 (9 décembre 2026). Sous 1 000, la collecte a mal tourné.
-MINIMUM_EXEMPLES = 1000
-# Avec le fichier CSV d'un an, 22 périmètres sur 24 ont au moins
-# MINIMUM_PAR_PERIMETRE exemples ; avec la base complète, les 24.
-# Sous 20, le modèle ne saurait plus proposer une partie des ministères.
-MINIMUM_PERIMETRES = 20
+# La base complète du Sénat donne 32 442 exemples (26 décembre 2026), et ce nombre
+# augmente chaque semaine. Sous 30 000, une partie de la collecte manque.
+MINIMUM_EXEMPLES = 30_000
+# Les 24 périmètres ont chacun au moins MINIMUM_PAR_PERIMETRE exemples. S'il en
+# manque un, le modèle ne pourrait plus proposer ce ministère.
+MINIMUM_PERIMETRES = 24
 
 # Les exemples du modèle, par périmètre : la même sélection que l'entraînement.
 REQUETE_EXEMPLES_PAR_PERIMETRE = """
