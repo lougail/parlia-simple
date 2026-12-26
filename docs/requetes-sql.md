@@ -387,18 +387,43 @@ Fonction `enregistrer_la_prediction()`, dans `app.py`.
 ```sql
 INSERT INTO prediction (utilisateur_id, titre, perimetre_propose, score)
 SELECT id, %s, %s, %s FROM utilisateur WHERE email = %s
+RETURNING id
 ```
 
 `INSERT … SELECT` fait deux choses dans la même requête : trouver
 l'identifiant de la personne par son email, et ranger la prédiction. Seul le
-titre est gardé, jamais le texte de la question.
+titre est gardé, jamais le texte de la question. `RETURNING id` rend le numéro
+de la ligne : la page s'en sert pour enregistrer le choix.
+
+### Garder le ministère retenu
+
+Fonction `enregistrer_le_choix()`, dans `app.py`.
+
+```sql
+UPDATE prediction SET perimetre_choisi = %s
+WHERE id = %s AND utilisateur_id = %s AND perimetre_choisi IS NULL
+RETURNING perimetre_propose
+```
+
+Le `WHERE` protège deux choses. `utilisateur_id` empêche de répondre à la place
+d'un autre compte. `perimetre_choisi IS NULL` n'accepte qu'un seul choix par
+question. Si rien ne correspond, aucune ligne ne change et la page le dit.
+
+Pour savoir si l'outil aide, on compte les choix gardés :
+
+```sql
+SELECT count(*) FILTER (WHERE perimetre_choisi = perimetre_propose) AS le_premier,
+       count(*) FILTER (WHERE perimetre_choisi = 'Aucun des trois') AS aucun,
+       count(perimetre_choisi) AS tous_les_choix
+FROM prediction
+```
 
 ### L'historique
 
 Fonction `lire_l_historique()`, dans `app.py`.
 
 ```sql
-SELECT p.titre, p.perimetre_propose, p.score, p.cree_le
+SELECT p.titre, p.perimetre_propose, p.score, p.perimetre_choisi, p.cree_le
 FROM prediction AS p
 JOIN utilisateur AS u ON u.id = p.utilisateur_id
 WHERE u.email = %s
@@ -419,6 +444,7 @@ ses dix dernières questions.
 | `embedding_question_pkey` | `embedding_question` | La clé primaire | `ON CONFLICT (reference)` au calcul des vecteurs, et le `LEFT JOIN` qui trouve les questions sans vecteur |
 | `reponse_pkey` | `reponse` | La clé primaire | `ON CONFLICT (reference)` à la collecte, et la jointure avec `question` |
 | `ministere_nom_key` | `ministere` | `UNIQUE` sur `nom` | `ON CONFLICT (nom)` à la collecte |
+| `prediction_pkey` | `prediction` | La clé primaire | Trouver la question dont on garde le choix |
 | `utilisateur_email_key` | `utilisateur` | `UNIQUE` sur `email` | La connexion et l'historique |
 
 ## Accessibilité du document

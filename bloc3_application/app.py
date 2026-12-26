@@ -10,9 +10,10 @@ Après la connexion, le navigateur garde un jeton JWT dans un cookie « session 
 L'application ne contient pas le modèle : elle appelle l'API du modèle (bloc 2).
 
 Deux pages pour toute personne connectée. L'accueil (/) propose trois ministères
-pour une question écrite. « Interroger les réponses » (/reponses) répond à une
-question à partir des réponses publiées des ministres, avec ses sources : elle
-appelle le service d'IA de Mistral (bloc2_service_ia/repondre.py) et ne garde rien.
+pour une question écrite, et garde celui que la personne retient. « Interroger les
+réponses » (/reponses) répond à une question à partir des réponses publiées des
+ministres, avec ses sources : elle appelle le service d'IA de Mistral
+(bloc2_service_ia/repondre.py) et ne garde rien.
 Un compte y pose 20 questions par heure au plus (commun/limite_de_questions.py).
 
 Après cinq mots de passe faux d'affilée pour un même email, depuis une même
@@ -45,10 +46,11 @@ from fastapi import FastAPI, Form, Request, Response
 from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
+from prometheus_client import Counter
 from prometheus_fastapi_instrumentator import Instrumentator
 
 from bloc2_service_ia.client_mistral import ErreurServiceIA, ServiceInutilisable
-from bloc2_service_ia.configuration import LONGUEUR_MAX_DE_LA_QUESTION
+from bloc2_service_ia.configuration import LONGUEUR_MAX_DE_LA_QUESTION, lire_les_perimetres
 from bloc2_service_ia.repondre import AucunVecteur, QuestionVide, Resultat, repondre
 from bloc3_application.comptes import (
     EMPREINTE_FACTICE,
@@ -94,6 +96,20 @@ EXEMPLES_DE_QUESTIONS = (
 )
 # Le même minimum que le titre de l'accueil. Le maximum vient des réglages du service d'IA.
 LONGUEUR_MIN_DE_LA_QUESTION = 5
+
+# Ce que la personne peut retenir : un des 24 périmètres, ou aucun des trois proposés.
+AUCUN_DES_TROIS = "Aucun des trois"
+CHOIX_POSSIBLES = {*lire_les_perimetres(), AUCUN_DES_TROIS}
+
+# La mesure lue par Prometheus : l'outil aide-t-il ? Les trois valeurs partent de zéro,
+# pour s'afficher dans Grafana avant le premier choix.
+CHOIX = Counter(
+    "parlia_choix_total",
+    "Nombre de choix, selon la place du ministère retenu dans les propositions",
+    ["place"],
+)
+for place in ("premier", "deuxième ou troisième", "aucun des trois"):
+    CHOIX.labels(place)
 
 # Pas de page /docs : l'application sert des pages, pas une API.
 app = FastAPI(title="ParlIA · application", docs_url=None, redoc_url=None, openapi_url=None)
@@ -153,16 +169,46 @@ def compte_connecte(request: Request) -> tuple[int, str, str] | None:
     return identifiant, email, role
 
 
-def enregistrer_la_prediction(email: str, titre: str, proposition: dict) -> None:
-    """Garde la première proposition dans l'historique de la personne."""
+def enregistrer_la_prediction(email: str, titre: str, proposition: dict) -> int | None:
+    """Garde la première proposition dans l'historique, et rend son numéro.
+
+    None si le compte vient d'être supprimé : rien n'est alors gardé.
+    """
     with connexion() as conn:
-        conn.execute(
+        ligne = conn.execute(
             """
             INSERT INTO prediction (utilisateur_id, titre, perimetre_propose, score)
             SELECT id, %s, %s, %s FROM utilisateur WHERE email = %s
+            RETURNING id
             """,
             (titre, proposition["perimetre"], proposition["score"], email),
-        )
+        ).fetchone()
+    return ligne[0] if ligne else None
+
+
+def enregistrer_le_choix(identifiant: int, prediction: int, choix: str) -> str | None:
+    """Garde ce que la personne retient, et rend le premier ministère qui était proposé.
+
+    Rend None, sans rien changer, si la question est celle d'un autre compte ou si
+    elle a déjà un choix : un seul choix par question.
+    """
+    with connexion() as conn:
+        ligne = conn.execute(
+            """
+            UPDATE prediction SET perimetre_choisi = %s
+            WHERE id = %s AND utilisateur_id = %s AND perimetre_choisi IS NULL
+            RETURNING perimetre_propose
+            """,
+            (choix, prediction, identifiant),
+        ).fetchone()
+    return ligne[0] if ligne else None
+
+
+def place_du_choix(propose: str, choix: str) -> str:
+    """Dit si la personne a retenu le premier ministère, un des deux autres, ou aucun."""
+    if choix == AUCUN_DES_TROIS:
+        return "aucun des trois"
+    return "premier" if choix == propose else "deuxième ou troisième"
 
 
 def lire_l_historique(email: str) -> list[tuple]:
@@ -170,7 +216,7 @@ def lire_l_historique(email: str) -> list[tuple]:
     with connexion() as conn:
         return conn.execute(
             """
-            SELECT p.titre, p.perimetre_propose, p.score, p.cree_le
+            SELECT p.titre, p.perimetre_propose, p.score, p.perimetre_choisi, p.cree_le
             FROM prediction AS p
             JOIN utilisateur AS u ON u.id = p.utilisateur_id
             WHERE u.email = %s
@@ -353,12 +399,17 @@ def contexte_de_l_accueil(
     texte: str = "",
     propositions: list[dict] | None = None,
     erreur: str | None = None,
+    prediction: int | None = None,
+    message: str | None = None,
 ) -> dict:
     """Ce que la page d'accueil affiche : le formulaire, le résultat et l'historique."""
     return {
         "email": email,
         "administrateur": role == "administrateur",  # le lien « Administration » du menu
         "propositions": propositions,
+        "prediction": prediction,  # le numéro de la question, pour enregistrer le choix
+        "aucun_des_trois": AUCUN_DES_TROIS,
+        "message": message,
         "titre": titre,
         "texte": texte,
         "erreur": erreur,
@@ -368,13 +419,18 @@ def contexte_de_l_accueil(
 
 
 @app.get("/", response_class=HTMLResponse)
-def accueil(request: Request):
-    """La page principale : le formulaire, trois titres à essayer et l'historique."""
+def accueil(request: Request, choix: str | None = None):
+    """La page principale : le formulaire, trois titres à essayer et l'historique.
+
+    Après un choix, l'adresse est /?choix=enregistre : la page le confirme.
+    """
     compte = compte_connecte(request)
     if compte is None:
         return RedirectResponse("/connexion", status_code=303)
     _, email, role = compte
-    return pages.TemplateResponse(request, "accueil.html", contexte_de_l_accueil(email, role))
+    message = "Votre choix est enregistré." if choix == "enregistre" else None
+    contexte = contexte_de_l_accueil(email, role, message=message)
+    return pages.TemplateResponse(request, "accueil.html", contexte)
 
 
 @app.post("/", response_class=HTMLResponse)
@@ -391,7 +447,7 @@ def poser_une_question(request: Request, titre: str = Form(...), texte: str = Fo
 
     # Le navigateur envoie chaque retour à la ligne en deux caractères (\r\n) : on n'en garde qu'un.
     titre, texte = titre.strip(), texte.replace("\r\n", "\n").strip()
-    propositions, erreur, code = None, None, 200
+    propositions, prediction, erreur, code = None, None, None, 200
     if not 5 <= len(titre) <= 500:
         code, erreur = 400, "Le titre doit faire entre 5 et 500 caractères."
     elif len(texte) > 10_000:
@@ -399,13 +455,39 @@ def poser_une_question(request: Request, titre: str = Form(...), texte: str = Fo
     else:
         try:
             propositions = proposer_des_ministeres(titre, texte)
-            enregistrer_la_prediction(email, titre, propositions[0])
+            prediction = enregistrer_la_prediction(email, titre, propositions[0])
         except requests.RequestException as panne:
             # Le message de requests dit l'adresse et le code (par exemple 503), pas la question.
             log.error("Appel à l'API du modèle en erreur : %s", panne)
             code = 503  # l'alerte ErreursServeur compte les 5xx
             erreur = "Le service de proposition est indisponible. Réessayez dans un instant."
-    contexte = contexte_de_l_accueil(email, role, titre, texte, propositions, erreur)
+    contexte = contexte_de_l_accueil(email, role, titre, texte, propositions, erreur, prediction)
+    return pages.TemplateResponse(request, "accueil.html", contexte, status_code=code)
+
+
+@app.post(
+    "/choix",
+    response_class=HTMLResponse,
+    responses={
+        400: {"description": "Ministère hors de la liste"},
+        409: {"description": "Question qui a déjà un choix, ou d'un autre compte"},
+    },
+)
+def retenir_un_ministere(request: Request, prediction: int = Form(...), choix: str = Form(...)):
+    """Garde le ministère que la personne retient, puis revient à l'accueil."""
+    compte = compte_connecte(request)
+    if compte is None:
+        return RedirectResponse("/connexion", status_code=303)
+    identifiant, email, role = compte
+    if choix not in CHOIX_POSSIBLES:
+        code, erreur = 400, "Ce ministère n'est pas dans la liste."
+    else:
+        propose = enregistrer_le_choix(identifiant, prediction, choix)
+        if propose is not None:
+            CHOIX.labels(place_du_choix(propose, choix)).inc()
+            return RedirectResponse("/?choix=enregistre", status_code=303)
+        code, erreur = 409, "Cette question a déjà un choix, ou n'est pas dans votre historique."
+    contexte = contexte_de_l_accueil(email, role, erreur=erreur)
     return pages.TemplateResponse(request, "accueil.html", contexte, status_code=code)
 
 

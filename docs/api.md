@@ -342,8 +342,9 @@ routes sont décrites dans le même format OpenAPI que les deux API.
 | `POST /deconnexion` | non | aucun | 303 vers `/connexion`, cookie effacé |
 | `GET /inscription` | non | aucun | 200 le formulaire « Créer un compte » (email, mot de passe, confirmation) ; 303 vers `/` pour une personne déjà connectée |
 | `POST /inscription` | non | formulaire `email`, `mot_de_passe` (12 caractères à 72 octets), `confirmation` ; aucun champ de rôle | 303 vers `/connexion?compte=cree`, compte créé avec le rôle `utilisateur` ; 400 la page avec le refus (mots de passe différents, trop court ou trop long, email invalide), l'email gardé dans le champ ; 400 « Inscription impossible avec cet email et ce mot de passe. » pour un email déjà pris ; 429 après cinq envois depuis la même adresse ; 303 vers `/` pour une personne déjà connectée ; 503 si la base ne répond pas |
-| `GET /` | oui | aucun | 200 le formulaire, trois titres à essayer et les dix dernières questions de la personne ; 303 vers `/connexion` sans cookie valable ; 503 si la base ne répond pas |
+| `GET /` | oui | `choix` (facultatif) | 200 le formulaire, trois titres à essayer et les dix dernières questions de la personne ; avec `?choix=enregistre`, la page dit aussi « Votre choix est enregistré. » ; 303 vers `/connexion` sans cookie valable ; 503 si la base ne répond pas |
 | `POST /` | oui | formulaire `titre` (5 à 500 caractères), `texte` (10 000 au plus, facultatif) | 200 la page avec trois propositions ; 303 vers `/connexion` sans cookie valable ; 400 la page avec un message si le titre ou le texte sort de ces longueurs, ou un refus si la base n'accepte pas une valeur (le caractère nul) ; 422 si `titre` manque ; 503 la page avec un message si l'API du modèle est en panne, ou un message seul si la base ne répond pas |
+| `POST /choix` | oui | formulaire `prediction` (le numéro de la question), `choix` (un des 24 périmètres, ou « Aucun des trois ») | 303 vers `/?choix=enregistre`, choix gardé ; 303 vers `/connexion` sans cookie valable ; 400 la page avec un message si le choix n'est pas dans la liste ; 409 la page avec un message si la question a déjà un choix ou appartient à un autre compte ; 422 si un champ manque ; 503 si la base ne répond pas |
 | `GET /reponses` | oui | aucun | 200 le formulaire « Interroger les réponses des ministres » et trois questions à essayer ; 303 vers `/connexion` sans cookie valable ; 503 si la base ne répond pas |
 | `POST /reponses` | oui | formulaire `question` (5 à 1 500 caractères) | 200 la page avec la réponse et ses sources, ou « Je ne sais pas » sans source ; 400 la page avec un message si la question est vide, trop courte ou trop longue ; 429 la même page avec « Vous avez posé 20 questions en une heure. Réessayez plus tard. », quand le compte en a déjà posé 20 dans l'heure ; 303 vers `/connexion` sans cookie valable ; 503 la page avec un message si le service d'IA ne répond pas, si sa clé manque ou si les vecteurs ne sont pas calculés ; 503 aussi si la base ne répond pas |
 | `GET /administration` | oui, d'un administrateur | aucun | 200 la liste des comptes (email, rôle) et le formulaire de création ; 303 vers `/connexion` sans cookie valable ; 403 la page « Accès refusé » pour un compte qui n'est pas administrateur ; 503 si la base ne répond pas |
@@ -354,7 +355,8 @@ routes sont décrites dans le même format OpenAPI que les deux API.
 | `GET /metrics` | non | aucun | 200 les mesures |
 
 **Ce qui est gardé.** Après `POST /`, seul le titre est gardé dans
-l'historique, avec le premier périmètre proposé et son score. Après
+l'historique, avec le premier périmètre proposé et son score. `POST /choix` y
+ajoute le ministère que la personne retient. Après
 `POST /reponses`, ni la question ni la réponse ne sont gardées. Seuls le numéro
 du compte et l'heure de la question restent dans la mémoire du service, pour la
 limite de 20 questions par heure (`commun/limite_de_questions.py`).

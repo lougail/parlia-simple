@@ -23,3 +23,8 @@ CREATE TABLE IF NOT EXISTS prediction (
     score             REAL NOT NULL,
     cree_le           TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- Ce que la personne a retenu : l'un des trois ministères proposés, ou « Aucun des
+-- trois ». Vide tant qu'elle n'a pas choisi. Ajouté après la table, comme le rôle.
+ALTER TABLE prediction
+    ADD COLUMN IF NOT EXISTS perimetre_choisi TEXT;

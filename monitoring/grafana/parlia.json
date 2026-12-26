@@ -89,6 +89,21 @@
       "targets": [
         { "refId": "A", "expr": "parlia_ministeres_sans_perimetre", "legendFormat": "ministères" }
       ]
+    },
+    {
+      "id": 8,
+      "type": "stat",
+      "title": "Application : le ministère retenu, sur 7 jours",
+      "gridPos": { "x": 0, "y": 26, "w": 24, "h": 5 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "decimals": 0 }, "overrides": [] },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (place) (increase(parlia_choix_total[7d]))",
+          "legendFormat": "{{place}}"
+        }
+      ]
     }
   ]
 }

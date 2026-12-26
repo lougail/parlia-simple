@@ -6,6 +6,7 @@
   des questions du Sénat qui ont reçu une réponse depuis 2017.</p>
 
 {% if erreur %}<p class="erreur" role="alert">{{ erreur }}</p>{% endif %}
+{% if message %}<p class="message" role="status">{{ message }}</p>{% endif %}
 
 {# Trois zones, dans l'ordre où on les lit : la saisie, le résultat, l'historique.
    Sur un grand écran, le résultat est à droite de la saisie ; sur un téléphone, tout s'empile. #}
@@ -27,6 +28,9 @@
     {% if propositions %}
     <section class="panneau" aria-labelledby="titre-propositions">
       <h2 id="titre-propositions">Les trois ministères proposés</h2>
+      {# Un seul formulaire : le bouton cliqué dit quel ministère est retenu. #}
+      <form method="post" action="/choix">
+      <input type="hidden" name="prediction" value="{{ prediction }}">
       <ol class="propositions">
         {% for p in propositions %}
         {% set pourcentage = (p.score * 100) | round | int %}
@@ -43,9 +47,17 @@
             {{ m.mot }} ({{ "%.2f" | format(m.poids) | replace(".", ",") }}){{ ", " if not loop.last }}
             {%- endfor %}</p>
           {% endif %}
+          {% if prediction %}
+          <button type="submit" name="choix" value="{{ p.perimetre }}" class="choisir"
+                  aria-label="Je retiens ce ministère : {{ p.perimetre }}">Je retiens ce ministère</button>
+          {% endif %}
         </li>
         {% endfor %}
       </ol>
+      {% if prediction %}
+      <button type="submit" name="choix" value="{{ aucun_des_trois }}" class="choisir">{{ aucun_des_trois }}</button>
+      {% endif %}
+      </form>
       <p class="aide">Le pourcentage dit à quel point le modèle est sûr de lui. Le modèle propose, vous décidez.</p>
     </section>
     {% else %}
@@ -80,10 +92,10 @@
     <div class="defilement">
     <table>
       <thead>
-        <tr><th scope="col">Titre</th><th scope="col">Premier ministère proposé</th><th scope="col" class="nombre">Score</th></tr>
+        <tr><th scope="col">Titre</th><th scope="col">Premier ministère proposé</th><th scope="col" class="nombre">Score</th><th scope="col">Ministère retenu</th></tr>
       </thead>
       <tbody>
-        {% for titre_passe, perimetre, score, date in historique %}
+        {% for titre_passe, perimetre, score, choisi, date in historique %}
         <tr>
           <td>
             <form method="post" action="/">
@@ -93,6 +105,7 @@
           </td>
           <td>{{ perimetre }}</td>
           <td class="nombre">{{ (score * 100) | round | int }} %</td>
+          <td>{{ choisi or "Pas de choix" }}</td>
         </tr>
         {% endfor %}
       </tbody>

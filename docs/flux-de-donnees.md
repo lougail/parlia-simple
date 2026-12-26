@@ -78,7 +78,7 @@ flowchart TB
     fichier_modele -->|"7 · modèle, lu au démarrage"| api_modele
     base -->|"8 · questions, SQL"| api_donnees
     api_donnees -->|"9 · questions, JSON + jeton"| client
-    personne -->|"10 · email, mot de passe, titre, texte, HTML"| appli
+    personne -->|"10 · email, mot de passe, titre, texte, ministère retenu, HTML"| appli
     appli -->|"11 · compte, historique, SQL"| comptes
     appli -->|"12 · titre et texte, JSON + jeton"| api_modele
     api_modele -->|"12 · trois périmètres et leurs mots, JSON"| appli
@@ -142,14 +142,16 @@ questions. De l'autre, celles de l'application.
     crée son compte, une seule fois, sur la page « Créer un compte » : son
     email et son mot de passe, tapé deux fois. Puis il se connecte avec son
     email et son mot de passe. Puis il écrit le titre
-    d'une question, et son texte s'il l'a. Sur la page « Interroger les
+    d'une question, et son texte s'il l'a, et il clique sur le ministère qu'il
+    retient. Sur la page « Interroger les
     réponses », il écrit une question libre. Format : formulaires HTML.
 11. **L'application vers ses tables.** À l'inscription, l'application range
     dans `utilisateur` l'email, l'empreinte bcrypt du mot de passe et le rôle
     `utilisateur`, toujours celui-là. À la connexion, elle vérifie le compte dans
     `utilisateur`. Le mot de passe ne voyage que pour être calculé en
     empreinte, ou comparé à elle. Après une proposition, elle range le titre, le premier
-    périmètre et son score dans `prediction`. Le texte n'est pas gardé. À
+    périmètre et son score dans `prediction`. Le texte n'est pas gardé. Quand la
+    personne retient un ministère, elle ajoute ce choix à la même ligne. À
     chaque page, elle lit aussi le rôle du compte, `utilisateur` ou
     `administrateur`. Un administrateur lit la liste des comptes (email et
     rôle) sur la page « Administration », et y crée, change ou supprime des
@@ -165,8 +167,8 @@ questions. De l'autre, celles de l'application.
     l'équipe, envoie un titre et un texte de la même façon.
 15. **Les trois services vers Prometheus.** Toutes les 15 secondes,
     Prometheus lit la page `/metrics` de chaque service. Il y trouve le nombre
-    d'appels, les erreurs, le temps de réponse, le score du modèle et les
-    ministères sans périmètre. Aucune donnée personnelle n'y passe
+    d'appels, les erreurs, le temps de réponse, le score du modèle, les
+    choix des personnes et les ministères sans périmètre. Aucune donnée personnelle n'y passe
     (`docs/surveillance.md`).
 16. **Prometheus vers Grafana.** Grafana demande les séries à Prometheus, en
     PromQL. Il les affiche dans le tableau de bord « ParlIA · surveillance ».
@@ -187,7 +189,7 @@ questions. De l'autre, celles de l'application.
 |---|---|---|
 | 2 et 3 | Le nom de l'auteur, son groupe politique | Non gardés ; la copie de la base du Sénat et ses fichiers sont effacés à la fin de chaque mise à jour (`docs/rgpd.md`, procédure 4) |
 | 3 à 5, 9 | Le nom de l'auteur, au début du texte | Gardé en base tel que publié ; rendu tel quel par l'API de données, avec une question demandée seule ; retiré avant le modèle |
-| 10 et 11 | L'email, le mot de passe, le titre | Email gardé ; mot de passe haché ; titre gardé 12 mois |
+| 10 et 11 | L'email, le mot de passe, le titre, le ministère retenu | Email gardé ; mot de passe haché ; titre et ministère retenu gardés 12 mois |
 | 12 | Le titre et le texte | Envoyés à l'API du modèle, jamais écrits dans un journal |
 | 18 | La question tapée, si la personne y écrit quelque chose sur elle ; les personnes citées dans les extraits | Envoyés à Mistral, dans l'Union européenne et l'AELE ; ParlIA ne garde ni la question ni la réponse (`docs/rgpd.md`, traitement 7 bis) |
 

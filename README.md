@@ -257,8 +257,11 @@ Sa clé est `MISTRAL_API_KEY`. Tout est dans `docs/service-ia.md`.
 **L'application** (`app.py`) : on crée son compte, on se connecte, on écrit un titre (et le texte,
 si on l'a), et on voit trois ministères, le premier en grand, chacun avec une
 barre pour son score et, dessous, les mots de la question qui ont le plus
-compté, avec leur poids. On voit aussi son historique, qui ne garde que le
-titre : un clic sur un titre repose la question, sans son texte. Tant
+compté, avec leur poids. On clique ensuite sur le ministère qu'on retient, ou
+sur « Aucun des trois » : ce choix est gardé, et il dit si l'outil aide
+vraiment. On voit aussi son historique, qui ne garde que le titre, la
+première proposition et le choix : un clic sur un titre repose la question,
+sans son texte. Tant
 qu'aucune proposition n'est affichée, la page propose trois titres à essayer.
 
 **Interroger les réponses** (`/reponses`) : le deuxième lien du menu. On tape une
@@ -382,8 +385,10 @@ sans rien effacer. À faire avant les collectes.
 docker compose exec -T db psql -U parlia -d parlia < bloc1_donnees/schema.sql
 ```
 
-Rejouer aussi `schema_application.sql`. Sur une base créée avant les rôles,
-cela ajoute la colonne `role` des comptes, sans rien effacer.
+Rejouer aussi `schema_application.sql`. Sur une base plus ancienne, cela ajoute
+la colonne `role` des comptes et la colonne `perimetre_choisi` de l'historique,
+sans rien effacer. À faire avant de relancer l'application : sans ces colonnes,
+l'accueil ne s'ouvre pas.
 
 ```bash
 docker compose exec -T db psql -U parlia -d parlia < bloc3_application/schema_application.sql
@@ -565,7 +570,7 @@ uv run pytest --cov
 Chaque fichier de tests, ce qu'il vise et la lecture du dernier passage :
 `docs/plan-de-tests.md`.
 
-Les tests simulent le réseau et la base. Les 41 tests marqués `integration`
+Les tests simulent le réseau et la base. Les 43 tests marqués `integration`
 utilisent une vraie base : ils tournent quand `DATABASE_URL` est donnée, et sur
 GitHub Actions.
 

@@ -469,6 +469,24 @@ def test_compte_puis_historique(base_propre, compte_de_test):
     assert [(h[0], h[1]) for h in historique] == [("Gare fermée", "Transports")]
 
 
+def test_le_choix_se_garde_une_seule_fois_et_pour_son_compte(base_propre, compte_de_test):
+    proposition = {"perimetre": "Transports", "score": 0.7}
+    question = application.enregistrer_la_prediction(compte_de_test, "Gare fermée", proposition)
+    identifiant, _ = comptes.trouver_un_compte(compte_de_test)
+    # Un autre compte ne peut pas choisir à sa place.
+    assert application.enregistrer_le_choix(identifiant + 1, question, "Culture") is None
+    assert application.lire_l_historique(compte_de_test)[0][3] is None
+    # Le premier choix est gardé, le second ne change rien.
+    assert application.enregistrer_le_choix(identifiant, question, "Intérieur") == "Transports"
+    assert application.enregistrer_le_choix(identifiant, question, "Culture") is None
+    assert application.lire_l_historique(compte_de_test)[0][3] == "Intérieur"
+
+
+def test_une_question_sans_compte_n_est_pas_gardee(base_propre):
+    proposition = {"perimetre": "Transports", "score": 0.7}
+    assert application.enregistrer_la_prediction("personne@exemple.fr", "x", proposition) is None
+
+
 def test_le_tri_efface_seulement_l_historique_ancien(base_propre, compte_de_test):
     # Le tri vise toute la base : sur une base de développement, il fait le tri pour de vrai.
     with connexion() as conn:
