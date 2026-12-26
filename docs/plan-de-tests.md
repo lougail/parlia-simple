@@ -5,9 +5,9 @@ ce qu'il vise, ce qu'il couvre et comment il s'y prend. Elle dit ensuite
 comment installer l'environnement de test, lancer les tests, calculer la
 couverture, et lire le résultat d'un passage.
 
-Le dernier passage complet date du 25 décembre 2026 : 639 tests réussis,
-aucun échec, 98 % du code couvert (`docs/executions/2026-12-25-tests.md`).
-Sans base, 595 tests réussissent et les 44 tests d'intégration sont écartés.
+Le dernier passage complet date du 26 décembre 2026 : 642 tests réussis,
+aucun échec, 98 % du code couvert (`docs/executions/2026-12-25-tests.md`,
+partie 6). Sans base, 598 tests réussissent et les 44 tests d'intégration sont écartés.
 
 ## Les mots utilisés dans cette page
 
@@ -426,9 +426,9 @@ base, après ruff, bandit et pip-audit (`docs/ci-cd.md`).
 
 ## Lire un passage
 
-Le dernier passage date du 25 décembre 2026
-(`docs/executions/2026-12-25-tests.md`) : 639 tests réussis, et 98 % de
-couverture, soit 27 lignes non couvertes sur 1 759. Sans base, 595
+Le dernier passage date du 26 décembre 2026
+(`docs/executions/2026-12-25-tests.md`, partie 6) : 642 tests réussis, et 98 % de
+couverture, soit 27 lignes non couvertes sur 1 759. Sans base, 598
 réussissent et les 44 tests d'intégration sont écartés.
 
 La lecture ci-dessous porte sur un passage plus ancien, celui du 8 décembre
