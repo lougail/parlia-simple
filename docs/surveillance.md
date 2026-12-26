@@ -115,6 +115,10 @@ deux minutes d'erreurs, l'API du modèle arrêtée. La sortie est dans
 `docs/executions/2026-12-23-pannes-visibles.md`. Une première erreur isolée ne
 la déclenche pas : elle sonne quand les erreurs se répètent.
 
+**Au clavier.** Dans Grafana, la touche Tab atteint chaque panneau et son menu.
+« Inspect », puis « Data », affiche ses valeurs en tableau. Essai du 24 décembre
+2026 : `docs/executions/2026-12-24-accessibilite.md`.
+
 ## Les journaux
 
 **Ce qui écrit un journal.** Les trois services et les scripts (collectes,
