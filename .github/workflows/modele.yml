@@ -24,11 +24,13 @@ on:
   # Chaque lundi à 6 h (UTC) : le Sénat publie de nouvelles réponses chaque semaine.
   schedule:
     - cron: "0 6 * * 1"
-  # Quand le code du modèle ou le rattachement des ministères change.
+  # Quand une fusion dans main change le modèle ou la collecte. Pas sur chaque
+  # branche : un lancement télécharge 285 Mo. Avant une fusion, on la lance à la main.
   push:
+    branches: [main]
     paths:
       - "bloc2_modele/**"
-      - "bloc1_donnees/perimetres.csv"
+      - "bloc1_donnees/**"
       - ".github/workflows/modele.yml"
 
 # La chaîne lit le dépôt. Elle n'écrit que ses artefacts : les fichiers gardés à la fin.

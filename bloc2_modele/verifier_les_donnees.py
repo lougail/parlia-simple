@@ -29,7 +29,8 @@ log = logging.getLogger("verifier_les_donnees")
 # augmente chaque semaine. Sous 30 000, une partie de la collecte manque.
 MINIMUM_EXEMPLES = 30_000
 # Les 24 périmètres ont chacun au moins MINIMUM_PAR_PERIMETRE exemples. S'il en
-# manque un, le modèle ne pourrait plus proposer ce ministère.
+# manque un, le modèle ne pourrait plus proposer ce ministère. À changer si un
+# périmètre est ajouté dans perimetres.csv.
 MINIMUM_PERIMETRES = 24
 
 # Les exemples du modèle, par périmètre : la même sélection que l'entraînement.
