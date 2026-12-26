@@ -1,15 +1,13 @@
 """Bloc 2 — Appeler le service d'IA de Mistral pour une question, et lire sa réponse.
 
-Trois fonctions servent aux commandes. proposer_un_perimetre(titre, texte)
-prépare la question, l'envoie avec la clé, et rend une Reponse dont le
-périmètre est lu dans un JSON. demander_un_texte(consigne, message) sert à
-repondre.py : elle envoie un message déjà préparé, et rend une Reponse en texte.
-demander_des_vecteurs(textes) rend le vecteur de chaque texte (les embeddings),
-pour chercher les questions proches par le sens.
+Deux fonctions servent aux commandes. demander_un_texte(consigne, message) sert
+à repondre.py : elle envoie un message déjà préparé, et rend une Reponse en
+texte. demander_des_vecteurs(textes) rend le vecteur de chaque texte (les
+embeddings), pour chercher les questions proches par le sens.
 
 Ce qui part chez Mistral : le titre et le texte de la question, publics, sans la
-formule d'ouverture ni le nom de l'auteur : le périmètre dépend de ce que dit la
-question, pas de qui la pose. Jamais l'auteur, jamais la clé dans un journal.
+formule d'ouverture ni le nom de l'auteur : ce qui compte est ce que dit la
+question, pas qui la pose. Jamais l'auteur, jamais la clé dans un journal.
 
 La clé est lue dans la variable d'environnement MISTRAL_API_KEY, jamais écrite
 dans le code (C8.1 : le service est accessible, avec authentification).
@@ -63,16 +61,13 @@ class ServiceInutilisable(ErreurServiceIA):
 class Reponse:
     """Ce que le service a répondu pour une question.
 
-    statut vaut « étiquette » quand la réponse est un des 24 périmètres,
-    « hors liste » quand c'est un autre mot, « refus » quand on ne lit aucun
-    périmètre. Seule une étiquette remplit le champ périmètre. Le statut
-    « erreur » ne sert qu'au fichier des appels, pour un appel sans réponse.
-    Pour une réponse en texte (demander_un_texte), il vaut « réponse » ou « vide ».
+    statut vaut « réponse » quand le service a écrit un texte, « vide » sinon, et
+    « vecteurs » pour les embeddings. Le statut « erreur » ne sert qu'au fichier
+    des appels, pour un appel sans réponse.
     """
 
     statut: str
-    perimetre: str | None
-    brut: str  # le texte rendu par le service, tel quel, gardé pour la mesure
+    brut: str  # le texte rendu par le service, tel quel
     jetons_entree: int
     jetons_sortie: int
     duree: float  # en secondes
@@ -130,21 +125,6 @@ def preparer_le_message(titre: str, texte: str | None) -> str:
     texte_prepare = retirer_le_nom(retirer_la_formule(texte), nom_de_l_auteur(texte))
     titre_prepare = retirer_le_nom(titre.strip(), nom_de_l_auteur(texte))
     return f"Titre : {titre_prepare}\nTexte : {texte_prepare or '(pas de texte)'}"
-
-
-def construire_la_requete(message: str, consigne: str, perimetres: list[str]) -> dict:
-    """Le corps de la requête, avec les réglages de configuration.py."""
-    return {
-        "model": configuration.MODELE,
-        "temperature": configuration.TEMPERATURE,
-        "reasoning_effort": configuration.REFLEXION,
-        "max_tokens": configuration.JETONS_MAX_EN_SORTIE,
-        "response_format": configuration.format_de_reponse(perimetres),
-        "messages": [
-            {"role": "system", "content": consigne},
-            {"role": "user", "content": message},
-        ],
-    }
 
 
 def verifier_le_code(code: int) -> None:
@@ -214,17 +194,6 @@ def lire_le_json(reponse_http: requests.Response) -> dict:
     return donnees
 
 
-def classer(contenu: str, perimetres: list[str]) -> tuple[str, str | None]:
-    """Range la réponse : étiquette, hors liste, ou refus, avec le périmètre s'il y en a un."""
-    try:
-        valeur = json.loads(contenu)["perimetre"]
-    except (ValueError, KeyError, TypeError):  # pas du JSON, ou pas le bon champ
-        return "refus", None
-    if valeur in perimetres:
-        return "étiquette", valeur
-    return "hors liste", None
-
-
 def lire_le_contenu(donnees: dict) -> str:
     """Le texte écrit par le service, dans le premier choix de la réponse ; vide s'il manque."""
     choix = (donnees.get("choices") or [{}])[0]
@@ -236,26 +205,10 @@ def lire_le_contenu(donnees: dict) -> str:
     return contenu
 
 
-def lire_la_reponse(donnees: dict, duree: float, perimetres: list[str]) -> Reponse:
-    """Transforme le JSON rendu par Mistral en Reponse."""
-    usage = donnees.get("usage") or {}
-    contenu = lire_le_contenu(donnees)
-    statut, perimetre = classer(contenu, perimetres)
-    return Reponse(
-        statut=statut,
-        perimetre=perimetre,
-        brut=contenu,
-        jetons_entree=int(usage.get("prompt_tokens") or 0),
-        jetons_sortie=int(usage.get("completion_tokens") or 0),
-        duree=round(duree, 3),
-        identifiant=str(donnees.get("id") or ""),
-    )
-
-
 def noter_l_appel(
     commande: str,
     reponse: Reponse,
-    version_consigne: str = configuration.VERSION_CONSIGNE,
+    version_consigne: str,
     modele: str = configuration.MODELE,
     adresse: str = configuration.ADRESSE,
 ) -> None:
@@ -315,24 +268,9 @@ def appeler(
         return lire_le_json(reponse_http), duree
     except ErreurServiceIA:
         duree_de_l_echec = round(time.perf_counter() - debut, 3)
-        echec = Reponse("erreur", None, "", 0, 0, duree_de_l_echec, "")
+        echec = Reponse("erreur", "", 0, 0, duree_de_l_echec, "")
         noter_l_appel(commande, echec, version_consigne, modele, adresse)
         raise
-
-
-def proposer_un_perimetre(titre: str, texte: str | None, commande: str = "essai") -> Reponse:
-    """Demande au service un périmètre pour une question, et journalise l'appel.
-
-    commande dit qui appelle (« mesurer », « etiqueter ») : elle va dans le fichier des appels.
-    """
-    perimetres = configuration.lire_les_perimetres()
-    corps = construire_la_requete(
-        preparer_le_message(titre, texte), configuration.lire_la_consigne(), perimetres
-    )
-    donnees, duree = appeler(corps, commande, configuration.VERSION_CONSIGNE)
-    reponse = lire_la_reponse(donnees, duree, perimetres)
-    noter_l_appel(commande, reponse)
-    return reponse
 
 
 def demander_un_texte(
@@ -340,9 +278,9 @@ def demander_un_texte(
 ) -> Reponse:
     """Demande au service une réponse en texte libre, et journalise l'appel.
 
-    Mêmes réglages que pour un périmètre (modèle, température 0, sans réflexion),
-    mais sans schéma JSON : le service écrit des phrases. Le statut vaut
-    « réponse » quand il a écrit quelque chose, « vide » sinon.
+    Les réglages viennent de configuration.py : le modèle, la température 0, et
+    pas de réflexion. Le statut vaut « réponse » quand le service a écrit quelque
+    chose, « vide » sinon.
     """
     corps = {
         "model": configuration.MODELE,
@@ -365,7 +303,6 @@ def demander_un_texte(
         )
     reponse = Reponse(
         statut="réponse" if contenu else "vide",
-        perimetre=None,
         brut=contenu,
         jetons_entree=int(usage.get("prompt_tokens") or 0),
         jetons_sortie=int(usage.get("completion_tokens") or 0),
@@ -392,7 +329,6 @@ def demander_des_vecteurs(textes: list[str], commande: str) -> np.ndarray:
     usage = donnees.get("usage") or {}
     reponse = Reponse(
         statut="vecteurs",
-        perimetre=None,
         brut="",
         jetons_entree=int(usage.get("prompt_tokens") or 0),
         jetons_sortie=0,
@@ -423,20 +359,3 @@ def demander_des_vecteurs(textes: list[str], commande: str) -> np.ndarray:
         raise ErreurServiceIA("Service d'IA : un vecteur reçu est nul")
     noter_l_appel(commande, reponse, "", modele, adresse)
     return vecteurs / longueurs
-
-
-def bilan(reponses: list[Reponse], erreurs: int) -> dict:
-    """Le résumé d'un passage : combien d'appels, de chaque statut, de jetons, de secondes, de dollars."""
-    jetons_entree = sum(r.jetons_entree for r in reponses)
-    jetons_sortie = sum(r.jetons_sortie for r in reponses)
-    return {
-        "appels_reussis": len(reponses),
-        "appels_en_erreur": erreurs,
-        "etiquettes": sum(r.statut == "étiquette" for r in reponses),
-        "hors_liste": sum(r.statut == "hors liste" for r in reponses),
-        "refus": sum(r.statut == "refus" for r in reponses),
-        "jetons_entree": jetons_entree,
-        "jetons_sortie": jetons_sortie,
-        "duree_totale_s": round(sum(r.duree for r in reponses), 1),
-        "cout_estime_dollars": round(configuration.cout_estime(jetons_entree, jetons_sortie), 4),
-    }
