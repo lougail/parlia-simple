@@ -33,8 +33,8 @@ continue (`.github/workflows/ci.yml`).
 
 **Pourquoi.** Le code est déjà sur GitHub. Il n'y a rien à installer : les
 machines de GitHub sont gratuites pour un dépôt public, et un lancement prend
-moins de dix minutes. Chaque lancement garde son journal, étape par étape, dans l'onglet
-« Actions » du dépôt.
+moins de dix minutes. Chaque lancement garde son journal, étape par étape, dans
+l'onglet « Actions » du dépôt.
 
 ## Les déclencheurs
 
@@ -42,11 +42,16 @@ moins de dix minutes. Chaque lancement garde son journal, étape par étape, dan
 |---|---|---|
 | `workflow_dispatch` | À la main, depuis l'onglet « Actions » ou avec `gh workflow run modele.yml` | Réentraîner quand on le décide, ou essayer un refus avec un seuil forcé |
 | `schedule` | Chaque lundi à 6 h (UTC), `cron: "0 6 * * 1"` | Le Sénat publie de nouvelles réponses chaque semaine. La chaîne vérifie que tout le chemin marche, et montre ce que vaudrait un modèle refait ce jour-là |
-| `push` | Quand un envoi touche `bloc2_modele/**`, `bloc1_donnees/perimetres.csv` ou le fichier de la chaîne | Un changement du modèle ou du rattachement des ministères doit être vérifié tout de suite |
+| `push` | Quand une fusion dans `main` touche `bloc2_modele/**`, `bloc1_donnees/**` ou le fichier de la chaîne | Un changement du modèle ou de la collecte doit être vérifié tout de suite |
 
 GitHub ne propose le lancement à la main et celui du lundi qu'une fois le
-fichier de la chaîne dans la branche `main`. Le déclencheur `push`, lui,
-marche sur toutes les branches.
+fichier de la chaîne dans la branche `main`. Un envoi sur une autre branche ne
+lance rien, car un lancement télécharge 285 Mo. Avant de fusionner un
+changement du modèle, on la lance à la main sur la branche :
+
+```bash
+gh workflow run modele.yml --ref <nom-de-la-branche>
+```
 
 ## Les étapes
 
@@ -80,8 +85,8 @@ avec le titre seul. Ce petit modèle n'était pas celui de l'application, et son
 score changeait beaucoup d'un lancement à l'autre : 0,651 le 23 décembre, 0,706 le 25.
 
 **Elle ne met rien en service.** Un modèle accepté est gardé 30 jours. C'est une
-personne qui décide de le mettre à la place de l'ancien, après avoir lu ses
-scores.
+personne qui décide de le mettre à la place de l'ancien, après avoir comparé ses
+scores à ceux du modèle en place (« Récupérer le modèle de la chaîne », plus bas).
 
 **Quand refaire le modèle complet.** On remplace le modèle en service à deux moments :
 
@@ -188,11 +193,15 @@ dès qu'il est dans le dépôt.
   semaine, en heure UTC.
 - **Changer un seuil** : la constante dans le script, avec son origine en
   commentaire, dans une pull request.
-- **Lancer la même chose sur son poste**, avec une base PostgreSQL et
-  `DATABASE_URL` (README) :
+- **Lancer la même chose sur son poste**, avec une base PostgreSQL,
+  `DATABASE_URL` et `SENAT_SOURCE_URL` (README) :
 
   ```bash
-  ./planification/collecte.sh
+  uv run --env-file .env python -m bloc1_donnees.mettre_a_jour_base_senat
+  ```
+
+  ```bash
+  uv run --env-file .env python -m bloc1_donnees.collecte
   ```
 
   ```bash
@@ -207,6 +216,24 @@ dès qu'il est dans le dépôt.
   uv run python -m bloc2_modele.valider_le_modele
   ```
 
+## Récupérer le modèle de la chaîne
+
+1. On télécharge le modèle du lancement choisi, dans un dossier à part. Le
+   numéro du lancement est à la fin de l'adresse de sa page :
+
+   ```bash
+   gh run download <numéro-du-lancement> --name modele --dir /tmp/modele-de-la-chaine
+   ```
+
+2. On compare son `scores.json` à celui du dossier `modele/`. S'il perd plus d'un
+   point dans les trois, on garde l'ancien : c'est la règle d'`entrainer.py`.
+3. S'il est aussi bon, on copie ses deux fichiers dans `modele/`, puis on
+   relance l'API :
+
+   ```bash
+   docker compose restart api-modele
+   ```
+
 ## L'essayer
 
 1. **Un lancement normal.** Onglet « Actions », « Chaîne du modèle »,
@@ -217,12 +244,6 @@ dès qu'il est dans le dépôt.
    ```
 
    Les huit étapes passent au vert, et le résumé affiche les scores.
-   L'artefact `modele` se télécharge en bas de la page du lancement, ou
-   avec :
-
-   ```bash
-   gh run download --name modele
-   ```
 
 2. **Un refus, à dessein.** On lance la chaîne avec un seuil impossible. La
    variable `SEUIL_FORCE` remplace alors le seuil du code, mais seulement

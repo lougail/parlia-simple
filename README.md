@@ -615,8 +615,8 @@ modèle sur une machine neuve :
    (`bloc2_modele/valider_le_modele.py`) ;
 5. le modèle et ses scores, gardés 30 jours.
 
-Elle prend moins de dix minutes. Elle se lance à la main, par un calendrier réglé sur chaque lundi, et quand
-le code du modèle ou `perimetres.csv` change. Le détail :
+Elle prend moins de dix minutes. Elle se lance chaque lundi, à la main, et
+quand une fusion dans `main` change le modèle ou la collecte. Le détail :
 `docs/chaine-du-modele.md`.
 
 ## Les limites connues
