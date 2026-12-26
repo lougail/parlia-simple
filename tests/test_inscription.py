@@ -82,7 +82,8 @@ def test_la_page_dit_ce_que_l_application_garde(base_simulee):
     texte = " ".join(client.get("/inscription").text.split())  # sans les retours à la ligne
     assert (
         "L'application garde votre email, une empreinte de votre mot de passe (jamais le"
-        " mot de passe lui-même) et le titre des questions que vous posez (environ 12 mois)."
+        " mot de passe lui-même), le titre des questions que vous posez et le ministère que vous"
+        " retenez (environ 12 mois)."
     ) in texte
     assert "Un administrateur peut supprimer votre compte, et son historique avec lui." in texte
 

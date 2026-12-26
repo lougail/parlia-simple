@@ -2,10 +2,12 @@
 
 Cette page explique les requêtes SQL principales du projet : ce que chacune
 lit, ce qu'elle garde, les tables qu'elle relie, et ce qui la rend rapide.
-Les requêtes des comptes, du tri des données, du contrôle des données et du
-service d'IA suivent les mêmes règles. Elles se lisent dans
+Les requêtes des comptes, du tri des données, du contrôle des données, de la
+comparaison aux réponses et du service d'IA suivent les mêmes règles. Elles se
+lisent dans
 `bloc3_application/comptes.py`, `bloc3_application/tri_des_donnees.py`,
-`bloc2_modele/verifier_les_donnees.py` et `bloc2_service_ia/`.
+`bloc2_modele/verifier_les_donnees.py`,
+`bloc2_modele/comparer_aux_reponses.py` et `bloc2_service_ia/`.
 
 Toutes les requêtes sont écrites à la main et envoyées à PostgreSQL par la
 bibliothèque psycopg.
@@ -199,12 +201,13 @@ Fonction `ranger_la_reponse()`, dans `bloc1_donnees/collecte.py`, appelée par
 INSERT INTO reponse (reference, date_publication, texte)
 VALUES (%s, %s, %s)
 ON CONFLICT (reference) DO UPDATE
-SET date_publication = EXCLUDED.date_publication,
+SET date_publication = COALESCE(EXCLUDED.date_publication, reponse.date_publication),
     texte = EXCLUDED.texte
 ```
 
 La référence de la question est la clé de la réponse. Relancer la collecte
-remplace donc la réponse, sans la copier deux fois. Le fichier CSV n'a pas de
+remplace donc la réponse, sans la copier deux fois. Une date vide n'efface pas
+celle qui est déjà rangée (`COALESCE`). Le fichier CSV n'a pas de
 réponse : il n'y touche pas.
 
 ## 2. L'API de données
@@ -387,18 +390,43 @@ Fonction `enregistrer_la_prediction()`, dans `app.py`.
 ```sql
 INSERT INTO prediction (utilisateur_id, titre, perimetre_propose, score)
 SELECT id, %s, %s, %s FROM utilisateur WHERE email = %s
+RETURNING id
 ```
 
 `INSERT … SELECT` fait deux choses dans la même requête : trouver
 l'identifiant de la personne par son email, et ranger la prédiction. Seul le
-titre est gardé, jamais le texte de la question.
+titre est gardé, jamais le texte de la question. `RETURNING id` rend le numéro
+de la ligne : la page s'en sert pour enregistrer le choix.
+
+### Garder le ministère retenu
+
+Fonction `enregistrer_le_choix()`, dans `app.py`.
+
+```sql
+UPDATE prediction SET perimetre_choisi = %s
+WHERE id = %s AND utilisateur_id = %s AND perimetre_choisi IS NULL
+RETURNING perimetre_propose
+```
+
+Le `WHERE` protège deux choses. `utilisateur_id` empêche de répondre à la place
+d'un autre compte. `perimetre_choisi IS NULL` n'accepte qu'un seul choix par
+question. Si rien ne correspond, aucune ligne ne change et la page le dit.
+
+Pour savoir si l'outil aide, on compte les choix gardés :
+
+```sql
+SELECT count(*) FILTER (WHERE perimetre_choisi = perimetre_propose) AS le_premier,
+       count(*) FILTER (WHERE perimetre_choisi = 'Aucun des trois') AS aucun,
+       count(perimetre_choisi) AS tous_les_choix
+FROM prediction
+```
 
 ### L'historique
 
 Fonction `lire_l_historique()`, dans `app.py`.
 
 ```sql
-SELECT p.titre, p.perimetre_propose, p.score, p.cree_le
+SELECT p.titre, p.perimetre_propose, p.score, p.perimetre_choisi, p.cree_le
 FROM prediction AS p
 JOIN utilisateur AS u ON u.id = p.utilisateur_id
 WHERE u.email = %s
@@ -419,6 +447,7 @@ ses dix dernières questions.
 | `embedding_question_pkey` | `embedding_question` | La clé primaire | `ON CONFLICT (reference)` au calcul des vecteurs, et le `LEFT JOIN` qui trouve les questions sans vecteur |
 | `reponse_pkey` | `reponse` | La clé primaire | `ON CONFLICT (reference)` à la collecte, et la jointure avec `question` |
 | `ministere_nom_key` | `ministere` | `UNIQUE` sur `nom` | `ON CONFLICT (nom)` à la collecte |
+| `prediction_pkey` | `prediction` | La clé primaire | Trouver la question dont on garde le choix |
 | `utilisateur_email_key` | `utilisateur` | `UNIQUE` sur `email` | La connexion et l'historique |
 
 ## Accessibilité du document

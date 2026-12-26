@@ -49,6 +49,7 @@
               <span class="score">60 %</span>
               <meter min="0" max="100" value="60" aria-hidden="true"></meter>
               <p class="aide">Les mots qui ont le plus compté : frelon (0,54), frelon asiatique (0,52), asiatique (0,50)</p>
+              <button type="button" class="choisir" aria-label="Je retiens ce ministère : Transition écologique">Je retiens ce ministère</button>
             </li>
             <li>
               <span class="rang">2</span>
@@ -56,14 +57,17 @@
               <span class="score">5 %</span>
               <meter min="0" max="100" value="5" aria-hidden="true"></meter>
               <p class="aide">Les mots qui ont le plus compté : prolifération (0,12), frelon (0,11)</p>
+              <button type="button" class="choisir" aria-label="Je retiens ce ministère : Agriculture et alimentation">Je retiens ce ministère</button>
             </li>
             <li>
               <span class="rang">3</span>
               <span class="perimetre">Intérieur</span>
               <span class="score">4 %</span>
               <meter min="0" max="100" value="4" aria-hidden="true"></meter>
+              <button type="button" class="choisir" aria-label="Je retiens ce ministère : Intérieur">Je retiens ce ministère</button>
             </li>
           </ol>
+          <button type="button" class="choisir">Aucun des trois</button>
           <p class="aide">Le pourcentage dit à quel point le modèle est sûr de lui. Le modèle propose, vous décidez.</p>
         </section>
       </div>
@@ -73,18 +77,20 @@
         <div class="defilement">
         <table>
           <thead>
-            <tr><th scope="col">Titre</th><th scope="col">Premier ministère proposé</th><th scope="col" class="nombre">Score</th></tr>
+            <tr><th scope="col">Titre</th><th scope="col">Premier ministère proposé</th><th scope="col" class="nombre">Score</th><th scope="col">Ministère retenu</th></tr>
           </thead>
           <tbody>
             <tr>
               <td><button type="button" class="comme-un-lien">Lutte contre la prolifération du frelon asiatique</button></td>
               <td>Transition écologique</td>
               <td class="nombre">60 %</td>
+              <td>Pas de choix</td>
             </tr>
             <tr>
               <td><button type="button" class="comme-un-lien">Désertification médicale dans les territoires ruraux</button></td>
               <td>Territoires et décentralisation</td>
               <td class="nombre">28 %</td>
+              <td>Aucun des trois</td>
             </tr>
           </tbody>
         </table>

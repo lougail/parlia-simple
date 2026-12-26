@@ -67,8 +67,9 @@
       "id": 6,
       "type": "barchart",
       "title": "Modèle : prédictions par ministère proposé",
-      "gridPos": { "x": 12, "y": 16, "w": 12, "h": 8 },
+      "gridPos": { "x": 12, "y": 16, "w": 12, "h": 10 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "options": { "orientation": "horizontal", "legend": { "showLegend": false } },
       "targets": [
         {
           "refId": "A",
@@ -87,6 +88,21 @@
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "targets": [
         { "refId": "A", "expr": "parlia_ministeres_sans_perimetre", "legendFormat": "ministères" }
+      ]
+    },
+    {
+      "id": 8,
+      "type": "stat",
+      "title": "Application : le ministère retenu, sur 7 jours",
+      "gridPos": { "x": 0, "y": 26, "w": 24, "h": 5 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "decimals": 0 }, "overrides": [] },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (place) (increase(parlia_choix_total[7d]))",
+          "legendFormat": "{{place}}"
+        }
       ]
     }
   ]

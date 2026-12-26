@@ -34,18 +34,31 @@ indiquée.
 | `parlia_confiance` (histogramme) | l'API du modèle | le score du premier ministère proposé | `ConfianceDuModeleBasse` (moyenne) | score moyen sur 1 heure `< 0,20` pendant 10 minutes | Mesuré sur le jeu de test : 0,438 avec le texte, 0,306 avec le titre seul. L'application accepte un titre seul, donc le seuil reste en dessous (`docs/executions/2026-12-08-base-senat-et-modele.md`). |
 | `parlia_ministeres_sans_perimetre` | l'API de données | le nombre de ministères de la base sans périmètre (`perimetre` vide). Leur nom manquait dans `perimetres.csv` à la dernière collecte | `MinistereSansPerimetre` (moyenne) | `> 0` pendant 1 minute | Un seul ministère sans périmètre suffit à perdre ses questions à l'entraînement. C'est l'incident du remaniement (`docs/incidents/2026-12-remaniement.md`). |
 
-Deux autres mesures servent au tableau de bord, sans alerte :
+Trois autres mesures servent au tableau de bord, sans alerte :
 
 - `http_request_duration_seconds` : le temps de réponse de chaque route ;
 - `parlia_predictions_total` : le nombre de prédictions, par ministère proposé
-  en premier. Si un ministère disparaît des propositions, on le voit ici.
+  en premier. Si un ministère disparaît des propositions, on le voit ici ;
+- `parlia_choix_total` : ce que les personnes retiennent, le premier ministère
+  proposé, le deuxième ou le troisième, ou aucun des trois. C'est la seule
+  de ces mesures qui dit si l'outil aide vraiment. Elle ne dit pas qui a choisi. Ce
+  choix est un avis : le ministère qui répondra peut être un autre. Le
+  tableau montre les sept derniers jours ; pour les douze derniers mois, la
+  requête est dans `docs/requetes-sql.md`.
+
+**Le modèle a-t-il raison ?** Aucune de ces mesures ne le dit : le ministère qui
+répond n'est connu que plus tard. Une fois par mois, avant de refaire le modèle,
+`bloc2_modele/comparer_aux_reponses.py` compare ses propositions aux réponses
+arrivées depuis son entraînement. La commande est dans
+`docs/chaine-du-modele.md`, « Quand refaire le modèle complet ».
 
 **D'où viennent les mesures.** `http_requests_total` et
 `http_request_duration_seconds` viennent de la bibliothèque
 `prometheus-fastapi-instrumentator`, avec une ligne par service.
-`parlia_confiance`, `parlia_predictions_total` et
+`parlia_confiance`, `parlia_predictions_total`, `parlia_choix_total` et
 `parlia_ministeres_sans_perimetre` sont écrites dans le code
-(`bloc2_modele/api_modele.py`, `bloc1_donnees/api_donnees.py`).
+(`bloc2_modele/api_modele.py`, `bloc3_application/app.py`,
+`bloc1_donnees/api_donnees.py`).
 
 **Quand la base ne répond pas.** `parlia_ministeres_sans_perimetre` est lue
 dans la base à chaque passage de Prometheus (`Gauge.set_function`). Si la base
@@ -89,7 +102,7 @@ Les ports ne sont ouverts qu'à cet ordinateur (`127.0.0.1`).
 | `monitoring/alertes.yml` | les quatre règles d'alerte, chacune avec son seuil commenté |
 | `monitoring/grafana/sources.yml` | Prometheus comme source de données de Grafana |
 | `monitoring/grafana/tableaux.yml` | charger les tableaux du dossier `/var/lib/grafana/tableaux` au démarrage |
-| `monitoring/grafana/parlia.json` | le tableau « ParlIA · surveillance », sept panneaux |
+| `monitoring/grafana/parlia.json` | le tableau « ParlIA · surveillance », huit panneaux |
 
 Pour changer un seuil : modifier `alertes.yml`, puis `docker compose restart prometheus`.
 
@@ -104,7 +117,8 @@ Pour changer un seuil : modifier `alertes.yml`, puis `docker compose restart pro
 - **Voir les courbes** : Grafana, dossier « ParlIA », tableau « ParlIA ·
   surveillance ». Il montre les services en marche, les requêtes par seconde,
   le temps de réponse, les erreurs 5xx, le score moyen du modèle, les
-  prédictions par ministère et les ministères sans périmètre.
+  prédictions par ministère, les ministères sans périmètre et le ministère que
+  les personnes retiennent.
 
 Essai du 8 décembre 2026 : l'alerte `MinistereSansPerimetre` a été
 déclenchée dans un Prometheus jetable. La capture est dans
@@ -115,10 +129,14 @@ deux minutes d'erreurs, l'API du modèle arrêtée. La sortie est dans
 `docs/executions/2026-12-23-pannes-visibles.md`. Une première erreur isolée ne
 la déclenche pas : elle sonne quand les erreurs se répètent.
 
+**Au clavier.** Dans Grafana, la touche Tab atteint chaque panneau et son menu.
+« Inspect », puis « Data », affiche ses valeurs en tableau. Essai du 24 décembre
+2026 : `docs/executions/2026-12-24-accessibilite.md`.
+
 ## Les journaux
 
 **Ce qui écrit un journal.** Les trois services et les scripts (collectes,
-entraînement, contrôles de la chaîne du modèle). Ils l'écrivent avec le module
+entraînement, comparaison aux réponses, contrôles de la chaîne du modèle). Ils l'écrivent avec le module
 `logging` de Python, pas avec `print`. Une seule exception : la commande qui
 crée un compte confirme la création au terminal avec `print`
 (`bloc3_application/comptes.py`). `commun/journal.py` leur donne à

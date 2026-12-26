@@ -264,6 +264,12 @@ textarea:focus-visible, select:focus-visible {
 /* Les mots qui ont le plus compté, sous la barre. */
 .propositions .aide { grid-column: 2 / 4; }
 
+/* Les boutons du choix : un contour seul, pour laisser ressortir les ministères. */
+.choisir { margin-top: 0.75rem; color: var(--velours); background: var(--blanc); }
+.choisir:hover { color: var(--blanc); }
+.propositions .choisir { grid-column: 2 / 4; justify-self: start; }
+.propositions + .choisir { margin: 0 0 1rem; }  /* « Aucun des trois », sous la liste */
+
 /* Le premier ministère ressort : plus grand, en rouge. */
 .propositions li:first-child .perimetre {
   font-family: var(--titres);

@@ -34,7 +34,7 @@ depuis 2017, sous Licence Ouverte. Le modèle apprend sur les questions écrites
 | Bloc | Dossier | Ce qu'il fait | Fichiers à lire |
 |---|---|---|---|
 | 1 · Les données | `bloc1_donnees/` | Collecte des trois sources, base PostgreSQL, API de données | `collecte.py`, `collecte_base_senat.py`, `schema.sql`, `api_donnees.py` |
-| 2 · Le modèle d'IA | `bloc2_modele/`, `bloc2_service_ia/` | Préparation du texte, entraînement, API du modèle, prototype Streamlit, service d'IA du marché | `preparer_texte.py`, `entrainer.py`, `api_modele.py`, `prototype_streamlit.py`, `repondre.py`, `client_mistral.py` |
+| 2 · Le modèle d'IA | `bloc2_modele/`, `bloc2_service_ia/` | Préparation du texte, entraînement, API du modèle, prototype Streamlit, service d'IA du marché | `preparer_texte.py`, `entrainer.py`, `comparer_aux_reponses.py`, `api_modele.py`, `prototype_streamlit.py`, `repondre.py`, `client_mistral.py` |
 | 3 · L'application | `bloc3_application/`, `monitoring/` | Application web, comptes, Prometheus, Grafana | `app.py`, `comptes.py`, `monitoring/alertes.yml` |
 | Partagé | `commun/` | La connexion à la base, la sécurité JWT, le blocage des connexions, la limite de questions, l'appel à l'API du modèle | `securite.py`, `blocage.py`, `limite_de_questions.py` |
 
@@ -223,6 +223,13 @@ premier rang. Le modèle apporte alors les deux autres propositions. Ces
 mesures sont dans `notebooks/02-entrainer-et-comparer.ipynb`, sections 6, 10
 et 14, avec leurs sorties gardées.
 
+**La mesure, sur les réponses arrivées depuis** (`comparer_aux_reponses.py`).
+Quand une réponse paraît, on sait enfin quel ministère a répondu. Le script
+compare ce ministère aux trois propositions du modèle, pour des questions qu'il
+n'a jamais apprises. Le 25 décembre, sur 157 questions, le bon ministère était
+premier 114 fois et dans les trois 150 fois
+(`docs/executions/2026-12-25-comparaison-aux-reponses.md`).
+
 **L'API du modèle** (`api_modele.py`) : `POST /predire` reçoit un titre, et un
 texte facultatif. Elle rend trois ministères, avec pour chacun les mots de la
 question qui ont le plus compté, trois au plus, et leur poids. Un mot qui pèse
@@ -243,9 +250,9 @@ uv run --env-file .env python -m bloc2_service_ia.calculer_les_embeddings
 uv run --env-file .env python -m bloc2_service_ia.repondre "Que fait l'État contre le frelon asiatique ?"
 ```
 
-Après chaque nouvelle collecte, la première commande se relance : elle ne
-calcule que les questions qui n'ont pas encore de vecteur. Rien ne le fait
-tout seul. Sans cela, `repondre` ne voit pas les réponses arrivées depuis.
+La collecte du vendredi relance la première commande en dernier : elle ne
+calcule que les questions qui n'ont pas encore de vecteur. Sans cela,
+`repondre` ne verrait pas les réponses arrivées depuis.
 
 Le service sait aussi proposer un périmètre pour les questions sans réponse,
 qu'une personne valide ensuite avec `valider`. Deux commandes l'appellent pour
@@ -259,8 +266,11 @@ Sa clé est `MISTRAL_API_KEY`. Tout est dans `docs/service-ia.md`.
 **L'application** (`app.py`) : on crée son compte, on se connecte, on écrit un titre (et le texte,
 si on l'a), et on voit trois ministères, le premier en grand, chacun avec une
 barre pour son score et, dessous, les mots de la question qui ont le plus
-compté, avec leur poids. On voit aussi son historique, qui ne garde que le
-titre : un clic sur un titre repose la question, sans son texte. Tant
+compté, avec leur poids. On clique ensuite sur le ministère qu'on retient, ou
+sur « Aucun des trois » : ce choix est gardé, et il dit si l'outil aide
+vraiment. On voit aussi son historique, qui ne garde que le titre, la
+première proposition et le choix : un clic sur un titre repose la question,
+sans son texte. Tant
 qu'aucune proposition n'est affichée, la page propose trois titres à essayer.
 
 **Interroger les réponses** (`/reponses`) : le deuxième lien du menu. On tape une
@@ -350,8 +360,9 @@ COOKIE_SECURISE=0
 MISTRAL_API_KEY=
 ```
 
-`MISTRAL_API_KEY` peut rester vide : seuls la page « Interroger les réponses »
-et les commandes de `bloc2_service_ia/` en ont besoin. Pour créer la clé :
+`MISTRAL_API_KEY` peut rester vide : seuls la page « Interroger les réponses »,
+les commandes de `bloc2_service_ia/` et la dernière étape de la collecte en ont
+besoin. Sans clé, la collecte range les données, puis signale un échec. Pour créer la clé :
 `docs/service-ia.md`. Après l'avoir ajoutée, relancer l'application avec
 `docker compose up -d application`.
 
@@ -383,8 +394,10 @@ sans rien effacer. À faire avant les collectes.
 docker compose exec -T db psql -U parlia -d parlia < bloc1_donnees/schema.sql
 ```
 
-Rejouer aussi `schema_application.sql`. Sur une base créée avant les rôles,
-cela ajoute la colonne `role` des comptes, sans rien effacer.
+Rejouer aussi `schema_application.sql`. Sur une base plus ancienne, cela ajoute
+la colonne `role` des comptes et la colonne `perimetre_choisi` de l'historique,
+sans rien effacer. À faire avant de relancer l'application : sans ces colonnes,
+l'accueil ne s'ouvre pas.
 
 ```bash
 docker compose exec -T db psql -U parlia -d parlia < bloc3_application/schema_application.sql
@@ -484,9 +497,13 @@ la base si besoin, puis lit les trois sources :
 2. l'API de data.gouv.fr, qui donne l'adresse du fichier CSV ;
 3. le fichier CSV : les questions orales, et l'adresse des pages du Sénat.
 
-Une question déjà en base est complétée, une nouvelle est ajoutée. Pour finir,
-le script efface l'historique de l'application qui a plus de 12 mois
-(`docs/rgpd.md`, procédure 1).
+Une question déjà en base est complétée, une nouvelle est ajoutée. Le script
+efface ensuite l'historique de l'application qui a plus de 12 mois
+(`docs/rgpd.md`, procédure 1). Pour finir, il calcule chez Mistral le vecteur
+des nouvelles réponses, pour que la page « Interroger les réponses » les
+trouve. Ce service est payant : moins d'un centime de dollar par semaine, mais
+environ 1,40 $ et une demi-heure la première fois, quand aucun vecteur n'est
+calculé.
 
 **L'installer**, une seule fois, depuis la racine du dépôt. La première
 commande crée le dossier du journal. La deuxième copie la programmation, avec
@@ -518,14 +535,20 @@ launchctl bootout gui/$(id -u)/parlia.collecte
 rm ~/Library/LaunchAgents/parlia.collecte.plist
 ```
 
-Deux gestes restent à la main après une collecte :
+Un seul geste reste à la main : refaire **le vrai modèle**, une fois par mois
+ou quand une alerte sonne. On regarde d'abord ce que vaut le modèle en place,
+sur les réponses arrivées depuis son entraînement. La date à donner est le jour
+de cet entraînement. Elle change donc à chaque nouveau modèle : c'est la date du
+fichier `modele/modele.joblib`, que montre `ls -l modele/modele.joblib`. Pour le
+modèle du 9 décembre :
 
-- **le vrai modèle**, une fois par mois ou quand une alerte sonne : les trois
-  étapes de la partie « Entraîner le modèle », plus haut. On relit ses scores,
-  puis on le met en service avec `docker compose restart api-modele` ;
-- **les vecteurs des nouvelles réponses**
-  (`bloc2_service_ia.calculer_les_embeddings`) : cette commande appelle un
-  service payant.
+```bash
+uv run --env-file .env python -m bloc2_modele.comparer_aux_reponses 2026-12-09
+```
+
+On suit ensuite les trois étapes de la partie « Entraîner le modèle », plus
+haut. On relit ses scores, puis on le met en service avec
+`docker compose restart api-modele`.
 
 La chaîne GitHub du modèle est programmée chaque lundi, sur le fichier CSV
 seul, dans une base jetable (voir « La chaîne du modèle », plus bas). Elle
@@ -566,7 +589,7 @@ uv run pytest --cov
 Chaque fichier de tests, ce qu'il vise et la lecture du dernier passage :
 `docs/plan-de-tests.md`.
 
-Les tests simulent le réseau et la base. Les 41 tests marqués `integration`
+Les tests simulent le réseau et la base. Les 44 tests marqués `integration`
 utilisent une vraie base : ils tournent quand `DATABASE_URL` est donnée, et sur
 GitHub Actions.
 

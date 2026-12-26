@@ -12,8 +12,8 @@ La commande prend les questions répondues qui n'ont pas encore de vecteur pour
 le modèle d'aujourd'hui, les envoie à Mistral par lots de 16, et range chaque
 lot aussitôt. Si elle s'arrête en route (réseau coupé, trop de requêtes), les
 lots déjà rangés restent : la relancer continue là où elle s'est arrêtée.
-Après chaque nouvelle collecte, elle se relance de la même façon : elle ne
-calcule que les questions nouvellement répondues.
+La collecte du vendredi la lance en dernier (planification/collecte.sh) : elle
+ne calcule alors que les questions nouvellement répondues.
 
 Ce qui part chez Mistral : le titre et le début du texte de chaque question,
 sans la formule d'ouverture ni le nom de l'auteur, comme pour les périmètres.

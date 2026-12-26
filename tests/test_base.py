@@ -16,7 +16,7 @@ from fastapi.testclient import TestClient
 from psycopg import conninfo
 
 from bloc1_donnees import api_donnees, collecte, collecte_base_senat, mettre_a_jour_base_senat
-from bloc2_modele import entrainer, verifier_les_donnees
+from bloc2_modele import comparer_aux_reponses, entrainer, verifier_les_donnees
 from bloc3_application import app as application
 from bloc3_application import comptes, tri_des_donnees
 from commun.base_de_donnees import connexion
@@ -249,6 +249,17 @@ def test_la_collecte_range_la_reponse_une_seule_fois(base_propre, fausse_base_du
     assert nombre == 1  # ni la question orale, ni une deuxième copie
 
 
+def test_la_comparaison_ne_lit_que_les_reponses_d_apres_l_entrainement(
+    base_propre, fausse_base_du_senat
+):
+    collecte_base_senat.collecter(fausse_base_du_senat)  # une réponse, parue le 1er février 2099
+    lue = comparer_aux_reponses.lire_les_reponses(datetime.date(2099, 1, 24))
+    assert list(lue["repondant"]) == ["Transports"]
+    assert list(lue["depot"]) == ["Transports"]
+    # Une semaine plus tôt tout juste : le modèle a pu l'apprendre, elle est écartée.
+    assert comparer_aux_reponses.lire_les_reponses(datetime.date(2099, 1, 25)).empty
+
+
 def test_le_fichier_csv_n_efface_pas_la_reponse(base_propre, fausse_base_du_senat):
     collecte_base_senat.collecter(fausse_base_du_senat)
     collecte.charger(fichier_csv_avec_son_adresse())  # le fichier CSV n'a pas de réponse
@@ -467,6 +478,24 @@ def test_compte_puis_historique(base_propre, compte_de_test):
     application.enregistrer_la_prediction(compte_de_test, "Gare fermée", proposition)
     historique = application.lire_l_historique(compte_de_test)
     assert [(h[0], h[1]) for h in historique] == [("Gare fermée", "Transports")]
+
+
+def test_le_choix_se_garde_une_seule_fois_et_pour_son_compte(base_propre, compte_de_test):
+    proposition = {"perimetre": "Transports", "score": 0.7}
+    question = application.enregistrer_la_prediction(compte_de_test, "Gare fermée", proposition)
+    identifiant, _ = comptes.trouver_un_compte(compte_de_test)
+    # Un autre compte ne peut pas choisir à sa place.
+    assert application.enregistrer_le_choix(identifiant + 1, question, "Culture") is None
+    assert application.lire_l_historique(compte_de_test)[0][3] is None
+    # Le premier choix est gardé, le second ne change rien.
+    assert application.enregistrer_le_choix(identifiant, question, "Intérieur") == "Transports"
+    assert application.enregistrer_le_choix(identifiant, question, "Culture") is None
+    assert application.lire_l_historique(compte_de_test)[0][3] == "Intérieur"
+
+
+def test_une_question_sans_compte_n_est_pas_gardee(base_propre):
+    proposition = {"perimetre": "Transports", "score": 0.7}
+    assert application.enregistrer_la_prediction("personne@exemple.fr", "x", proposition) is None
 
 
 def test_le_tri_efface_seulement_l_historique_ancien(base_propre, compte_de_test):

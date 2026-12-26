@@ -6,6 +6,7 @@ import psycopg
 import pytest
 import requests
 from fastapi.testclient import TestClient
+from prometheus_client import REGISTRY
 
 from bloc3_application import app as application
 from bloc3_application import comptes
@@ -229,6 +230,121 @@ def test_poser_une_question(base_simulee, monkeypatch):
     assert base_simulee == [("louis@exemple.fr", "Fermeture de la gare", propositions[0])]
 
 
+# --- Le ministère que la personne retient ---
+
+TROIS_PROPOSITIONS = [
+    {"perimetre": "Transports", "score": 0.7},
+    {"perimetre": "Intérieur", "score": 0.2},
+    {"perimetre": "Culture", "score": 0.1},
+]
+
+
+@pytest.fixture
+def choix_gardes(base_simulee, monkeypatch):
+    """Imite la base : « Transports » était proposé en premier pour la question 7, et elle seule."""
+    gardes = []
+
+    def faux_enregistrement(identifiant, prediction, choix):
+        if prediction != 7 or gardes:
+            return None
+        gardes.append((identifiant, prediction, choix))
+        return "Transports"
+
+    monkeypatch.setattr(application, "enregistrer_le_choix", faux_enregistrement)
+    connecter()
+    return gardes
+
+
+def nombre_de_choix(place: str) -> float:
+    return REGISTRY.get_sample_value("parlia_choix_total", {"place": place})
+
+
+def test_la_page_propose_de_retenir_un_ministere_ou_aucun(base_simulee, monkeypatch):
+    monkeypatch.setattr(application, "proposer_des_ministeres", lambda *a: TROIS_PROPOSITIONS)
+    monkeypatch.setattr(application, "enregistrer_la_prediction", lambda *a: 7)
+    connecter()
+    page = client.post("/", data={"titre": "Fermeture de la gare"}).text
+    assert '<input type="hidden" name="prediction" value="7">' in page
+    for choix in ("Transports", "Intérieur", "Culture", "Aucun des trois"):
+        assert f'name="choix" value="{choix}"' in page
+
+
+def test_sans_question_gardee_la_page_ne_propose_pas_de_choix(base_simulee, monkeypatch):
+    # Le compte vient d'être supprimé : rien n'a été gardé, il n'y a donc rien à choisir.
+    monkeypatch.setattr(application, "proposer_des_ministeres", lambda *a: TROIS_PROPOSITIONS)
+    monkeypatch.setattr(application, "enregistrer_la_prediction", lambda *a: None)
+    connecter()
+    page = client.post("/", data={"titre": "Fermeture de la gare"}).text
+    assert "Transports" in page and 'name="choix"' not in page
+
+
+@pytest.mark.parametrize(
+    ("choix", "place"),
+    [
+        ("Transports", "premier"),
+        ("Intérieur", "deuxième ou troisième"),
+        ("Aucun des trois", "aucun des trois"),
+    ],
+)
+def test_retenir_un_ministere_le_garde_et_le_compte(choix_gardes, choix, place):
+    avant = nombre_de_choix(place)
+    reponse = client.post("/choix", data={"prediction": 7, "choix": choix}, follow_redirects=False)
+    assert reponse.status_code == 303
+    assert reponse.headers["location"] == "/?choix=enregistre"
+    assert choix_gardes == [(1, 7, choix)]
+    assert nombre_de_choix(place) == avant + 1
+
+
+def test_l_accueil_confirme_le_choix(base_simulee):
+    connecter()
+    assert "Votre choix est enregistré." in client.get("/?choix=enregistre").text
+    assert "Votre choix est enregistré." not in client.get("/").text
+
+
+def test_un_second_choix_est_refuse(choix_gardes):
+    client.post("/choix", data={"prediction": 7, "choix": "Transports"})
+    reponse = client.post("/choix", data={"prediction": 7, "choix": "Culture"})
+    assert reponse.status_code == 409
+    assert "déjà un choix" in reponse.text
+    assert choix_gardes == [(1, 7, "Transports")]
+
+
+def test_la_question_d_un_autre_compte_est_refusee(choix_gardes):
+    reponse = client.post("/choix", data={"prediction": 8, "choix": "Transports"})
+    assert reponse.status_code == 409
+    assert choix_gardes == []
+
+
+def test_un_ministere_hors_de_la_liste_est_refuse(choix_gardes):
+    reponse = client.post("/choix", data={"prediction": 7, "choix": "Ministère inventé"})
+    assert reponse.status_code == 400
+    assert choix_gardes == []
+
+
+def test_retenir_un_ministere_sans_connexion(choix_gardes):
+    client.cookies.clear()
+    reponse = client.post(
+        "/choix", data={"prediction": 7, "choix": "Transports"}, follow_redirects=False
+    )
+    assert reponse.status_code == 303 and reponse.headers["location"] == "/connexion"
+    assert choix_gardes == []
+
+
+def test_un_choix_incomplet_est_refuse(choix_gardes):
+    assert client.post("/choix", data={"prediction": 7}).status_code == 422
+    assert client.post("/choix", data={"choix": "Transports"}).status_code == 422
+    assert choix_gardes == []
+
+
+def test_un_choix_quand_la_base_ne_repond_pas(base_simulee, monkeypatch):
+    def panne(identifiant, prediction, choix):
+        raise psycopg.OperationalError("connection refused")
+
+    monkeypatch.setattr(application, "enregistrer_le_choix", panne)
+    connecter()
+    assert client.post("/choix", data={"prediction": 7, "choix": "Transports"}).status_code == 503
+
+
 def test_poser_une_question_avec_son_texte(base_simulee, monkeypatch):
     recus = []
 
@@ -321,7 +437,7 @@ def test_la_deconnexion_ne_se_fait_pas_par_un_simple_lien():
 
 
 def test_accueil_connecte_montre_l_historique_de_la_personne(base_simulee, monkeypatch):
-    historique = [("Fermeture de la gare", "Transports", 0.7, None)]
+    historique = [("Fermeture de la gare", "Transports", 0.7, "Intérieur", None)]
     lus = []
 
     def faux_historique(email):
@@ -333,6 +449,7 @@ def test_accueil_connecte_montre_l_historique_de_la_personne(base_simulee, monke
     reponse = client.get("/")
     assert reponse.status_code == 200
     assert "Fermeture de la gare" in reponse.text and "70 %" in reponse.text
+    assert "<td>Intérieur</td>" in reponse.text  # le ministère retenu
     assert lus == ["louis@exemple.fr"]  # l'email vient du cookie, pas d'un paramètre
 
 
@@ -370,7 +487,7 @@ def test_chaque_exemple_est_un_titre_que_le_formulaire_accepte():
 
 def test_l_historique_repose_une_question_par_un_formulaire(base_simulee, monkeypatch):
     # Un titre avec les caractères qui cassent du HTML : &, < et le guillemet, qui fermerait value="…".
-    historique = [('Gare & <b>trains</b> "express"', "Transports", 0.7, None)]
+    historique = [('Gare & <b>trains</b> "express"', "Transports", 0.7, None, None)]
     monkeypatch.setattr(application, "lire_l_historique", lambda email: historique)
     connecter()
     page = client.get("/").text
