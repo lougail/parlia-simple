@@ -132,7 +132,10 @@ questions. De l'autre, celles de l'application.
    modèle, sur GitHub, refait les étapes 1, 2, 4, 5 et 6. Elle garde ces deux
    fichiers 30 jours (`docs/chaine-du-modele.md`).
 7. **Les fichiers vers l'API du modèle.** L'API charge le modèle une fois, au
-   démarrage. Le dossier lui est prêté en lecture seule.
+   démarrage. Le dossier lui est prêté en lecture seule. Une fois par mois,
+   `comparer_aux_reponses.py` lit aussi ce modèle et la base, pour comparer ses
+   propositions aux réponses arrivées depuis. Il n'écrit que des nombres, dans
+   le journal.
 8. **La base vers l'API de données.** L'API lit les questions avec des
    requêtes SQL écrites à la main (`docs/requetes-sql.md`).
 9. **L'API de données vers un programme client.** Le client présente un

@@ -41,10 +41,16 @@ Trois autres mesures servent au tableau de bord, sans alerte :
   en premier. Si un ministère disparaît des propositions, on le voit ici ;
 - `parlia_choix_total` : ce que les personnes retiennent, le premier ministère
   proposé, le deuxième ou le troisième, ou aucun des trois. C'est la seule
-  mesure qui dit si l'outil aide vraiment. Elle ne dit pas qui a choisi. Ce
+  de ces mesures qui dit si l'outil aide vraiment. Elle ne dit pas qui a choisi. Ce
   choix est un avis : le ministère qui répondra peut être un autre. Le
   tableau montre les sept derniers jours ; pour les douze derniers mois, la
   requête est dans `docs/requetes-sql.md`.
+
+**Le modèle a-t-il raison ?** Aucune de ces mesures ne le dit : le ministère qui
+répond n'est connu que plus tard. Une fois par mois, avant de refaire le modèle,
+`bloc2_modele/comparer_aux_reponses.py` compare ses propositions aux réponses
+arrivées depuis son entraînement. La commande est dans
+`docs/chaine-du-modele.md`, « Quand refaire le modèle complet ».
 
 **D'où viennent les mesures.** `http_requests_total` et
 `http_request_duration_seconds` viennent de la bibliothèque
@@ -130,7 +136,7 @@ la déclenche pas : elle sonne quand les erreurs se répètent.
 ## Les journaux
 
 **Ce qui écrit un journal.** Les trois services et les scripts (collectes,
-entraînement, contrôles de la chaîne du modèle). Ils l'écrivent avec le module
+entraînement, comparaison aux réponses, contrôles de la chaîne du modèle). Ils l'écrivent avec le module
 `logging` de Python, pas avec `print`. Une seule exception : la commande qui
 crée un compte confirme la création au terminal avec `print`
 (`bloc3_application/comptes.py`). `commun/journal.py` leur donne à
