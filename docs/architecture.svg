@@ -2,7 +2,7 @@
 <!-- Architecture de ParlIA, au 24 décembre 2026. -->
 <svg xmlns="http://www.w3.org/2000/svg" width="1520" height="1000" viewBox="-3 -3 766 506" role="img" aria-labelledby="titre desc">
 <title id="titre">ParlIA : architecture en trois blocs</title>
-<desc id="desc">Bloc 1 : la collecte lit trois sources du Sénat et remplit la base PostgreSQL, que l'API de données donne à lire. Bloc 2 : l'entraînement apprend sur 32 285 exemples de la base et fabrique le modèle, que l'API du modèle charge ; un prototype l'appelle. Bloc 3 : la personne ouvre l'application web, qui appelle l'API du modèle, lit et écrit dans la base, et interroge Mistral pour la page des réponses. Prometheus lit les mesures des trois services et vérifie quatre alertes ; Grafana affiche sept panneaux.</desc>
+<desc id="desc">Bloc 1 : la collecte lit trois sources du Sénat et remplit la base PostgreSQL, que l'API de données donne à lire. Bloc 2 : l'entraînement apprend sur 32 285 exemples de la base et fabrique le modèle, que l'API du modèle charge ; un prototype l'appelle. Bloc 3 : la personne ouvre l'application web, qui appelle l'API du modèle, lit et écrit dans la base, et interroge Mistral pour la page des réponses. Prometheus lit les mesures des trois services et vérifie cinq alertes ; Grafana affiche onze panneaux.</desc>
 <style>.t{font:bold 18px Arial;text-anchor:middle;fill:#1c2536}
 .s{font:15px Arial;text-anchor:middle;fill:#4a5568} .m{font:italic 15px Arial;fill:#4a5568}
 .b{font:bold 19px Charter,serif;fill:#7a1733;text-anchor:middle}</style>

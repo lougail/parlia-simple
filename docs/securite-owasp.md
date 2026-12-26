@@ -646,7 +646,7 @@ passe, ni jeton. Ces évènements sont notés :
 
 Ces lignes ne disent ni le nom, ni l'email, ni le mot de passe essayés, ni
 l'adresse de l'appelant. Les lignes des comptes et de l'administration disent
-le numéro du compte, jamais son email. Prometheus vérifie quatre alertes
+le numéro du compte, jamais son email. Prometheus vérifie cinq alertes
 (`docs/surveillance.md`).
 
 **La preuve.** Après les essais, 21 demandes de jeton refusées sont notées. Aucun
