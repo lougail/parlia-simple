@@ -47,8 +47,8 @@ POIDS_MINIMAL = 0.10
 # faut redémarrer l'API pour qu'elle lise le nouveau fichier :
 # docker compose restart api-modele
 # Sécurité : joblib.load peut exécuter du code caché dans le fichier. On ne
-# charge donc que le fichier écrit par notre propre script entrainer.py,
-# jamais un modèle téléchargé ou envoyé par quelqu'un d'autre.
+# charge donc que le fichier écrit par notre propre script entrainer.py, sur le
+# poste ou dans notre chaîne GitHub, jamais un modèle venu de quelqu'un d'autre.
 modele = joblib.load(CHEMIN_MODELE) if CHEMIN_MODELE.exists() else None
 if modele is None:
     log.warning("Modèle absent (%s) : /predire répondra 503", CHEMIN_MODELE)

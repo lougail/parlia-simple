@@ -616,8 +616,15 @@ fichier. L'API ne charge donc que le modèle écrit par notre `entrainer.py`
 L'image Docker est construite par la chaîne GitHub depuis le dépôt. Elle
 n'est publiée que si les tests passent (`docs/ci-cd.md`).
 
-**La limite.** Le fichier du modèle n'a ni signature ni empreinte vérifiée au
+**Les limites.** Le fichier du modèle n'a ni signature ni empreinte vérifiée au
 chargement.
+
+La copie de la base du Sénat est un fichier SQL, que `psql` exécute. Elle vient
+du site officiel, en HTTPS, mais le Sénat ne publie pas d'empreinte pour la
+vérifier : on lui fait donc confiance. Sur GitHub, la chaîne du modèle la lit sur
+une machine jetable, sans secret, avec un accès au dépôt en lecture seule. Le
+modèle obtenu n'est jamais mis en service tout seul. Sur le poste, la copie est
+restaurée dans une base à part, mais par le même serveur que la base du projet.
 
 ### A09 · Journalisation et alertes (Security Logging and Alerting Failures)
 

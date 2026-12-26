@@ -199,8 +199,9 @@ Ce que le projet fait de son côté pour moins solliciter ces prestataires :
   Depuis le nouveau style, le gain ne serait plus négligeable : compressée,
   la feuille de style passerait de 10,8 Ko à 3,4 Ko. C'est la première
   amélioration à faire.
-- **La chaîne du modèle réentraîne chaque lundi**, même si les données n'ont
-  pas changé.
+- **La chaîne du modèle réentraîne chaque lundi** : 285 Mo à télécharger et
+  moins de dix minutes de calcul. Une fois par mois suffirait pour le modèle
+  lui-même ; chaque semaine, on vérifie que tout le chemin marche encore.
 
 ## Accessibilité du document
 

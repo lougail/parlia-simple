@@ -32,8 +32,8 @@ donc gardé que si les données et les scores sont bons.
 continue (`.github/workflows/ci.yml`).
 
 **Pourquoi.** Le code est déjà sur GitHub. Il n'y a rien à installer : les
-minutes gratuites de GitHub suffisent, et un lancement prend environ une
-minute. Chaque lancement garde son journal, étape par étape, dans l'onglet
+machines de GitHub sont gratuites pour un dépôt public, et un lancement prend
+moins de dix minutes. Chaque lancement garde son journal, étape par étape, dans l'onglet
 « Actions » du dépôt.
 
 ## Les déclencheurs
@@ -41,7 +41,7 @@ minute. Chaque lancement garde son journal, étape par étape, dans l'onglet
 | Déclencheur | Quand | Pourquoi |
 |---|---|---|
 | `workflow_dispatch` | À la main, depuis l'onglet « Actions » ou avec `gh workflow run modele.yml` | Réentraîner quand on le décide, ou essayer un refus avec un seuil forcé |
-| `schedule` | Chaque lundi à 6 h (UTC), `cron: "0 6 * * 1"` | Le fichier du Sénat change chaque jour. La chaîne vérifie chaque semaine que tout le chemin marche sur le fichier du moment. Elle ne remplace pas le vrai modèle, réentraîné sur le poste une fois par mois (README, « Tenir les données à jour ») |
+| `schedule` | Chaque lundi à 6 h (UTC), `cron: "0 6 * * 1"` | Le Sénat publie de nouvelles réponses chaque semaine. La chaîne vérifie que tout le chemin marche, et montre ce que vaudrait un modèle refait ce jour-là |
 | `push` | Quand un envoi touche `bloc2_modele/**`, `bloc1_donnees/perimetres.csv` ou le fichier de la chaîne | Un changement du modèle ou du rattachement des ministères doit être vérifié tout de suite |
 
 GitHub ne propose le lancement à la main et celui du lundi qu'une fois le
@@ -55,10 +55,9 @@ telle quelle dans le journal de GitHub.
 
 | N° | Étape | Commande | Elle échoue si |
 |---:|---|---|---|
-| — | Service PostgreSQL | une base `postgres:18-alpine` jetable, le temps de la chaîne | la base ne démarre pas |
 | 1 | Installer les dépendances | `uv sync --frozen` | `uv.lock` manque, ou une dépendance ne s'installe pas |
-| 2 | Créer les tables | `psql "$DATABASE_URL" -f bloc1_donnees/schema.sql` | le schéma a une erreur |
-| 3 | Collecter le fichier CSV du Sénat | `uv run python -m bloc1_donnees.collecte` | data.gouv.fr ou le Sénat ne répondent pas |
+| 2 | Démarrer la base et créer les tables | `docker compose up -d --wait db` | la base ne démarre pas, ou le schéma a une erreur |
+| 3 | Collecter la base complète du Sénat, puis son fichier CSV | `mettre_a_jour_base_senat`, puis `collecte` | data.gouv.fr ou le Sénat ne répondent pas |
 | 4 | Contrôler les données | `uv run python -m bloc2_modele.verifier_les_donnees` | un des quatre contrôles échoue (ci-dessous) |
 | 5 | Entraîner le modèle | `uv run python -m bloc2_modele.entrainer` | il n'y a aucun exemple |
 | 6 | Afficher les scores | écrit `modele/scores.json` dans le résumé du lancement | — |
@@ -67,18 +66,24 @@ telle quelle dans le journal de GitHub.
 
 ### Les données de la chaîne
 
-**Ce qu'elle collecte.** Le fichier CSV public du Sénat : un an de questions,
-avec leur titre seulement.
+**Ce qu'elle collecte.** Les mêmes sources que le poste, dans le même ordre : la
+base complète du Sénat, puis son fichier CSV. Elle entraîne donc le même modèle,
+sur le titre et le texte des questions écrites depuis 2017.
 
-**Pourquoi pas la base complète.** La base complète du Sénat est un dump de
-285 Mo à télécharger, près d'1 Go une fois décompressé. Il faut ensuite la
-restaurer : une dizaine de minutes le 9 décembre 2026. C'est trop lourd pour
-une machine qui repart de zéro à chaque lancement. Le modèle complet, sur le
-titre et le texte depuis 2017, s'entraîne donc sur le poste (README, « Lancer
-le projet »). La chaîne vérifie que tout le chemin marche et que le modèle
-reste au-dessus du seuil. Elle ne remplace pas le modèle complet.
+**Pourquoi c'est possible.** La base du Sénat pèse 285 Mo à télécharger et 1 Go
+une fois ouverte, et l'entraînement demande un peu plus de 3 Go de mémoire. Une
+machine de GitHub en a 16. Le 26 décembre 2026, tout le chemin a pris 7 minutes
+et demie, dont 4 de téléchargement.
 
-**Quand refaire le modèle complet.** Sur le poste, à deux moments :
+**Avant le 26 décembre 2026**, la chaîne n'apprenait que sur le fichier d'un an,
+avec le titre seul. Ce petit modèle n'était pas celui de l'application, et son
+score changeait beaucoup d'un lancement à l'autre : 0,651 le 23 décembre, 0,706 le 25.
+
+**Elle ne met rien en service.** Un modèle accepté est gardé 30 jours. C'est une
+personne qui décide de le mettre à la place de l'ancien, après avoir lu ses
+scores.
+
+**Quand refaire le modèle complet.** On remplace le modèle en service à deux moments :
 
 - une fois par mois, et avant une démonstration ;
 - quand une alerte de la surveillance sonne : `ModeleSeTrompe`,
@@ -132,10 +137,10 @@ seuil et l'origine de ce seuil.
 
 | Contrôle | Seuil | Origine |
 |---|---|---|
-| Assez d'exemples (questions écrites avec une réponse rattachée) | 1 000 au moins | Le fichier d'un an en donne environ 2 000 (1 983 le 8 décembre 2026), la base complète 32 285 (9 décembre 2026) |
+| Assez d'exemples (questions écrites avec une réponse rattachée) | 30 000 au moins | La base complète en donne 32 442 (26 décembre 2026), et ce nombre augmente chaque semaine |
 | Aucun titre vide | 0 | Une question sans titre n'a rien à apprendre au modèle |
 | Chaque ministère a un périmètre | 0 ministère sans | Un nom absent de `perimetres.csv` fait disparaître ses questions de l'entraînement |
-| Assez de périmètres ont au moins 10 exemples | 20 au moins | Le fichier d'un an en donne 22 sur 24, la base complète 24 |
+| Assez de périmètres ont au moins 10 exemples | les 24 | S'il en manque un, le modèle ne pourrait plus proposer ce ministère |
 
 Chaque problème est écrit dans le journal, par exemple
 `Données refusées : le ministère « … » n'a pas de périmètre (perimetres.csv)`.
@@ -146,24 +151,20 @@ Puis le script s'arrête avec le code 1.
 **Le score suivi.** C'est la part des questions où le bon ministère est dans
 les trois propositions (`exactitude_top_3`). C'est ce que voit l'utilisateur.
 
-**Le seuil.** `SEUIL_TOP_3 = 0.65`, écrit dans `valider_le_modele.py` avant
-tout entraînement. On ne le choisit pas après avoir vu le score.
+**Le seuil.** `SEUIL_TOP_3 = 0.90`, écrit dans `valider_le_modele.py`. C'est le
+même que celui de l'alerte `ModeleSeTrompe` (`docs/surveillance.md`) : sous 90 fois
+sur 100, on demande de refaire le modèle, donc on n'en accepte pas un nouveau.
+Le modèle en service fait 0,946 (`docs/executions/2026-12-09-base-du-jour.md`),
+et celui de la chaîne 0,944 le 26 décembre.
 
-**Son origine.** Le premier modèle publié faisait 0,653. Il date du
-7 décembre 2026, lisait le titre seul, sur un an, questions orales comprises.
-Le seuil est ce plancher, arrondi à 0,65. Il ne bouge plus. Dans la chaîne,
-lui seul compte : le 23 décembre, elle a accepté un modèle à 0,651.
-
-**Depuis.** L'entraînement ne garde que les questions écrites. Le 8 décembre,
-la chaîne mesure 0,74 sur le fichier d'un an, et le modèle complet 0,937 sur
-le poste. Le 9 décembre, sur la base du jour, le modèle complet mesure 0,946
-(`docs/executions/2026-12-09-base-du-jour.md`).
+**Avant.** Le seuil était de 0,65, le score du tout premier modèle. Il convenait
+au petit modèle de l'ancienne chaîne, mais il aurait laissé passer un très mauvais
+modèle complet.
 
 Sous le seuil, le script écrit `Modèle refusé` et s'arrête avec le code 1.
 L'étape 8 ne tourne pas : le modèle n'est pas gardé.
 
-**Sur le poste, une garde de plus.** Le seuil de 0,65 est bas pour le modèle
-complet, qui fait 0,946. `entrainer.py` compare donc aussi le nouveau modèle
+**Sur le poste, une garde de plus.** `entrainer.py` compare aussi le nouveau modèle
 à celui du dossier `modele/`. S'il perd plus d'un point sur cent dans les
 trois (`BAISSE_ACCEPTEE`), il n'est pas enregistré, et l'ancien reste en
 place. Pour accepter quand même une baisse voulue, on efface
@@ -191,7 +192,7 @@ dès qu'il est dans le dépôt.
   `DATABASE_URL` (README) :
 
   ```bash
-  uv run --env-file .env python -m bloc1_donnees.collecte
+  ./planification/collecte.sh
   ```
 
   ```bash
@@ -225,7 +226,7 @@ dès qu'il est dans le dépôt.
 
 2. **Un refus, à dessein.** On lance la chaîne avec un seuil impossible. La
    variable `SEUIL_FORCE` remplace alors le seuil du code, mais seulement
-   s'il est plus haut. On ne peut donc pas faire passer un modèle sous 0,65.
+   s'il est plus haut. On ne peut donc pas faire passer un modèle sous 0,90.
 
    ```bash
    gh workflow run modele.yml -f seuil=0.99

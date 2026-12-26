@@ -370,8 +370,7 @@ par semaine reçoit donc celles de la semaine.
 **Pourquoi la base complète d'abord.** C'est la source principale : elle seule
 donne le texte des questions et celui des réponses. Le fichier CSV est un extrait de cette base.
 Il ajoute les questions orales, que la requête ne lit pas, et l'adresse des
-pages. Comme il est léger (1,7 Mo), il sert aussi au contrôle du lundi sur
-GitHub, où la base complète (285 Mo) serait trop lourde.
+pages. La chaîne du lundi, sur GitHub, lit les mêmes sources dans le même ordre.
 
 **Si une source tombe.** Le script s'arrête à la première erreur, l'écrit (le
 vendredi dans `journaux/collecte.log`, à la main dans le terminal) et affiche
