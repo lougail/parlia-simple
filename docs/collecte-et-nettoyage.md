@@ -24,7 +24,7 @@ chaque règle de nettoyage avec sa raison.
 
 | Source | Nature | Ce qu'elle apporte | Script |
 |---|---|---|---|
-| L'API de data.gouv.fr | un service web (API REST) | l'adresse à jour du fichier du Sénat | `bloc1_donnees/collecte.py`, étape 1 |
+| L'API de data.gouv.fr | un service web (API REST) | l'adresse à jour du fichier CSV et de la base complète | `bloc1_donnees/collecte.py`, étape 1, et `bloc1_donnees/mettre_a_jour_base_senat.py`, étape 1 |
 | Le fichier CSV du Sénat | un fichier de données | les questions de l'année écoulée, mis à jour chaque jour | `bloc1_donnees/collecte.py`, étapes 2 à 4 |
 | La base complète du Sénat | une base de données PostgreSQL | le texte complet de chaque question, et les années depuis 2017 | `bloc1_donnees/mettre_a_jour_base_senat.py`, puis `bloc1_donnees/collecte_base_senat.py` |
 
@@ -55,7 +55,7 @@ Elles sont lues dans le fichier `.env` (voir le README). Elles ne sont jamais
 |---|---|---|
 | `DATABASE_URL` | les deux scripts : la base de ParlIA, où l'on range | `postgresql://parlia:<mot de passe>@localhost:5434/parlia` |
 | `SENAT_SOURCE_URL` | `mettre_a_jour_base_senat.py` et `collecte_base_senat.py` : la copie de la base du Sénat, qu'on crée, lit puis efface | `postgresql://parlia:<mot de passe>@localhost:5434/senat_source` |
-| `URL_DUMP_SENAT` (facultative) | `mettre_a_jour_base_senat.py` : l'adresse de l'archive | `https://data.senat.fr/data/questions/questions.zip`, la valeur par défaut |
+| `URL_DUMP_SENAT` (facultative) | `mettre_a_jour_base_senat.py` : une autre adresse pour l'archive. Sans elle, l'adresse est demandée à l'API de data.gouv.fr | `https://data.senat.fr/data/questions/questions.zip` |
 
 **Pourquoi deux variables pour deux bases.** On ne peut pas, par mégarde,
 ranger dans la base du Sénat ou lire dans celle de ParlIA.
@@ -90,10 +90,9 @@ effacée par erreur.
 
    Elle fait six étapes (`bloc1_donnees/mettre_a_jour_base_senat.py`) :
 
-   1. elle télécharge `questions.zip` dans un dossier temporaire. L'adresse
-      est celle de la variable `URL_DUMP_SENAT`, ou celle du Sénat
-      (`https://data.senat.fr/data/questions/questions.zip`) si la variable
-      manque ;
+   1. elle télécharge `questions.zip` dans un dossier temporaire. Elle
+      demande l'adresse à l'API de data.gouv.fr, comme pour le fichier CSV,
+      sauf si la variable `URL_DUMP_SENAT` en donne une autre ;
    2. elle en sort `questions.sql`, et rien d'autre ;
    3. elle efface une ancienne copie, puis crée une base vide à part, au nom
       lu dans `SENAT_SOURCE_URL` (`senat_source`). Le dump donne ses tables à
@@ -170,9 +169,10 @@ doublons entre sources »). Chaque commande peut se relancer.
 ### `collecte.py` (sources 1 et 2)
 
 1. `trouver_url_du_fichier()` demande à l'API de data.gouv.fr la liste des
-   fichiers du jeu « Questions du Sénat ». Elle garde l'adresse de
-   `questions-depuis-un-an.csv`. Si le fichier a disparu, elle lève une
-   erreur claire.
+   fichiers du jeu « Questions du Sénat ». Elle garde l'adresse du
+   fichier demandé, ici `questions-depuis-un-an.csv`. La mise à jour de la
+   base complète appelle la même fonction pour `questions.zip`. Si le
+   fichier a disparu, elle lève une erreur claire.
 2. `telecharger()` télécharge le fichier et le lit avec pandas.
 3. `nettoyer()` lit 8 colonnes, leur donne leur nom dans la base, puis
    applique `nettoyer_les_lignes()`.

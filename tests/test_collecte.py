@@ -33,20 +33,21 @@ def test_trouver_url_du_fichier(monkeypatch):
         "resources": [{"url": "https://x/qg.csv"}, {"url": "https://x/questions-depuis-un-an.csv"}]
     }
     monkeypatch.setattr(collecte.requests, "get", lambda *a, **k: FausseReponse(json_rendu=jeu))
-    assert collecte.trouver_url_du_fichier() == "https://x/questions-depuis-un-an.csv"
+    url = collecte.trouver_url_du_fichier("questions-depuis-un-an.csv")
+    assert url == "https://x/questions-depuis-un-an.csv"
 
 
 def test_trouver_url_quand_le_fichier_a_disparu(monkeypatch):
     jeu = {"resources": [{"url": "https://x/qg.csv"}]}
     monkeypatch.setattr(collecte.requests, "get", lambda *a, **k: FausseReponse(json_rendu=jeu))
     with pytest.raises(ValueError):
-        collecte.trouver_url_du_fichier()
+        collecte.trouver_url_du_fichier("questions-depuis-un-an.csv")
 
 
 def test_trouver_url_quand_l_api_repond_404(monkeypatch):
     monkeypatch.setattr(collecte.requests, "get", lambda *a, **k: FausseReponse(statut=404))
     with pytest.raises(requests.HTTPError):
-        collecte.trouver_url_du_fichier()
+        collecte.trouver_url_du_fichier("questions-depuis-un-an.csv")
 
 
 def test_telecharger_lit_le_windows_1252(monkeypatch):

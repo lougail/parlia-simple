@@ -336,14 +336,47 @@ def test_main_sans_variable_s_arrete(monkeypatch):
     assert sortie.value.code == 1
 
 
-def test_main_prend_l_adresse_du_senat_par_defaut(monkeypatch):
+def test_main_demande_l_adresse_a_l_api_de_data_gouv(monkeypatch):
     adresses = []
+    noms = []
+
+    def fausse_api(nom):
+        noms.append(nom)
+        return "https://nouveau.senat.fr/questions.zip"
+
+    monkeypatch.setattr(maj, "trouver_url_du_fichier", fausse_api)
     monkeypatch.setenv("SENAT_SOURCE_URL", URL_SOURCE)
     monkeypatch.setenv("DATABASE_URL", URL_PARLIA)
     monkeypatch.delenv("URL_DUMP_SENAT", raising=False)
     monkeypatch.setattr(maj, "mettre_a_jour", lambda url, *a: adresses.append(url) or 1)
     maj.main()
-    assert adresses == ["https://data.senat.fr/data/questions/questions.zip"]
+    assert noms == ["questions.zip"]
+    assert adresses == ["https://nouveau.senat.fr/questions.zip"]
+
+
+@pytest.mark.parametrize(
+    "erreur",
+    [
+        requests.ConnectionError("pas de réseau"),
+        requests.HTTPError("404 Client Error"),
+        ValueError("Le fichier questions.zip n'est plus dans le jeu de données"),
+    ],
+)
+def test_main_sans_adresse_ne_lance_rien(monkeypatch, caplog, erreur):
+    def panne(nom):
+        raise erreur
+
+    lancees = []
+    monkeypatch.setenv("SENAT_SOURCE_URL", URL_SOURCE)
+    monkeypatch.setenv("DATABASE_URL", URL_PARLIA)
+    monkeypatch.delenv("URL_DUMP_SENAT", raising=False)
+    monkeypatch.setattr(maj, "trouver_url_du_fichier", panne)
+    monkeypatch.setattr(maj, "mettre_a_jour", lambda *a: lancees.append(a) or 1)
+    with pytest.raises(SystemExit) as sortie:
+        maj.main()
+    assert sortie.value.code == 1
+    assert lancees == []
+    assert "Adresse de l'archive introuvable" in caplog.text
 
 
 def test_main_prend_l_adresse_de_la_variable(monkeypatch):
@@ -362,6 +395,7 @@ def test_main_quand_une_etape_echoue_sort_avec_le_code_1(monkeypatch, caplog):
 
     monkeypatch.setenv("SENAT_SOURCE_URL", URL_SOURCE)
     monkeypatch.setenv("DATABASE_URL", URL_PARLIA)
+    monkeypatch.setenv("URL_DUMP_SENAT", "https://exemple.fr/questions.zip")
     monkeypatch.setattr(maj, "mettre_a_jour", echec)
     with pytest.raises(SystemExit) as sortie:
         maj.main()
@@ -375,6 +409,7 @@ def test_main_quand_la_base_ne_repond_pas(monkeypatch, caplog):
 
     monkeypatch.setenv("SENAT_SOURCE_URL", URL_SOURCE)
     monkeypatch.setenv("DATABASE_URL", URL_PARLIA)
+    monkeypatch.setenv("URL_DUMP_SENAT", "https://exemple.fr/questions.zip")
     monkeypatch.setattr(maj, "mettre_a_jour", panne)
     with pytest.raises(SystemExit) as sortie:
         maj.main()

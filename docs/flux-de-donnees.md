@@ -68,6 +68,7 @@ flowchart TB
     mistral["Service d'IA de Mistral<br>point d'accès européen"]
 
     datagouv -->|"1 · adresse du fichier, JSON"| collecte
+    datagouv -->|"1 · adresse de la base, JSON"| collecte_senat
     csv -->|"2 · questions, CSV"| collecte
     dump -->|"3 · titre, texte, ministères, SQL"| collecte_senat
     collecte -->|"4 · questions nettoyées, SQL"| base
@@ -101,9 +102,10 @@ questions. De l'autre, celles de l'application.
 
 ## Le même diagramme, en texte
 
-1. **data.gouv.fr vers la collecte.** `collecte.py` demande à l'API de
-   data.gouv.fr la liste des fichiers du jeu de données des questions du
-   Sénat. Il y trouve l'adresse du fichier CSV. Format : JSON.
+1. **data.gouv.fr vers la collecte.** `collecte.py` et
+   `mettre_a_jour_base_senat.py` demandent à l'API de data.gouv.fr la liste
+   des fichiers du jeu de données des questions du Sénat. Ils y trouvent
+   l'adresse du fichier CSV et celle de la base complète. Format : JSON.
 2. **Le fichier CSV vers la collecte.** Chaque semaine, `collecte.py`
    télécharge le fichier des questions de l'année écoulée, en mémoire.
    Format : CSV en Windows-1252, séparé par des points-virgules. Le fichier

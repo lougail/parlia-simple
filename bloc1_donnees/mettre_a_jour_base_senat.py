@@ -10,8 +10,9 @@ décompressé). Cette commande fait tout, du téléchargement à l'effacement : 
 copie lue par la collecte est toujours celle du jour.
 
 Six étapes, dans l'ordre :
-1. télécharger l'archive dans un dossier temporaire (adresse : variable
-   URL_DUMP_SENAT, l'adresse du Sénat par défaut) ;
+1. télécharger l'archive dans un dossier temporaire. Son adresse est demandée
+   à l'API de data.gouv.fr, comme celle du fichier CSV. La variable
+   URL_DUMP_SENAT permet d'en donner une autre ;
 2. en sortir le fichier questions.sql ;
 3. recréer la base à part « senat_source » (nom lu dans SENAT_SOURCE_URL) ;
 4. y restaurer le dump avec psql, dans le conteneur « db » du Docker Compose :
@@ -43,12 +44,13 @@ import requests
 from psycopg import sql
 from psycopg.conninfo import conninfo_to_dict
 
+from bloc1_donnees.collecte import trouver_url_du_fichier
 from bloc1_donnees.collecte_base_senat import collecter
 from commun.journal import configurer_le_journal
 
 log = logging.getLogger("mettre_a_jour_base_senat")
 
-URL_PAR_DEFAUT = "https://data.senat.fr/data/questions/questions.zip"
+NOM_DE_L_ARCHIVE = "questions.zip"
 NOM_DU_DUMP = "questions.sql"
 TAILLE_D_UN_MORCEAU = 1024 * 1024  # le fichier s'écrit sur le disque par morceaux de 1 Mo
 ERREURS_ATTENDUES = 2  # les droits donnés au rôle « postgres », absent de la base du projet
@@ -61,7 +63,7 @@ class MiseAJourImpossible(Exception):
 
 def telecharger_l_archive(url: str, dossier: Path) -> Path:
     """Étape 1 : télécharge l'archive dans le dossier, sans la garder en mémoire."""
-    archive = dossier / "questions.zip"
+    archive = dossier / NOM_DE_L_ARCHIVE
     try:
         with requests.get(url, stream=True, timeout=60) as reponse:
             reponse.raise_for_status()  # une réponse 404 ou 500 devient une erreur
@@ -237,7 +239,12 @@ def main() -> None:
         if not os.environ.get(variable):
             log.error("La variable %s manque : voir le README, « Créer le fichier .env »", variable)
             sys.exit(1)
-    url_dump = os.environ.get("URL_DUMP_SENAT") or URL_PAR_DEFAUT
+    try:
+        url_dump = os.environ.get("URL_DUMP_SENAT") or trouver_url_du_fichier(NOM_DE_L_ARCHIVE)
+    except (requests.RequestException, ValueError) as erreur:
+        # L'API de data.gouv.fr ne répond pas, ou l'archive n'est plus dans sa liste.
+        log.error("Adresse de l'archive introuvable : %s", erreur)
+        sys.exit(1)
     try:
         total = mettre_a_jour(url_dump, os.environ["DATABASE_URL"], os.environ["SENAT_SOURCE_URL"])
     except MiseAJourImpossible as erreur:

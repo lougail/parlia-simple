@@ -86,7 +86,7 @@ sont dans `docs/executions/`, datées.
 
 | Source | Nature | Ce qu'elle apporte | Script |
 |---|---|---|---|
-| data.gouv.fr | une API REST | l'adresse à jour du fichier du Sénat | `collecte.py` |
+| data.gouv.fr | une API REST | l'adresse à jour du fichier CSV et de la base complète | `collecte.py`, `mettre_a_jour_base_senat.py` |
 | Le fichier CSV du Sénat | un fichier de données | les questions de l'année écoulée | `collecte.py` |
 | La base complète du Sénat | une base de données PostgreSQL | le texte de chaque question, et les années depuis 2017 | `mettre_a_jour_base_senat.py`, qui lance `collecte_base_senat.py` |
 
@@ -100,9 +100,10 @@ sont dans `docs/executions/`, datées.
 
 Le fichier est en Windows-1252, avec des points-virgules : c'est écrit dans le code.
 
-**La base complète du Sénat.** `mettre_a_jour_base_senat.py` télécharge le
-dump publié par le Sénat et le restaure dans une base à part (`senat_source`).
-Il lance ensuite la collecte, puis efface la copie.
+**La base complète du Sénat.** `mettre_a_jour_base_senat.py` demande
+l'adresse du dump à la même API. Il le télécharge sur le site du Sénat et le
+restaure dans une base à part (`senat_source`). Il lance ensuite la collecte,
+puis efface la copie.
 
 `collecte_base_senat.py` lit les questions dans cette copie. Une requête SQL
 commentée (`requete_base_senat.sql`) choisit les questions écrites depuis 2017,
@@ -412,13 +413,14 @@ La base `db` doit tourner. Compter une dizaine de minutes.
 uv run --env-file .env python -m bloc1_donnees.mettre_a_jour_base_senat
 ```
 
-L'adresse du fichier se règle par la variable `URL_DUMP_SENAT`. Sans elle,
-c'est celle du Sénat. Si le téléchargement ou la restauration échoue, la base
-du projet n'est pas touchée, et la commande sort avec le code 1. Le détail :
+L'adresse du fichier est demandée à l'API de data.gouv.fr. La variable
+`URL_DUMP_SENAT` permet d'en donner une autre. Si l'API, le téléchargement ou la
+restauration échoue, la base du projet n'est pas touchée, et la commande sort
+avec le code 1. Le détail :
 `docs/collecte-et-nettoyage.md`.
 
-Collecter ensuite les deux autres sources, l'API de data.gouv.fr puis le
-fichier CSV. Elles passent après, car le fichier est plus récent que le dump.
+Collecter ensuite le fichier CSV, dont l'adresse vient de la même API. Il passe
+après, car il est plus récent que le dump.
 
 ```bash
 uv run --env-file .env python -m bloc1_donnees.collecte
@@ -486,9 +488,9 @@ Mac (`launchd`) lance `planification/collecte.sh`. Le vendredi, car les
 questions écrites paraissent au Journal officiel le jeudi. Le script démarre
 la base si besoin, puis lit les trois sources :
 
-1. la base complète du Sénat : les questions écrites, leur texte et les
+1. l'API de data.gouv.fr, qui donne l'adresse de la base et du fichier CSV ;
+2. la base complète du Sénat : les questions écrites, leur texte et les
    réponses des ministres ;
-2. l'API de data.gouv.fr, qui donne l'adresse du fichier CSV ;
 3. le fichier CSV : les questions orales, et l'adresse des pages du Sénat.
 
 Une question déjà en base est complétée, une nouvelle est ajoutée. Le script
