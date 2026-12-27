@@ -49,14 +49,17 @@ COLONNES = {
 }
 
 
-def trouver_url_du_fichier() -> str:
-    """Étape 1 : l'API de data.gouv.fr donne la liste des fichiers du jeu de données."""
+def trouver_url_du_fichier(nom_du_fichier: str) -> str:
+    """Étape 1 : l'API de data.gouv.fr donne la liste des fichiers du jeu de données.
+
+    La mise à jour de la base complète s'en sert aussi, pour son archive.
+    """
     reponse = requests.get(URL_API_DATAGOUV, timeout=30)
     reponse.raise_for_status()
     for ressource in reponse.json()["resources"]:
-        if ressource["url"].endswith(NOM_DU_FICHIER):
+        if ressource["url"].endswith(nom_du_fichier):
             return ressource["url"]
-    raise ValueError(f"Le fichier {NOM_DU_FICHIER} n'est plus dans le jeu de données")
+    raise ValueError(f"Le fichier {nom_du_fichier} n'est plus dans le jeu de données")
 
 
 def telecharger(url: str) -> pd.DataFrame:
@@ -236,7 +239,7 @@ def main() -> None:
     """Lance les quatre étapes, et écrit un journal de ce qui s'est passé."""
     configurer_le_journal()
     try:
-        url = trouver_url_du_fichier()
+        url = trouver_url_du_fichier(NOM_DU_FICHIER)
         log.info("Fichier trouvé par l'API data.gouv.fr : %s", url)
         tableau = nettoyer(telecharger(url))
         log.info("%s questions après nettoyage", len(tableau))

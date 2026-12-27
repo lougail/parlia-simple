@@ -314,8 +314,8 @@ peut supprimer les comptes en trop sur la page « Administration ».
 place.
 **Concerné.** Non. Les sept appels HTTP du code vont vers des adresses
 fixées par le code ou par l'environnement (`URL_API_MODELE`,
-`URL_DUMP_SENAT`). Une seule vient d'ailleurs : celle du fichier du Sénat,
-donnée par l'API de data.gouv.fr. Le client n'en choisit jamais aucune.
+`URL_DUMP_SENAT`). Deux viennent d'ailleurs : celles du fichier et
+de la base du Sénat, données par l'API de data.gouv.fr. Le client n'en choisit jamais aucune.
 
 **La preuve.** La liste des appels `requests.get` et `requests.post` du code
 (section API7).
@@ -368,9 +368,9 @@ service d'IA de Mistral. La
 collecte appelle l'API de data.gouv.fr, puis le site du Sénat.
 
 **Ce qui est fait.** Chaque appel a un délai (`client_api_modele.py`, ligne
-12, et `bloc1_donnees/collecte.py`, lignes 53 et 67). Il vérifie le code de
+12, et `bloc1_donnees/collecte.py`, lignes 57 et 71). Il vérifie le code de
 réponse (`raise_for_status`). Le téléchargement de la base du Sénat a aussi
-son délai (`bloc1_donnees/mettre_a_jour_base_senat.py`, ligne 66), comme les
+son délai (`bloc1_donnees/mettre_a_jour_base_senat.py`, ligne 68), comme les
 appels au service d'IA (`DELAI_MAX_EN_SECONDES`, dans
 `bloc2_service_ia/configuration.py`). Si l'API du modèle tombe, l'application rattrape
 l'erreur, affiche un message et répond 503 (`app.py`, lignes 459 à 463). Si le service
@@ -385,8 +385,8 @@ paramètres.
 `test_une_erreur_du_service_donne_un_message`. Dans `tests/test_collecte.py` :
 `test_trouver_url_quand_l_api_repond_404`.
 
-**La limite.** L'adresse du fichier donnée par data.gouv.fr n'est vérifiée
-que par son nom de fichier (`collecte.py`, ligne 56), pas par son site.
+**La limite.** Les deux adresses données par data.gouv.fr ne sont vérifiées
+que par le nom du fichier (`collecte.py`, ligne 60), pas par le site.
 
 ## Deuxième partie · L'application web (OWASP Top 10, 2025)
 
