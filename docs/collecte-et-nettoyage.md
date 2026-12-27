@@ -107,10 +107,10 @@ effacée par erreur.
       une étape a échoué. Ils contiennent le nom et le groupe politique des
       sénateurs (procédure de tri n° 4, `docs/rgpd.md`).
 
-   **Si une étape échoue.** Quand le téléchargement, l'archive ou la
-   restauration échoue, la collecte ne tourne pas, et la base du projet n'est
-   pas touchée. Le journal dit pourquoi : réseau en panne, réponse 404,
-   archive sans `questions.sql`, archive abîmée, `psql` en échec, table
+   **Si une étape échoue.** Quand l'API, le téléchargement, l'archive ou
+   la restauration échoue, la collecte ne tourne pas, et la base du projet
+   n'est pas touchée. Le journal dit pourquoi : réseau en panne, réponse 404,
+   adresse de l'archive introuvable, archive sans `questions.sql`, archive abîmée, `psql` en échec, table
    absente ou vide. La commande sort avec le code 1.
 
    **Les erreurs de `psql`.** Le journal ne recopie jamais ce que `psql`
@@ -346,7 +346,7 @@ la formule qui la contient.
 
 | Quoi | Quand | Commande |
 |---|---|---|
-| Les trois sources : la base complète du Sénat, puis l'API et le fichier CSV. Ensuite, le tri de l'historique, la comparaison du modèle aux réponses et les vecteurs des nouvelles réponses | Chaque vendredi à 7 h 30, automatiquement (`planification/collecte.plist`), et avant une démonstration | `./planification/collecte.sh` |
+| Les trois sources : la base complète du Sénat, puis le fichier CSV, dont l'API donne les adresses. Ensuite, le tri de l'historique, la comparaison du modèle aux réponses et les vecteurs des nouvelles réponses | Chaque vendredi à 7 h 30, automatiquement (`planification/collecte.plist`), et avant une démonstration | `./planification/collecte.sh` |
 | Le vrai modèle | Une fois par mois, et quand une alerte de la surveillance sonne | Lire d'abord la comparaison aux réponses dans Grafana, puis les trois étapes de `docs/chaine-du-modele.md`, « Quand refaire le modèle complet », `docker compose restart api-modele`, et la comparaison relancée |
 
 **Pourquoi le vendredi.** Le Sénat met ses fichiers à jour chaque nuit, mais

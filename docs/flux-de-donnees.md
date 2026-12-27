@@ -44,7 +44,7 @@ flowchart TB
 
     subgraph bloc1["Bloc 1 · Les données"]
         collecte["collecte.py"]
-        collecte_senat["collecte_base_senat.py"]
+        collecte_senat["mettre_a_jour_base_senat.py<br>collecte_base_senat.py"]
         base[("PostgreSQL<br>ministere, question,<br>reponse, embedding_question")]
         api_donnees["API de données"]
     end

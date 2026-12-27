@@ -22,8 +22,8 @@ Six étapes, dans l'ordre :
    a échoué : ils contiennent le nom et le groupe politique des sénateurs
    (procédure de tri n° 4, docs/rgpd.md).
 
-Si le téléchargement, l'archive ou la restauration échoue, la collecte ne
-tourne pas : la base du projet n'est pas touchée. La commande écrit pourquoi
+Si l'API, le téléchargement, l'archive ou la restauration échoue, la collecte
+ne tourne pas : la base du projet n'est pas touchée. La commande écrit pourquoi
 dans le journal et sort avec le code 1.
 """
 

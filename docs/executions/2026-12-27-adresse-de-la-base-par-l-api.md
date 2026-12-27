@@ -41,6 +41,13 @@ $ uv run python -m bloc1_donnees.collecte
 2026-12-27 18:52:19,017 INFO collecte 4828 questions rangées dans la base
 ```
 
+Le contenu de la base, après les deux commandes :
+
+```sql
+select nature, count(*), count(texte) as texte, count(url) as adresse, max(date_publication)
+from question group by 1 order by 2 desc
+```
+
 | Nature | Questions | Avec leur texte | Avec l'adresse de la page | La plus récente |
 |---|---:|---:|---:|---|
 | Questions écrites | 47 884 | 47 884 | 3 729 | 24 décembre 2026 |
